@@ -5442,7 +5442,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
 
-## 30. Gestão de Pessoas › Horas (ponto) — `docs/migracao_pessoas_horas.sql` (2026-11-30, sw v491)
+## 30. Gestão de Pessoas › Horas (ponto) — `docs/migracao_pessoas_horas.sql` (2026-11-30, sw v493)
 
 - Quinta aba do BI Gestão de Pessoas, com os dados do ponto que já está no app (não usa arquivo). Mesmas regras da Análise do ponto: ajuste **validado** vale sobre o Kairos, **sem terceiros**, dia parcial fora do percentual. Só recalcula o dia quando há ajuste validado (como a análise em produção; o `migracao_rh_analise_validados.sql` do repositório está desatualizado nesse ponto e leva aviso para não ser rodado).
 - Indicadores: pessoas com ponto, horas trabalhadas, horas extras, dias com mais de 2 h extras (CLT art. 59), **jornada sem marcação** (falta do Kairos ÷ jornada prevista), dias contados como falta, atrasos e DSR descontado; por área, gestor, mês e pessoa, com Excel.
