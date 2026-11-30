@@ -21054,15 +21054,40 @@ const ORG_W=220, ORG_GX=40, ORG_CORES=['#0e7c86','#1f5f8b','#2a7a5c','#7a4fa0','
 const orgCor=a=>{ let h=0; for(const ch of String(a||'')) h=(h*31+ch.charCodeAt(0))>>>0; return a?ORG_CORES[h%ORG_CORES.length]:'#5c717b'; };
 let orgFechados=new Set(), orgPos=new Map(), orgView={s:.7,tx:0,ty:0}, orgAchados=[], orgAchadoI=0;
 function orgVisiveis(){ const out=[]; const vai=p=>{ out.push(p); if(!orgFechados.has(p.id)) p.filhos.forEach(vai); }; orgD.raizes.forEach(vai); return out; }
-// largura de cada ramo = soma das larguras dos filhos; o chefe fica centralizado em cima da equipe
+// largura de cada ramo = soma das larguras dos filhos; o chefe fica centralizado em cima da equipe.
+// Para o desenho não ficar largo demais, quem não tem equipe abaixo (3 ou mais do mesmo chefe) fica empilhado em colunas.
+const ORG_REC=24, ORG_POR_COL=8;  // recuo da "espinha" da coluna e máximo de cartões por coluna
 function orgDistribuir(alturas){
-  const LH=Math.max(90,...alturas.values())+70, W=new Map(), pos=new Map();
+  const LH=Math.max(90,...alturas.values())+70, W=new Map(), pos=new Map(), blocos=new Map(), partes=new Map();
   const filhos=p=>orgFechados.has(p.id)?[]:p.filhos;
-  const largura=p=>{ const k=filhos(p); const t=k.reduce((s,c,i)=>s+largura(c)+(i?ORG_GX:0),0); const w=Math.max(ORG_W,t); W.set(p.id,w); return w; };
-  const por=(p,esq,y)=>{ const w=W.get(p.id), k=filhos(p); pos.set(p.id,{x:Math.round(esq+w/2-ORG_W/2),y,h:alturas.get(p.id)||90});
-    const tot=k.reduce((s,c,i)=>s+W.get(c.id)+(i?ORG_GX:0),0); let x=esq+(w-tot)/2; k.forEach(c=>{ por(c,x,y+LH); x+=W.get(c.id)+ORG_GX; }); };
+  const separar=p=>{ const k=filhos(p), folhas=k.filter(c=>!filhos(c).length);
+    if(folhas.length<3) return {soltos:k, folhas:[]};
+    return {soltos:k.filter(c=>filhos(c).length), folhas:folhas.slice().sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'pt-BR'))}; };
+  const nCols=n=>Math.ceil(n/ORG_POR_COL), larguraBloco=n=>nCols(n)*(ORG_W+ORG_REC)+(nCols(n)-1)*ORG_GX/2;
+  const itens=s=>s.soltos.map(c=>W.get(c.id)).concat(s.folhas.length?[larguraBloco(s.folhas.length)]:[]);
+  const soma=L=>L.reduce((t,w,i)=>t+w+(i?ORG_GX:0),0);
+  const largura=p=>{ const s=separar(p); partes.set(p.id,s); s.soltos.forEach(largura); const w=Math.max(ORG_W,soma(itens(s))); W.set(p.id,w); return w; };
+  const por=(p,esq,y)=>{ const w=W.get(p.id), s=partes.get(p.id); pos.set(p.id,{x:Math.round(esq+w/2-ORG_W/2),y,h:alturas.get(p.id)||90});
+    let x=esq+(w-soma(itens(s)))/2; s.soltos.forEach(c=>{ por(c,x,y+LH); x+=W.get(c.id)+ORG_GX; });
+    if(s.folhas.length){ const n=s.folhas.length, cols=nCols(n), porCol=Math.ceil(n/cols), lista=[];
+      for(let i=0;i<cols;i++){ const cx=Math.round(x+i*(ORG_W+ORG_REC+ORG_GX/2)); let cy=y+LH; const ids=[];
+        s.folhas.slice(i*porCol,(i+1)*porCol).forEach(f=>{ const h=alturas.get(f.id)||90; pos.set(f.id,{x:cx+ORG_REC,y:cy,h}); ids.push(f.id); cy+=h+14; });
+        if(ids.length) lista.push({espinha:cx+8,ids}); }
+      blocos.set(p.id,{topo:y+LH,colunas:lista}); } };
   let esq=0; orgD.raizes.forEach(r=>{ largura(r); por(r,esq,0); esq+=W.get(r.id)+ORG_GX*2; });
-  return pos;
+  return {pos, blocos, soltos:new Map([...partes].map(([k,s])=>[k,s.soltos.map(c=>c.id)]))};
+}
+// linhas: filho com equipe desce do traço horizontal; coluna tem uma espinha à esquerda com um traço até cada cartão
+function orgTracos(lista,lay){
+  let d='';
+  lista.forEach(p=>{ if(orgFechados.has(p.id)||!p.filhos.length) return; const a=lay.pos.get(p.id), ax=a.x+ORG_W/2, base=a.y+a.h, bloco=lay.blocos.get(p.id), soltos=lay.soltos.get(p.id)||[];
+    const topo=soltos.length?lay.pos.get(soltos[0]).y:bloco.topo, meio=topo-35;
+    soltos.forEach(id=>{ const q=lay.pos.get(id); d+=`<path d="M${ax} ${base}V${meio}H${q.x+ORG_W/2}V${q.y}"/>`; });
+    if(bloco) bloco.colunas.forEach(c=>{ const ultimo=lay.pos.get(c.ids[c.ids.length-1]);
+      d+=`<path d="M${ax} ${base}V${meio}H${c.espinha}V${ultimo.y+ultimo.h/2}"/>`;
+      c.ids.forEach(id=>{ const q=lay.pos.get(id); d+=`<path d="M${c.espinha} ${q.y+q.h/2}H${q.x}"/>`; }); });
+  });
+  return d;
 }
 function orgCard(p){
   const tem=p.filhos.length>0, fechado=orgFechados.has(p.id);
@@ -21076,13 +21101,9 @@ function orgRender(){
   board.classList.toggle('hidden',!orgD.P.size);
   const lista=orgVisiveis(), cards=$('#orgCards'); cards.innerHTML=lista.map(orgCard).join('');
   const alturas=new Map(); cards.querySelectorAll('.orgcard').forEach(el=>alturas.set(el.dataset.org,el.offsetHeight||90));
-  orgPos=orgDistribuir(alturas);
+  const lay=orgDistribuir(alturas); orgPos=lay.pos;
   cards.querySelectorAll('.orgcard').forEach(el=>{ const q=orgPos.get(el.dataset.org); el.style.left=q.x+'px'; el.style.top=q.y+'px'; el.classList.toggle('achou',orgAchados.includes(el.dataset.org)); });
-  let d='';
-  lista.forEach(p=>{ if(orgFechados.has(p.id)||!p.filhos.length) return; const a=orgPos.get(p.id), ax=a.x+ORG_W/2, base=a.y+a.h;
-    const topo=orgPos.get(p.filhos[0].id).y, meio=topo-35;
-    p.filhos.forEach(f=>{ const q=orgPos.get(f.id); d+=`<path d="M${ax} ${base}V${meio}H${q.x+ORG_W/2}V${q.y}"/>`; }); });
-  $('#orgLinks').innerHTML=d;
+  $('#orgLinks').innerHTML=orgTracos(lista,lay);
   board.classList.toggle('buscando',!!orgAchados.length);
   orgAplicar();
 }
