@@ -8784,7 +8784,11 @@ const SPB_P=(()=>{
   const numEst=x=>{ if(x==null||x==='') return null; if(typeof x==='number') return x; const s=String(x).trim(); if(s==='') return null; const n=s.includes(',')?Number(s.replace(/\./g,'').replace(',','.')):Number(s); return Number.isFinite(n)?n:null; };
   function lerEstoque(rows){
     const T=rows.map(r=>{ const c=pad(r,11); return {A:fnTxt(c[0]),C:fnTxt(c[2]),D:fnTxt(c[3]),E:fnTxt(c[4]),c}; });
-    const achar=rot=>T.find(x=>x.A===rot)||null, rEmp=achar('Empresa'), rObra=achar('Obra'), rTot=achar('Total da obra');
+    const achar=rot=>T.find(x=>x.A===rot)||null, rEmp=achar('Empresa'), rObra=achar('Obra');
+    // o SIENGE também emite por empresa, sem a linha "Obra": aí a obra vem da empresa (11 → 430, 12 → 440) e o total é o "Total da empresa"
+    const rTot=achar('Total da obra')||(rObra?null:achar('Total da empresa'));
+    const me=rEmp&&rEmp.C?/^\s*(\d+)\s*-/.exec(rEmp.C):null, obraEmp=!rObra&&me?({11:430,12:440})[+me[1]]||null:null;
+    const nEmp=T.filter(x=>x.A==='Empresa'&&x.C!=null).map(x=>x.C), variasEmp=new Set(nEmp).size>1;
     const rod=T.find(x=>x.D!=null&&x.D.toUpperCase().includes('SIENGE')); let exportado=null;
     if(rod&&rod.A){ const m=/^(\d{2})\/(\d{2})\/(\d{4})\s*-\s*(\d{2}):(\d{2}):(\d{2})$/.exec(rod.A.trim()); if(m) exportado=m[3]+'-'+m[2]+'-'+m[1]+'T'+m[4]+':'+m[5]+':'+m[6]; }
     const mo=rObra&&rObra.C?/^\s*(\d+)/.exec(rObra.C):null; let grupo=null, familia=null; const linhas=[];
@@ -8795,7 +8799,7 @@ const SPB_P=(()=>{
         linhas.push({seq:i,insumo:ins,codigo:(k<0?ins:ins.slice(0,k)).trim(),descricao:(k<0?'':ins.slice(k+3)).trim(),grupo,familia,unidade:x.E,
           quantidade:numEst(x.c[5]),custo_medio:numEst(x.c[6]),custo_total:numEst(x.c[7]),estoque_minimo:numEst(x.c[9]),qtd_reservada:numEst(x.c[10])}); }
     });
-    return {cabecalho:{empresa:rEmp?rEmp.C:null,obra_sienge:rObra?rObra.C:null,obra:mo?+mo[1]:null,exportado_em:exportado,total_obra:rTot?numEst(rTot.c[7]):null},linhas,lidas:linhas.length,fora:0};
+    return {cabecalho:{empresa:rEmp?rEmp.C:null,obra_sienge:rObra?rObra.C:null,obra:variasEmp?null:(mo?+mo[1]:obraEmp),por_empresa:!rObra,varias_empresas:variasEmp,exportado_em:exportado,total_obra:rTot?numEst(rTot.c[7]):null},linhas,lidas:linhas.length,fora:0};
   }
   // Descobre o tipo do relatório pelo conteúdo (arquivo no campo errado é recusado sem mexer no banco)
   function detectar(rows){
@@ -8817,7 +8821,7 @@ const SPB_SUB={painel:'Painel de Compras - ZA1004+ZA0200.xlsx · SIENGE › Comp
   mapa_contagem:'Mapa de Cotações - ZA1004 (Contagem).xlsx · SIENGE › Cotações de Preços › Mapa de Cotações da obra 430 · substitui só Contagem',
   mapa_betim:'Mapa de Cotações - ZA0200 (Betim).xlsx · SIENGE › Cotações de Preços › Mapa de Cotações da obra 440 · substitui só Betim',
   vinculados:'Cotações e Pedidos Vinculados - ZA1004+ZA0200.xlsx · SIENGE › Cotações de Preços › Cotações e Pedidos Vinculados · substitui o anterior',
-  estoque:'SIENGE › Estoque › Posições de Estoque Atual · um arquivo por obra (430 e 440) · alimenta o saldo do BI Almoxarifado'};
+  estoque:'SIENGE › Estoque › Posições de Estoque Atual · como sai do SIENGE, um arquivo da empresa 11 e outro da 12 (ou das obras 430 e 440) · alimenta o saldo do BI Almoxarifado'};
 const SPB_OBRA={430:'ZA1004 · Contagem',440:'ZA0200 · Betim'};
 let SPB_AC=null, SPB_AC_T=0, spbcDados=null, spbcFila={painel:[],mapa_contagem:[],mapa_betim:[],vinculados:[],estoque:[]}, spbcRodando={}, spbcAlvo=null;
 async function spbAcesso(force){
@@ -8862,13 +8866,59 @@ const FIN_DEF={
   apropriacoes:{aba:'Plan1',chave:['CREDOR'],somas:[],cols:{'CREDOR':'t','APROPRIAÇÃO':'t'}}};
 const FIN_TIPOS=['extrato','parcelas','plano','orcamento','orcamento_det','apropriacoes'];
 const FIN_TIPO={extrato:'Extrato',parcelas:'Consulta de Parcelas',plano:'Plano de Contas',orcamento:'Orçamento Consolidado',orcamento_det:'Orçamento Detalhado',apropriacoes:'Apropriações Manuais'};
-const FIN_SUB={extrato:'Extrato.xlsx · aba Lancamentos',parcelas:'consulta_de_parcelas.xlsx · exportação do SIENGE, aba Sheet1',plano:'Plano de Contas - BBL.xlsx · aba Plano de Contas',
+const FIN_SUB={extrato:'Extrato como sai do SIENGE (todas as contas das empresas 11 e 12) · também aceita o Extrato.xlsx já tratado',parcelas:'consulta_de_parcelas.xlsx · exportação do SIENGE, aba Sheet1',plano:'Plano de Contas - BBL.xlsx · aba Plano de Contas',
   orcamento:'Orçamento Consolidado.xlsx · aba Planilha1',orcamento_det:'Orçamento Detalhado.xlsx · aba Detalhe',apropriacoes:'Apropriações Manual.xlsx · aba Plan1'};
 const FIN_P=(()=>{
   const norm=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
+  // Extrato como sai do SIENGE (blocos por conta). Vira a mesma tabela da aba "Lancamentos", conferida contra os totais do próprio relatório.
+  const memoBruto=new WeakMap();
+  function extratoBruto(abas){
+    if(memoBruto.has(abas)) return memoBruto.get(abas);
+    let out=null;
+    for(const rows of Object.values(abas)){
+      const titulo=(rows||[]).slice(0,8).some(r=>(r||[]).some(v=>norm(v)==='Extrato'));
+      const cab=(rows||[]).some(r=>r&&norm(r[0])==='Data'&&r.some(v=>norm(v)==='Histórico')&&r.some(v=>norm(v)==='Saídas'));
+      if(titulo&&cab){ out=converterExtrato(rows); break; }
+    }
+    memoBruto.set(abas,out); return out;
+  }
+  function converterExtrato(rows){
+    const COLS=Object.keys(FIN_DEF.extrato.cols), saida=[COLS];
+    const ROT={Data:'Data',Or:'Origem','Histórico':'Historico',Documento:'Documento','Título':'Titulo','Saídas':'Saidas',Entradas:'Entradas',Saldo:'Saldo','Conciliação':'Conciliacao'};
+    const val=v=>{ if(v==null) return 0; if(typeof v==='number') return v; const s=String(v).trim(); if(!s) return 0; return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s); };
+    const difere=(a,b)=>!(Math.abs(a-b)<=0.005);
+    const falha=m=>({rows:saida,erro:'Extrato do SIENGE: '+m+' — nada foi alterado.'});
+    let ix=null, emp=null, conta=null, cs=0, ce=0, abertos=0, es=0, ee=0, empAbertos=0, gs=0, ge=0, totEmp=0, grupo=false;
+    for(let i=0;i<rows.length;i++){ const r=rows[i]||[], a=norm(r[0]), depois=()=>r.slice(1).map(norm).find(x=>x)||null;
+      if(a==='Empresa'){ emp=depois(); continue; }
+      if(a==='Conta'){ const c=depois(); if(c!==conta&&abertos) return falha('a conta "'+conta+'" terminou sem a linha de Total'); conta=c; continue; }
+      if(a==='Data'){ ix={}; r.forEach((v,k)=>{ const n=ROT[norm(v)]; if(n) ix[n]=k; });
+        const falta=COLS.filter(c=>c!=='Empresa'&&c!=='Conta'&&ix[c]==null); if(falta.length) return falha('falta a coluna "'+falta[0]+'" no cabeçalho'); continue; }
+      if(a==='Total'||a==='Total da empresa'||a==='Total do grupo de empresa'){
+        if(!ix) return falha('linha de total antes do cabeçalho');
+        const ts=val(r[ix.Saidas]), te=val(r[ix.Entradas]);
+        if(a==='Total'){ if(difere(cs,ts)||difere(ce,te)) return falha('a soma da conta "'+conta+'" não bate com o Total do relatório'); cs=0; ce=0; abertos=0; }
+        else if(a==='Total da empresa'){ if(abertos||difere(es,ts)||difere(ee,te)) return falha('a soma da empresa "'+emp+'" não bate com o "Total da empresa"'); es=0; ee=0; empAbertos=0; totEmp++; }
+        else { if(abertos||empAbertos||difere(gs,ts)||difere(ge,te)) return falha('a soma não bate com o "Total do grupo de empresa"'); grupo=true; }
+        continue; }
+      if(/^\d{2}\/\d{2}\/\d{4}$/.test(a)&&ix&&norm(r[ix.Origem])){
+        if(!emp||!conta) return falha('lançamento sem empresa ou conta na linha '+(i+1));
+        const s=val(r[ix.Saidas]), e=val(r[ix.Entradas]); if(!Number.isFinite(s)||!Number.isFinite(e)) return falha('valor que não consegui ler na linha '+(i+1));
+        cs+=s; ce+=e; es+=s; ee+=e; gs+=s; ge+=e; abertos++; empAbertos++;
+        saida.push(COLS.map(c=>c==='Empresa'?emp:c==='Conta'?conta:(r[ix[c]]??null)));
+        continue; }
+      // linha desconhecida com número nas colunas de valor = algo que o leitor não entende: melhor recusar do que perder lançamento
+      if(ix&&[r[ix.Saidas],r[ix.Entradas]].some(v=>v!=null&&String(v).trim()!==''&&Number.isFinite(val(v)))) return falha('linha '+(i+1)+' com valor que não é lançamento nem total');
+    }
+    if(abertos||empAbertos||!totEmp) return falha('o arquivo termina sem os totais (exportação incompleta?)');
+    if(totEmp>1&&!grupo) return falha('falta a linha "Total do grupo de empresa"');
+    return {rows:saida,erro:null};
+  }
   // abas = {nome: matriz}. Devolve o tipo pelo nome da aba + todas as colunas esperadas no cabeçalho
-  function achar(abas,tipo){ const D=FIN_DEF[tipo], rows=abas[D.aba]; if(!rows||!rows.length) return null;
-    const H=(rows[0]||[]).map(norm), ix={}; for(const c of Object.keys(D.cols)){ const i=H.indexOf(c); if(i<0) return {falta:c,rows}; ix[c]=i; } return {rows,ix}; }
+  function achar(abas,tipo){ const D=FIN_DEF[tipo]; let rows=abas[D.aba], erro=null;
+    if(tipo==='extrato'&&(!rows||!rows.length)){ const x=extratoBruto(abas); if(x){ rows=x.rows; erro=x.erro; } }
+    if(!rows||!rows.length) return null;
+    const H=(rows[0]||[]).map(norm), ix={}; for(const c of Object.keys(D.cols)){ const i=H.indexOf(c); if(i<0) return {falta:c,rows}; ix[c]=i; } return {rows,ix,erro}; }
   function detectar(abas){ return FIN_TIPOS.find(t=>{ const a=achar(abas,t); return a&&!a.falta; })||null; }
   const vazio=v=>v==null||(typeof v==='string'&&v.trim()==='');
   function data(v){ if(vazio(v)) return null;
@@ -8881,6 +8931,7 @@ const FIN_P=(()=>{
     const D=FIN_DEF[tipo], a=achar(abas,tipo);
     if(!a) throw new Error('Não achei a aba "'+D.aba+'" — nada foi alterado.');
     if(a.falta) throw new Error('Falta a coluna "'+a.falta+'" na aba "'+D.aba+'" — nada foi alterado.');
+    if(a.erro) throw new Error(a.erro);
     const linhas=[], somas=Object.fromEntries(D.somas.map(c=>[c,0])); let fora=0;
     for(let i=1;i<a.rows.length;i++){ const r=a.rows[i]||[];
       if(r.every(vazio)) continue;
@@ -9496,7 +9547,9 @@ async function spbcEnviar(it,slot){
     const det=SPB_P.detectar(rows);
     if(det!==tipo) throw new Error(det?'Esse arquivo é do '+SPB_TIPO[det]+', não do '+SPB_TIPO[tipo]+' — nada foi alterado.':'Não reconheci o arquivo como relatório do SIENGE — nada foi alterado.');
     const L=tipo==='painel'?SPB_P.lerPainel(rows):tipo==='mapa'?SPB_P.lerMapa(rows):tipo==='estoque'?SPB_P.lerEstoque(rows):SPB_P.lerVinculados(rows);
-    if(tipo==='estoque'){ const c=L.cabecalho; if(c.obra!==430&&c.obra!==440) throw new Error('Obra '+(c.obra||'?')+' fora do escopo (só 430 e 440) — nada foi alterado.'); if(!c.exportado_em) throw new Error('Não achei a data/hora do rodapé do relatório — nada foi alterado.'); }
+    if(tipo==='estoque'){ const c=L.cabecalho; if(c.varias_empresas) throw new Error('O relatório traz mais de uma empresa; tire um arquivo para a 11 e outro para a 12 — nada foi alterado.');
+      if(c.obra!==430&&c.obra!==440) throw new Error((c.por_empresa?'Empresa fora do escopo (só 11 e 12)':'Obra '+(c.obra||'?')+' fora do escopo (só 430 e 440)')+' — nada foi alterado.');
+      const soma=L.linhas.reduce((s,l)=>s+(l.custo_total||0),0); if(c.total_obra==null||Math.abs(soma-c.total_obra)>0.05*Math.max(1,L.linhas.length)) throw new Error('A soma dos itens não bate com o total do relatório (arquivo incompleto?) — nada foi alterado.'); if(!c.exportado_em) throw new Error('Não achei a data/hora do rodapé do relatório — nada foi alterado.'); }
     if(!L.linhas.length) throw new Error(tipo==='estoque'?'Nenhum item no arquivo — nada foi alterado.':'Nenhuma linha das obras 430/440 no arquivo — nada foi alterado.');
     if(obraMapa&&L.linhas.some(l=>l.obra!==obraMapa)){ const outras=[...new Set(L.linhas.map(l=>l.obra).filter(o=>o!==obraMapa))];
       throw new Error('Esse mapa traz '+outras.map(o=>SPB_OBRA[o]||('a obra '+o)).join(' e ')+'; este campo é só de '+SPB_OBRA[obraMapa]+' — nada foi alterado.'); }
