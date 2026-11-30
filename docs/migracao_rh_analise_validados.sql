@@ -1,3 +1,5 @@
+-- ⚠️ NÃO RODAR DE NOVO sem corrigir: a versão em produção só chama calc_marcacoes quando há ajuste validado
+--    (case when tv.funcionario_id is not null). Como está aqui, todo dia sem ajuste viraria falta no dia inteiro (conferido em 30/11/2026).
 -- RH · Análise do ponto com os números VALIDADOS (2026-11-17, sw v412)
 -- Dia com ajuste de batidas validado pela RH ("18 - rh".tratativa acao='ajustar', status='validado'): a Análise usa as marcações do
 -- gestor e H.trab / HE / Atraso / Falta de "18 - rh".calc_marcacoes, mesmo que uma carga nova do Kairos tenha substituído o dia.
