@@ -5391,3 +5391,14 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Acesso:** só admin ou `perfil.fin_carga_acesso` (ninguém por padrão; ainda sem tela de ⚙️). **Nenhuma RPC devolve as linhas.**
   Quem vai **ver** o BI (decisão de 18/11: gestores) entra com as telas.
 - **A migração precisa ser aplicada** antes do merge.
+
+## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
+
+- **Entradas:** módulo Almoxarifado › 📊 Indicadores, e tela BI. **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+- **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
+  Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
+- **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
+- **Acesso (`almox_bi_pode`):** admin; cargo que começa com Assistente, Supervisor, Coordenador, Engenheir-, Analista, Gestor ou Gerente; cargos de QSMS,
+  Segurança do Trabalho ou Qualidade; e quem é Aprovador 1 ou 2 de alguém. Sem CPF, e-mail, assinatura ou foto no retorno.
+- **Medidas:** quantidade só é somada dentro do mesmo item (unidades diferentes não se somam); nos demais casos conta linhas de entrega ou pedidos.
+- **A migração precisa ser aplicada** antes do merge.
