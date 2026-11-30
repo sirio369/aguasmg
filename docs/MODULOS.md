@@ -4573,6 +4573,9 @@ Por enquanto os dois são internos; o acesso da COPASA entra em `fisc_pode_ver_v
    recomposição é descartada (cai p/ a próxima fonte); sem nada → `{fonte:'nenhuma'}`. Em 13/11: 4 SIGOS + 22 AcquaHub + ~60
    prováveis, ~10 sem origem. `_origem` fica **fora do hash** da linha (dia validado não vira "mudou").
 - **Demais famílias SIGOS:** regra do BI (`sigos_conta`: executada; Fiscalização também NÃO EXEC. C/ VISITA).
+  **Mobilização social e Recadastramento também contam NÃO EXEC. C/ VISITA** (2026-11-30, pedido do usuário, regra no `sgc` de
+  `fisc_execucoes`, `docs/migracao_fisc_visita_mob_recad.sql`) — só no Consolidador; `sigos_conta` (Vitrine/RDO) não mudou.
+  Os dias validados em dia foram refeitos (hash, linha e snapshot só dessas duas atividades; mesmo autor/data).
 - **Fora:** pontos de pavimento levantados (pendência), atendimento comercial (solicitações/ocorrências), encerradas sem
   execução que não contam, "dados concluídos" do logger (é escritório).
 - `exec_id` estável (`app:vrp_os:<id>`, `app:logger:inst:<id>`, `app:pesquisa:<colab>:<dia>`, `app:pav:<os|id>`, `sigos:<numero>`…).
