@@ -5361,6 +5361,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Só tela: o Excel não mudou. Testado com banco simulado (totais iguais com e sem juntar).
 
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
+**Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Substitui a lista recolhível descrita abaixo.
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
 - **Fonte:** `public.perfil`; superior = **Aprovador 1**. Entram os ativos; terceiro e a conta de teste ficam fora. `app_estrutura()` devolve só nome, cargo, área, consórcio e superior.
@@ -5392,7 +5393,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   Isso garante que o banco é igual ao arquivo; a comparação com as medidas do Custos 3.0 fica para a etapa das telas.
 - **Acesso:** só admin ou `perfil.fin_carga_acesso` (ninguém por padrão; ainda sem tela de ⚙️). **Nenhuma RPC devolve as linhas.**
   Quem vai **ver** o BI (decisão de 18/11: gestores) entra com as telas.
-- **A migração precisa ser aplicada** antes do merge.
+- Migração **aplicada em produção em 30/11/2026**.
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
@@ -5403,4 +5404,19 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Acesso (`almox_bi_pode`):** admin; cargo que começa com Assistente, Supervisor, Coordenador, Engenheir-, Analista, Gestor ou Gerente; cargos de QSMS,
   Segurança do Trabalho ou Qualidade; e quem é Aprovador 1 ou 2 de alguém. Sem CPF, e-mail, assinatura ou foto no retorno.
 - **Medidas:** quantidade só é somada dentro do mesmo item (unidades diferentes não se somam); nos demais casos conta linhas de entrega ou pedidos.
-- **A migração precisa ser aplicada** antes do merge.
+- Migração **aplicada em produção em 30/11/2026**.
+
+## 29. Administração › Colaboradores e módulos do terceiro (2026-11-30)
+
+### Terceiro só com Execução e Fiscalização — `docs/migracao_terceiro_modulos.sql`
+- Terceiro = `perfil.modalidade = 'TERCEIRO'`; o `app_me` passa a devolver `terceiro` (a migração só acrescenta a chave na função que já está no banco).
+- Vê o bloco **Execução** (com os mesmos gates de antes) e, se já tiver `fisc_acesso`, o bloco **Fiscalização** (que inclui Cadastro técnico e Biblioteca). Suporte, Em desenvolvimento e Administração somem. Admin e Fiscal não são afetados (o Fiscal segue a regra própria).
+- `irPara` e `supGoAct` barram as demais telas (inclusive por notificação). O estado fica no aparelho (`ah_terceiro`) para valer sem internet.
+- É uma trava de **telas**. As RPCs dos outros módulos continuam com as permissões que já tinham.
+
+### Módulo Administração (só admin) — telas `admin` e `admin_colab`
+- Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`.
+- **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
+- **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
