@@ -5363,6 +5363,23 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Coluna **Código** (P-001…) em Por pessoa e Itens; Por pessoa ganhou também a coluna Equipe. Por mês ganhou linha de total.
 - Só tela: o Excel não mudou. Testado com banco simulado (totais iguais com e sem juntar).
 
+### 24.11 Cards de área, só visuais (30/11/2026, sw v491)
+
+- **Para quê:** distinguir no quadro os grupos de campo de um mesmo encarregado (ex.: Substituição de HD × Fiscalização).
+- **Criar:** botão **+ Card de área** — com 2+ pessoas de mesmo superior selecionadas entra acima delas; com 1 pessoa, abaixo dela;
+  sem seleção, solto. Cada card nasce com uma cor ainda não usada (troca na paleta); duplo clique/Enter renomeia; a ferramenta Ligar
+  aceita pessoa → card e card → pessoa; com o card selecionado, "+ Subordinado" lança a pessoa com o superior do card.
+- **Dados:** `orc_quadro.desenho.areas` = `[{id,x,y,text,color,sup,membros[]}]`, **sem migração**. Ligar, desligar ou excluir card
+  **nunca grava `parent_id`**; card não entra em custo, Resumo nem Excel (só no quadro e no PNG). Uma pessoa fica abaixo de no máximo
+  um card; card não liga em card.
+- **Linhas** (`linhasQuadro()`): `m:<pessoa>` e `s:<card>` são visuais; a linha direta pessoa → superior some só quando o card leva ao
+  mesmo superior. Superior diferente: as duas linhas aparecem e o aviso diz quem continua sendo o superior no orçamento. Ligar a
+  pessoa direto em outra pessoa a tira do card.
+- Organizar, Shift+arrastar e a trava de círculo usam `supVisual()`. Ctrl+Z cobre os cards. Duplicar: a cópia entra no card do
+  original (card selecionado junto vira card novo); colar em outro organograma leva os cards das pessoas copiadas.
+- **Cuidado:** quem grava `desenho` usa `desenhoAtual()`; gravar só notes/strokes apaga os cards (é o que faz uma página aberta numa
+  versão anterior à v491).
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 

@@ -94,9 +94,13 @@ input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);bo
 .card .falta{font-size:11px;color:var(--warn);background:var(--warn-bg);border-radius:4px;padding:1px 6px;margin-top:5px;display:inline-block}
 .card .tags{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;margin-top:5px}
 .card .tags span{font-size:10.5px;border-radius:999px;padding:1px 7px;color:#fff;background:var(--t)}
-.card.sel,.note.sel{box-shadow:0 0 0 2px var(--sel),var(--shadow)}
+.card.sel,.note.sel,.area.sel{box-shadow:0 0 0 2px var(--sel),var(--shadow)}
 .card.linkfrom{box-shadow:0 0 0 3px var(--sel);border-style:dashed}
-.t-pen .card,.t-eraser .card,.t-text .card{cursor:inherit}
+.t-pen .card,.t-eraser .card,.t-text .card,.t-pen .area,.t-eraser .area,.t-text .area{cursor:inherit}
+.area{position:absolute;width:220px;min-height:40px;display:flex;align-items:center;justify-content:center;background:var(--c);color:#fff;border-radius:20px;padding:8px 14px;box-shadow:var(--shadow);user-select:none;cursor:grab;text-align:center}
+.area .atxt{font-family:var(--display);font-weight:600;font-size:15px;line-height:1.2;letter-spacing:.03em;text-transform:uppercase;overflow-wrap:anywhere;outline:none;min-width:20px}
+.area.editing{cursor:text}.area.editing .atxt{user-select:text;background:rgba(0,0,0,.22);border-radius:4px;padding:0 4px}
+.area.linkfrom{box-shadow:0 0 0 3px var(--sel)}
 .note{position:absolute;min-width:24px;padding:2px 4px;font-size:var(--fs);color:var(--c);font-weight:500;line-height:1.3;white-space:pre-wrap;user-select:none;cursor:move;border-radius:3px;outline:none}
 .note.editing{cursor:text;user-select:text;background:var(--surface);box-shadow:0 0 0 1px var(--accent)}
 .overlay{position:absolute;z-index:4;display:flex;gap:6px;align-items:center}
@@ -231,7 +235,7 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
     <div id="docTitle" class="doc-title" contenteditable="true" spellcheck="false" aria-label="Nome do organograma" title="Clique para renomear"></div>
     <div class="grp" role="group" aria-label="Ferramentas">
       <button data-tool="select" title="Selecionar e mover; arraste no fundo para selecionar várias (V)">Selecionar <span class="k">V</span></button>
-      <button data-tool="link" title="Ligar: clique no subordinado e depois no superior (L)">Ligar <span class="k">L</span></button>
+      <button data-tool="link" title="Ligar: clique no subordinado (ou card de área) e depois no superior (ou card de área) (L)">Ligar <span class="k">L</span></button>
       <button data-tool="text" title="Texto livre (T)">Texto <span class="k">T</span></button>
       <button data-tool="pen" title="Caneta (P)">Caneta <span class="k">P</span></button>
       <button data-tool="eraser" title="Borracha: apaga riscos e textos (E)">Borracha <span class="k">E</span></button>
@@ -243,6 +247,7 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
       <button id="ficha" title="Abre a ficha da pessoa selecionada (Enter ou duplo clique)">Ficha</button>
       <button id="dup" title="Cria cópias da(s) pessoa(s) selecionada(s), com os mesmos itens (Ctrl+D; ou Ctrl+C e Ctrl+V)">Duplicar <span class="k">Ctrl+D</span></button>
       <button id="mkTeam" title="Cria uma equipe com as pessoas selecionadas">+ Equipe</button>
+      <button id="addArea" title="Card de área (só visual, não muda o orçamento): com uma pessoa selecionada, entra abaixo dela; com duas ou mais, entra acima delas; sem seleção, entra solto">+ Card de área</button>
       <button id="unlink" title="Quebra o vínculo: selecione o subordinado ou clique na linha">Desligar</button>
       <button id="tidy" title="Reorganiza as caixas em árvore">Organizar</button>
     </div>
@@ -275,7 +280,7 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
         <div id="items"></div>
         <svg id="ink" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
-      <div class="overlay hint">Duplo clique na caixa abre a ficha (perguntas da pessoa) · Ctrl+D duplica (Ctrl+C / Ctrl+V também) · clique na linha + Delete desfaz o vínculo · arraste no fundo para selecionar várias · Ctrl+clique soma à seleção · Shift ao arrastar leva os subordinados · navegar: botão direito ou Espaço + arrastar · roda dá zoom · tudo é salvo na hora</div>
+      <div class="overlay hint">Duplo clique na caixa abre a ficha (perguntas da pessoa) · Ctrl+D duplica (Ctrl+C / Ctrl+V também) · clique na linha + Delete desfaz o vínculo · card de área é só visual (duplo clique renomeia) · arraste no fundo para selecionar várias · Ctrl+clique soma à seleção · Shift ao arrastar leva os subordinados · navegar: botão direito ou Espaço + arrastar · roda dá zoom · tudo é salvo na hora</div>
       <div class="overlay zoom"><button id="zout" aria-label="Diminuir zoom">−</button><span id="zval">100%</span><button id="zin" aria-label="Aumentar zoom">+</button><button id="fit">Ajustar</button></div>
       <div id="empty" class="empty" hidden><div><h2>Nenhum organograma ainda</h2><p>Crie um organograma e lance as pessoas: cada caixa vira uma linha de Mão de Obra, com veículos, equipamentos e despesas ligados.</p><button id="emptyNew" class="primary">Criar organograma</button></div></div>
       <div id="marquee" hidden></div>
@@ -353,7 +358,7 @@ const SETORES = ['OBRAS','ENGENHARIA','ADMINISTRAÇÃO'];
 const ADICIONAIS = [['nenhum','Nenhum'],['insalubridade_1','Insalubridade grau mínimo','insal_1'],['insalubridade_2','Insalubridade grau médio','insal_2'],['insalubridade_3','Insalubridade grau máximo','insal_3'],['periculosidade','Periculosidade','periculosidade']];
 
 let P = {}, PREM = [], ZAS = [], CARGOS = [], CARGO = {}, ITENS = [], ITEM = {}, APROP = [], APR = {}, IS_ADMIN = false;
-let QUADROS = [], Q = null, PES = [], EQ = [], VIN = [], NOTES = [], STROKES = [];
+let QUADROS = [], Q = null, PES = [], EQ = [], VIN = [], NOTES = [], STROKES = [], AREAS = [];
 let view = {tx:0, ty:0, s:1}, tool = 'select', color = COLORS[0];
 let sel = null, group = [], editing = null, linkFrom = null, drag = null, spaceDown = false, lastDown = {t:0, id:null};
 let heights = {}, snapOn = true, pending = 0, lastErr = '', touched = false;
@@ -551,6 +556,7 @@ function bounds(){
   const b = {x1:Infinity, y1:Infinity, x2:-Infinity, y2:-Infinity};
   const add = (x, y) => { b.x1 = Math.min(b.x1, x); b.y1 = Math.min(b.y1, y); b.x2 = Math.max(b.x2, x); b.y2 = Math.max(b.y2, y); };
   PES.forEach(n => { add(n.x, n.y); add(n.x + CARD_W, n.y + nodeH(n)); });
+  AREAS.forEach(n => { add(n.x, n.y); add(n.x + CARD_W, n.y + nodeH(n)); });
   NOTES.forEach(n => { add(n.x, n.y); add(n.x + 120, n.y + 30); });
   STROKES.forEach(s => s.points.forEach(p => { add(p[0] - s.width, p[1] - s.width); add(p[0] + s.width, p[1] + s.width); }));
   return b.x1 === Infinity ? {x1:-200, y1:-100, x2:200, y2:100} : b;
@@ -569,7 +575,53 @@ const clearSel = () => { sel = null; group = []; };
 function setSel(list){ if (list.length === 1) { sel = list[0]; group = []; } else { sel = null; group = list.slice(); } }
 function toggleSel(kind, id){ const l = selItems().slice(), i = l.findIndex(x => x.kind === kind && x.id === id); if (i >= 0) l.splice(i, 1); else l.push({kind, id}); setSel(l); }
 const selPessoas = () => selItems().filter(x => x.kind === 'node').map(x => byId(PES, x.id)).filter(Boolean);
-function getObj(it){ return byId(it.kind === 'node' ? PES : it.kind === 'note' ? NOTES : STROKES, it.id); }
+const selAreas = () => selItems().filter(x => x.kind === 'area').map(x => byId(AREAS, x.id)).filter(Boolean);
+function getObj(it){ return byId(it.kind === 'node' ? PES : it.kind === 'note' ? NOTES : it.kind === 'area' ? AREAS : STROKES, it.id); }
+
+/* ================= cards de área (só visual) =================
+   Faixa colorida entre o superior e o grupo (ex.: "Substituição de HD", "Fiscalização"). Fica em orc_quadro.desenho.areas:
+   {id, x, y, text, color, sup (pessoa acima), membros [pessoas abaixo]}. NUNCA grava parent_id nem entra em custo, resumo ou
+   Excel. A linha direta pessoa → superior só some quando o card leva ao mesmo superior (o caminho aparece pelo card). */
+const cardDe = id => byId(PES, id) || byId(AREAS, id);
+const areaDe = pid => AREAS.find(a => a.membros.includes(pid)) || null;
+const supArea = a => a && a.sup ? byId(PES, a.sup) : null;
+const desenhoAtual = () => ({notes:NOTES, strokes:STROKES, areas:AREAS});
+function lerDesenho(ds){ ds = ds || {}; NOTES = ds.notes || []; STROKES = ds.strokes || []; AREAS = (ds.areas || []).map(a => Object.assign({}, a, {sup:a.sup || null, membros:a.membros || []})); }
+function sairDaArea(pid){ const a = areaDe(pid); if (a) a.membros = a.membros.filter(x => x !== pid); return a; }
+// superior como aparece no quadro (pelo card ou direto); usado em Organizar, Shift+arrastar e na trava de círculo
+function supVisual(id){
+  const ar = byId(AREAS, id); if (ar) return supArea(ar) ? ar.sup : null;
+  const p = byId(PES, id); if (!p) return null;
+  const a = areaDe(id); if (a && (!p.parent_id || p.parent_id === a.sup)) return a.id;
+  return p.parent_id && byId(PES, p.parent_id) ? p.parent_id : null;
+}
+function acimaVisual(a, b){ const seen = {}; let c = b; while (c && !seen[c]) { if (c === a) return true; seen[c] = 1; c = supVisual(c); } return false; }
+function novaArea(){
+  finishEdit(); if (tool !== 'select') setTool('select');
+  const sp = selPessoas(), ctr = centerWorld(), a = {id:sid(), x:Math.round(ctr.x - CARD_W / 2), y:Math.round(ctr.y - 20), text:'Nova área', color:COLORS.find(c => !AREAS.some(a => a.color === c)) || color, sup:null, membros:[]};
+  if (sp.length === 1) {
+    const p = sp[0], irm = AREAS.filter(x => x.sup === p.id);
+    a.sup = p.id; a.y = irm.length ? irm[0].y : p.y + nodeH(p) + 30; a.x = irm.length ? Math.max(...irm.map(x => x.x)) + CARD_W + 40 : p.x;
+  } else if (sp.length > 1) {
+    const pais = new Set(sp.map(p => p.parent_id || '')); if (pais.size > 1) { toast('As pessoas selecionadas têm superiores diferentes: crie um card para cada grupo'); return; }
+    sp.forEach(p => sairDaArea(p.id));
+    a.sup = [...pais][0] || null; a.membros = sp.map(p => p.id);
+    a.x = Math.round((Math.min(...sp.map(p => p.x)) + Math.max(...sp.map(p => p.x))) / 2); a.y = Math.min(...sp.map(p => p.y)) - 64;
+  }
+  AREAS.push(a); clearSel(); sel = {kind:'area', id:a.id}; saveDesenho(); startNoteEdit(a.id);
+}
+function ligarArea(child, parent){   // devolve true quando a ligação envolve um card
+  const ac = byId(AREAS, child), ap = byId(AREAS, parent); if (!ac && !ap) return false;
+  if (ac && ap) toast('Card de área liga em pessoa, não em outro card');
+  else if (acimaVisual(child, parent) || (ac && ac.membros.includes(parent)) || (ap && ap.sup === child)) toast('Essa ligação faria um círculo: o superior escolhido já está abaixo');
+  else if (ac) { ac.sup = parent; saveDesenho(); toast('Card ligado (só visual)'); }
+  else {
+    sairDaArea(child); ap.membros.push(child); saveDesenho();
+    const p = byId(PES, child), s = p.parent_id && byId(PES, p.parent_id);
+    toast((p.parent_id || null) === (ap.sup || null) ? 'Ligado ao card (só visual)' : 'Ligado ao card (só visual): no orçamento o superior continua ' + (s ? rotP(s) : 'não definido'));
+  }
+  render(); return true;
+}
 
 /* ================= renderização ================= */
 function perCard(n){ const at = ativos(pesos(janelasZA(n, n.zas))); return (n.fase && n.fase !== 'todo' ? FASE_ROT[n.fase] + ' · ' : '') + (at.length ? rotCurto(at[0]) + ' → ' + rotCurto(at[at.length - 1]) : 'fora do período'); }
@@ -590,6 +642,10 @@ function render(){
       (f.length ? `<div class="falta">falta: ${esc(f.join(', '))}</div>` : '') +
       (eqs.length ? `<div class="tags">${eqs.map(e => `<span style="--t:${esc(e.cor || '#7a4fa0')}">${esc(e.nome)}</span>`).join('')}</div>` : '') + `</div>`;
   });
+  AREAS.forEach(a => {
+    const ed = editing === a.id, cls = 'area' + (isSel('area', a.id) ? ' sel' : '') + (linkFrom === a.id ? ' linkfrom' : '') + (ed ? ' editing' : '');
+    html += `<div class="${cls}" data-area="${esc(a.id)}" style="left:${+a.x}px;top:${+a.y}px;--c:${esc(a.color)}"><div class="atxt"${ed ? ' contenteditable="true"' : ''}>${esc(a.text)}</div></div>`;
+  });
   NOTES.forEach(n => {
     const cls = 'note' + (isSel('note', n.id) ? ' sel' : '') + (editing === n.id ? ' editing' : '');
     html += `<div class="${cls}" data-note="${n.id}" style="left:${n.x}px;top:${n.y}px;--c:${esc(n.color)};--fs:${+n.size || 18}px"${editing === n.id ? ' contenteditable="true"' : ''}>${esc(n.text)}</div>`;
@@ -597,6 +653,7 @@ function render(){
   items.innerHTML = html;
   heights = {};
   PES.forEach(n => { const el = items.querySelector(`[data-node="${n.id}"]`); if (el) heights[n.id] = el.offsetHeight; });
+  AREAS.forEach(a => { const el = items.querySelector(`[data-area="${a.id}"]`); if (el) heights[a.id] = el.offsetHeight; });
   drawLinks(); drawInk(); paintBar(); renderSide();
   const qa = Q && byId(QUADROS, Q.id); if (qa && qa.pessoas !== PES.length) fillBoardSel();
   if ($('docTitle') !== document.activeElement) $('docTitle').textContent = Q ? Q.titulo : '';
@@ -607,9 +664,20 @@ function linkPts(p, c){
   return [[x1, p.y + nodeH(p) / 2], [x2, c.y + nodeH(c) / 2]];
 }
 const linkPath = (p, c) => linkPts(p, c).map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join('');
+// linhas do quadro: id da pessoa = superior de verdade (parent_id); 'm:' pessoa → card e 's:' card → superior são só visuais
+function linhasQuadro(){
+  const out = [];
+  PES.forEach(c => {
+    const a = areaDe(c.id), p = c.parent_id && byId(PES, c.parent_id);
+    if (a) out.push({id:'m:' + c.id, de:a, para:c, cor:a.color, rot:(c.nome || 'A definir') + ' → ' + a.text});
+    if (p && !(a && a.sup === p.id)) out.push({id:c.id, de:p, para:c, cor:null, rot:c.nome + ' → ' + p.nome});
+  });
+  AREAS.forEach(a => { const p = supArea(a); if (p) out.push({id:'s:' + a.id, de:p, para:a, cor:a.color, rot:a.text + ' → ' + (p.nome || 'A definir')}); });
+  return out;
+}
 function drawLinks(extra){
   let out = '';
-  PES.forEach(c => { if (!c.parent_id) return; const p = byId(PES, c.parent_id); if (!p) return; const d = linkPath(p, c); out += `<g data-link="${c.id}"${isSel('link', c.id) ? ' class="sel"' : ''}><path class="lk" d="${d}"/><path class="hit" d="${d}"><title>${esc(c.nome)} → ${esc(p.nome)} · clique e aperte Delete para desligar</title></path></g>`; });
+  linhasQuadro().forEach(l => { const d = linkPath(l.de, l.para), on = isSel('link', l.id); out += `<g data-link="${esc(l.id)}"${on ? ' class="sel"' : ''}><path class="lk" d="${d}"${l.cor && !on ? ` style="stroke:${esc(l.cor)}"` : ''}/><path class="hit" d="${d}"><title>${esc(l.rot)} · clique e aperte Delete para desligar</title></path></g>`; });
   linksSvg.innerHTML = out + (extra || '');
 }
 function strokeD(pts){
@@ -629,14 +697,14 @@ function paintBar(){
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool ? 'true' : 'false'));
   document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === color ? 'true' : 'false'));
   $('snap').setAttribute('aria-pressed', snapOn ? 'true' : 'false');
-  const one = sel && sel.kind === 'node', lk = sel && sel.kind === 'link', ns = selItems().length, np = selPessoas().length;
-  $('addSub').disabled = !one; $('ficha').disabled = !one;
-  $('unlink').disabled = !PES.some(n => n.parent_id);
+  const one = sel && sel.kind === 'node', lk = sel && sel.kind === 'link', ar = sel && sel.kind === 'area', ns = selItems().length, np = selPessoas().length;
+  $('addSub').disabled = !one && !ar; $('ficha').disabled = !one;
+  $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length;
   $('dup').disabled = !np;
   $('del').disabled = !ns; $('mkTeam').disabled = !np;
   document.querySelectorAll('.al').forEach(b => { const m = b.dataset.align; b.disabled = (m === 'disth' || m === 'distv') ? ns < 3 : ns < 2; });
-  ['addBox','addSub','ficha','dup','mkTeam','mkTeam2','unlink','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
-  if (Q) { $('addBox').disabled = false; $('unlink').disabled = !PES.some(n => n.parent_id); $('tidy').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
+  ['addBox','addArea','addSub','ficha','dup','mkTeam','mkTeam2','unlink','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
+  if (Q) { $('addBox').disabled = $('addArea').disabled = false; $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length; $('tidy').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
 }
 
 /* ================= painel lateral ================= */
@@ -672,6 +740,10 @@ function renderSide(){
     const t = sp.reduce((s, p) => s + mensalPessoa(p), 0);
     $('sideSel').innerHTML = `<div class="kv"><span>${sp.length} pessoas</span><span class="v">${brl2(t)}/mês</span></div><div style="margin-top:8px;display:flex;gap:6px"><button class="primary" id="sideTeam">Criar equipe com elas</button><button id="sideDup" style="border:1px solid var(--line)">Duplicar…</button></div>`;
     $('sideSel').className = ''; $('sideTeam').onclick = () => abrirEquipe(null); $('sideDup').onclick = pedirCopias;
+  } else if (sel && sel.kind === 'area' && byId(AREAS, sel.id)) {
+    const a = byId(AREAS, sel.id), s0 = supArea(a), ps = a.membros.map(id => byId(PES, id)).filter(Boolean);
+    $('sideSel').innerHTML = `<div style="font-weight:600;font-size:14px">${esc(a.text)}</div><div class="small muted" style="margin-bottom:6px">Card de área: só visual, não muda o orçamento</div><div>Acima: ${s0 ? esc(rotP(s0)) : '<span class="muted">sem superior</span>'}</div><div>Abaixo: ${ps.length ? ps.map(p => esc(rotP(p))).join('; ') : '<span class="muted">ninguém</span>'}</div><div style="margin-top:8px"><button class="primary" id="sideRen">Renomear</button></div>`;
+    $('sideSel').className = 'small'; $('sideRen').onclick = () => startNoteEdit(a.id);
   } else { $('sideSel').innerHTML = 'Clique numa caixa para ver o custo da pessoa.'; $('sideSel').className = 'small muted'; }
   // equipes
   $('sideEq').innerHTML = EQ.length ? EQ.map(e => {
@@ -690,7 +762,7 @@ const P_CAMPOS = ['parent_id','x','y','cor','nome','cargo_id','funcao','setor','
 const projP = p => { const o = {id:p.id}; P_CAMPOS.forEach(k => o[k] = p[k] ?? null); return o; };
 const projE = e => ({id:e.id, nome:e.nome, cor:e.cor || null, zas:e.zas || [], aprop_grupo:e.aprop_grupo || null, aprop_cod:e.aprop_cod || null, fase:e.fase || 'todo', mes_ini:e.mes_ini || null, mes_fim:e.mes_fim || null, membros:(e.membros || []).slice().sort()});
 const projV = v => ({id:v.id, pessoa_id:v.pessoa_id || null, equipe_id:v.equipe_id || null, item_id:v.item_id, qtd:num(v.qtd) || 1, valor:num(v.valor), cobranca:v.cobranca || null, aprop_cod:v.aprop_cod || null, mes_ini:v.mes_ini || null, mes_fim:v.mes_fim || null});
-const estado = () => JSON.stringify({p:PES.map(projP), e:EQ.map(projE), v:VIN.map(projV), n:NOTES, s:STROKES});
+const estado = () => JSON.stringify({p:PES.map(projP), e:EQ.map(projE), v:VIN.map(projV), n:NOTES, s:STROKES, a:AREAS});
 function marcaUndo(){
   if (!Q || drag || UNDO.rodando || duplicando) return;
   const cur = estado();
@@ -729,11 +801,11 @@ async function desfazer(){
       if (v.mes_ini) a.mes_ini = v.mes_ini; if (v.mes_fim) a.mes_fim = v.mes_fim;
       await rpc('app_orc_vinculo_salvar', {p:a});
     }
-    if (!eq(cur.n, alvo.n) || !eq(cur.s, alvo.s)) await rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:alvo.n, strokes:alvo.s}}});
+    if (!eq(cur.n, alvo.n) || !eq(cur.s, alvo.s) || !eq(cur.a, alvo.a)) await rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:alvo.n, strokes:alvo.s, areas:alvo.a}}});
     toast('Desfeito');
   } catch (e) { toast('Não deu para desfazer tudo — recarreguei o organograma'); }
   finally {
-    try { const r = await rpc('app_orc_quadro', {p_id:Q.id}); PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || []; const ds = r.quadro.desenho || {}; NOTES = ds.notes || []; STROKES = ds.strokes || []; } catch (e) {}
+    try { const r = await rpc('app_orc_quadro', {p_id:Q.id}); PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || []; lerDesenho(r.quadro.desenho); } catch (e) {}
     UNDO.ult = {q:Q.id, s:estado()}; UNDO.rodando = false;
     clearSel(); render();
   }
@@ -746,7 +818,7 @@ function flushPos(){
   const list = [...posIds].map(id => byId(PES, id)).filter(Boolean).map(n => ({id:n.id, x:n.x, y:n.y, parent_id:n.parent_id || ''}));
   posIds.clear(); if (list.length) rpc('app_orc_pessoas_pos', {p:list}).catch(() => {});
 }
-function saveDesenho(){ marcaUndo(); clearTimeout(desTimer); desTimer = setTimeout(() => { if (Q) rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:NOTES, strokes:STROKES}}}).catch(() => {}); }, 600); }
+function saveDesenho(){ marcaUndo(); clearTimeout(desTimer); desTimer = setTimeout(() => { if (Q) rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:desenhoAtual()}}).catch(() => {}); }, 600); }
 async function savePessoa(id, patch){ const r = await rpc('app_orc_pessoa_salvar', {p:Object.assign({id}, patch)}); const i = PES.findIndex(x => x.id === id); if (i >= 0) PES[i] = r; else PES.push(r); return r; }
 
 /* ================= barra ================= */
@@ -766,17 +838,28 @@ document.querySelectorAll('.al').forEach(b => b.onclick = () => { finishEdit(); 
 $('snap').onclick = () => { snapOn = !snapOn; paintBar(); try { localStorage.setItem('orc-grade', snapOn ? '1' : '0'); } catch (e) {} toast(snapOn ? 'Grade magnética ligada' : 'Grade magnética desligada'); };
 $('addBox').onclick = () => { const c = centerWorld(); novaPessoa({x:Math.round(c.x - CARD_W / 2), y:Math.round(c.y - 50), parent_id:null}); };
 $('addSub').onclick = addSub;
+$('addArea').onclick = novaArea;
 $('dup').onclick = pedirCopias;
 $('ficha').onclick = () => { if (sel && sel.kind === 'node') abrirFicha(sel.id); };
 $('mkTeam').onclick = $('mkTeam2').onclick = () => abrirEquipe(null);
 $('unlink').onclick = () => {
+  if (sel && sel.kind === 'link' && /^[ms]:/.test(sel.id)) { desligar(sel.id); return; }
+  if (sel && sel.kind === 'area') { if (supArea(byId(AREAS, sel.id))) desligar('s:' + sel.id); else toast('Esse card já está sem superior'); return; }
+  if (sel && sel.kind === 'node' && areaDe(sel.id)) { desligar('m:' + sel.id); return; }
   const n = sel && (sel.kind === 'node' || sel.kind === 'link') ? byId(PES, sel.id) : null;
   if (n && n.parent_id) { desligar(n.id); return; }
   if (n && PES.some(c => c.parent_id === n.id)) { toast('Essa pessoa é superior: selecione o subordinado (ou clique na linha) e depois Desligar'); return; }
   toast('Selecione o subordinado ou clique na linha entre os cards, depois Desligar');
 };
-function desligar(id){ const n = byId(PES, id); if (!n || !n.parent_id) return; n.parent_id = null; if (sel && sel.kind === 'link') clearSel(); render(); savePessoa(n.id, {parent_id:''}).catch(() => {}); toast('Vínculo desfeito: ' + (n.nome || 'A definir') + ' ficou sem superior'); }
-$('tidy').onclick = () => { tidy(); render(); savePos(PES.map(n => n.id)); toast('Caixas reorganizadas'); };
+function desligar(id){
+  if (/^[ms]:/.test(id)) {   // linha de card de área: só visual, o superior da pessoa não muda
+    const k = id.slice(2);
+    if (id[0] === 'm') sairDaArea(k); else { const a = byId(AREAS, k); if (a) a.sup = null; }
+    if (sel && sel.kind === 'link') clearSel(); saveDesenho(); render(); toast('Desligado do card de área (o superior no orçamento não muda)'); return;
+  }
+  const n = byId(PES, id); if (!n || !n.parent_id) return; n.parent_id = null; if (sel && sel.kind === 'link') clearSel(); render(); savePessoa(n.id, {parent_id:''}).catch(() => {}); toast('Vínculo desfeito: ' + (n.nome || 'A definir') + ' ficou sem superior');
+}
+$('tidy').onclick = () => { tidy(); render(); savePos(PES.map(n => n.id)); if (AREAS.length) saveDesenho(); toast('Caixas reorganizadas'); };
 $('del').onclick = delSel;
 $('zin').onclick = () => { const r = board.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); };
 $('zout').onclick = () => { const r = board.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); };
@@ -801,7 +884,7 @@ function pedirCopias(){
   if (r === null) return;
   const n = Math.round(num(String(r).replace(',', '.')) || 0);
   if (n < 1 || n > 50) { toast('Informe um número de 1 a 50'); return; }
-  duplicar(sp.map(p => p.id), n);
+  duplicar(sp.map(p => p.id), n, null, selAreas());
 }
 /* fonte = cópia guardada no Ctrl+C ({quadro, pes, vin, eqs}); colar em outro organograma leva cargo, contratação, ZAs,
    apropriação, período, superior (se veio junto), itens da pessoa e as equipes (com os itens da equipe e só os membros
@@ -821,7 +904,7 @@ async function colarEquipes(fonte, mapa){
     rs.forEach(r => VIN.push(r));
   }
 }
-async function duplicar(ids, vezes, fonte){
+async function duplicar(ids, vezes, fonte, areas){
   if (duplicando) return;
   const orig = fonte ? fonte.pes.map(p => Object.assign({}, p)) : ids.map(id => byId(PES, id)).filter(Boolean); if (!orig.length) return;
   const mesmo = !fonte || fonte.quadro === (Q && Q.id), VS = fonte ? fonte.vin : VIN;
@@ -837,7 +920,8 @@ async function duplicar(ids, vezes, fonte){
   const faixa = mesmo ? PES.filter(n => n.y < y2 && n.y + nodeH(n) > y1 && n.x >= x1) : [];   // cards na mesma altura, à direita
   const ini = mesmo ? Math.max(x2, ...faixa.map(n => n.x + CARD_W)) + 40 : Math.round(vx);
   const campos = ['cor','cargo_id','funcao','setor','fase','modalidade','regime','salario','adicional','adicional_valor','valor_pj','aprop_cod','mes_ini','mes_fim','obs'];
-  const novos = [];
+  const novos = []; let mudouArea = false;
+  areas = JSON.parse(JSON.stringify(areas || []));
   duplicando = true;
   try {
     for (let k = 0; k < vezes; k++) {
@@ -853,17 +937,26 @@ async function duplicar(ids, vezes, fonte){
         if (mesmo) for (const e of EQ.filter(e => (e.membros || []).includes(o.id))) { const membros = (e.membros || []).concat(id); await rpc('app_orc_equipe_salvar', {p:{id:e.id, membros}}); e.membros = membros; }
       }
       if (!mesmo) await colarEquipes(fonte, mapa);
+      // cards de área: copiados junto (selecionados, ou vindos de outro organograma) viram card novo; senão a cópia entra no card do original
+      areas.forEach(a0 => { const m = a0.membros.map(id => mapa[id]).filter(Boolean), sup = mapa[a0.sup] || (mesmo && byId(PES, a0.sup) ? a0.sup : null); AREAS.push({id:sid(), x:Math.round(a0.x + dx), y:Math.round(a0.y + dy), text:a0.text, color:a0.color, sup, membros:m}); mudouArea = true; });
+      if (mesmo) orig.forEach(o => { const a = areaDe(o.id); if (a && !areas.some(x => x.id === a.id)) { a.membros.push(mapa[o.id]); mudouArea = true; } });
     }
     if (mesmo) toast(novos.length === 1 ? 'Cópia criada (nome “A definir”)' : novos.length + ' cópias criadas (nome “A definir”)');
   } catch (e) {
     toast(novos.length ? 'Parei no meio: ' + novos.length + ' cópia(s) criada(s)' : 'Não deu para colar: ' + ((e && e.message) || 'erro'));
   } finally {
     duplicando = false;
+    if (mudouArea) saveDesenho();
     if (tool !== 'select') setTool('select');
     setSel(novos.map(id => ({kind:'node', id}))); render();
   }
 }
 function addSub(){
+  if (sel && sel.kind === 'area') {   // pessoa nova abaixo do card: o superior é o mesmo do card
+    const a = byId(AREAS, sel.id), s = supArea(a), ks = a.membros.map(id => byId(PES, id)).filter(Boolean);
+    novaPessoa({x:ks.length ? Math.max(...ks.map(k => k.x)) + CARD_W + 40 : a.x, y:ks.length ? ks[0].y : a.y + nodeH(a) + 50, parent_id:s ? s.id : null, zas:s ? (s.zas || []).slice() : [], aprop_cod:s ? s.aprop_cod : null, fase:s ? s.fase || 'todo' : 'todo', mes_ini:s ? s.mes_ini : null, mes_fim:s ? s.mes_fim : null});
+    W.area = a.id; return;
+  }
   if (!(sel && sel.kind === 'node')) return;
   const p = byId(PES, sel.id), kids = PES.filter(n => n.parent_id === p.id);
   const x = kids.length ? Math.max(...kids.map(k => k.x)) + CARD_W + 40 : p.x, y = kids.length ? kids[0].y : p.y + nodeH(p) + 90;
@@ -879,37 +972,40 @@ async function delSel(){
   list.forEach(s => {
     if (s.kind === 'note') { NOTES = NOTES.filter(x => x.id !== s.id); des = true; }
     if (s.kind === 'stroke') { STROKES = STROKES.filter(x => x.id !== s.id); des = true; }
+    if (s.kind === 'area') { AREAS = AREAS.filter(x => x.id !== s.id); des = true; }
   });
-  if (des) saveDesenho();
   for (const n of pes) {
     try {
       await rpc('app_orc_pessoa_excluir', {p_id:n.id});
       PES.forEach(c => { if (c.parent_id === n.id) c.parent_id = n.parent_id; });
+      if (AREAS.some(a => a.sup === n.id || a.membros.includes(n.id))) { sairDaArea(n.id); AREAS.forEach(a => { if (a.sup === n.id) a.sup = n.parent_id || null; }); des = true; }
       PES = PES.filter(x => x.id !== n.id); VIN = VIN.filter(v => v.pessoa_id !== n.id);
       EQ.forEach(e => { e.membros = (e.membros || []).filter(id => id !== n.id); });
     } catch (e) {}
   }
+  if (des) saveDesenho();   // no fim: um passo só no Ctrl+Z
   render();
 }
 function tidy(){
   const GX = 40, LH = Math.max(110, ...PES.map(nodeH)) + 90, kids = {}, ids = {};
-  PES.forEach(n => ids[n.id] = 1);
-  PES.forEach(n => { const p = n.parent_id && ids[n.parent_id] ? n.parent_id : '_'; (kids[p] = kids[p] || []).push(n); });
+  const TUDO = PES.concat(AREAS), AH = Math.max(40, ...AREAS.map(nodeH)) + 50, area = {}; AREAS.forEach(a => area[a.id] = 1);
+  TUDO.forEach(n => ids[n.id] = 1);
+  TUDO.forEach(n => { const v = supVisual(n.id), p = v && ids[v] ? v : '_'; (kids[p] = kids[p] || []).push(n); });
   Object.keys(kids).forEach(k => kids[k].sort((a, b) => a.x - b.x));
   const w = {};
   const width = (n, seen = {}) => { if (seen[n.id]) return CARD_W; seen[n.id] = 1; const k = kids[n.id] || []; if (!k.length) return w[n.id] = CARD_W; let t = 0; k.forEach((c, i) => t += width(c, seen) + (i ? GX : 0)); return w[n.id] = Math.max(CARD_W, t); };
-  const place = (n, left, y) => { const ww = w[n.id]; n.x = Math.round(left + ww / 2 - CARD_W / 2); n.y = y; const k = kids[n.id] || []; let tot = 0; k.forEach((c, i) => tot += w[c.id] + (i ? GX : 0)); let cl = left + (ww - tot) / 2; k.forEach(c => { place(c, cl, y + LH); cl += w[c.id] + GX; }); };
+  const place = (n, left, y) => { const ww = w[n.id]; n.x = Math.round(left + ww / 2 - CARD_W / 2); n.y = y; const k = kids[n.id] || []; let tot = 0; k.forEach((c, i) => tot += w[c.id] + (i ? GX : 0)); let cl = left + (ww - tot) / 2; k.forEach(c => { place(c, cl, y + (area[n.id] ? AH : LH)); cl += w[c.id] + GX; }); };
   const roots = kids._ || []; if (!roots.length) return;
   const ax = roots[0].x + CARD_W / 2, ay = roots[0].y; let left = 0;
   roots.forEach(r => width(r)); roots.forEach(r => { place(r, left, 0); left += w[r.id] + GX * 2; });
-  const dx = ax - (roots[0].x + CARD_W / 2); PES.forEach(n => { n.x = Math.round(n.x + dx); n.y = Math.round(n.y + ay); });
+  const dx = ax - (roots[0].x + CARD_W / 2); TUDO.forEach(n => { n.x = Math.round(n.x + dx); n.y = Math.round(n.y + ay); });
 }
 function isAncestor(a, b){ const seen = {}; let cur = byId(PES, b); while (cur && cur.parent_id && !seen[cur.id]) { seen[cur.id] = 1; if (cur.parent_id === a) return true; cur = byId(PES, cur.parent_id); } return false; }
-function subtree(id){ const out = [id]; for (let i = 0; i < out.length; i++) PES.forEach(n => { if (n.parent_id === out[i] && !out.includes(n.id)) out.push(n.id); }); return out; }
+function subtree(id){ const out = [id], T = PES.concat(AREAS); for (let i = 0; i < out.length; i++) T.forEach(n => { if (supVisual(n.id) === out[i] && !out.includes(n.id)) out.push(n.id); }); return out; }
 function itemBox(it){
   const o = getObj(it); if (!o) return null;
   if (it.kind === 'stroke') return sBox(o);
-  if (it.kind === 'node') return {x1:o.x, y1:o.y, x2:o.x + CARD_W, y2:o.y + nodeH(o)};
+  if (it.kind === 'node' || it.kind === 'area') return {x1:o.x, y1:o.y, x2:o.x + CARD_W, y2:o.y + nodeH(o)};
   const el = items.querySelector(`[data-note="${o.id}"]`); return {x1:o.x, y1:o.y, x2:o.x + (el ? el.offsetWidth : 60), y2:o.y + (el ? el.offsetHeight : 24)};
 }
 function shiftItem(it, dx, dy){ const o = getObj(it); if (!o || (!dx && !dy)) return; if (it.kind === 'stroke') o.points = o.points.map(q => [Math.round((q[0] + dx) * 10) / 10, Math.round((q[1] + dy) * 10) / 10]); else { o.x = Math.round(o.x + dx); o.y = Math.round(o.y + dy); } }
@@ -934,7 +1030,7 @@ function moveList(list, orig, dx, dy){
   list.forEach(it => {
     const o = getObj(it), og = orig[it.kind + ':' + it.id]; if (!o || !og) return;
     if (it.kind === 'stroke') { o.points = og.map(q => [Math.round((q[0] + dx) * 10) / 10, Math.round((q[1] + dy) * 10) / 10]); inkc = true; }
-    else { o.x = Math.round(og.x + dx); o.y = Math.round(og.y + dy); const el = items.querySelector(`[data-${it.kind}="${it.id}"]`); if (el) { el.style.left = o.x + 'px'; el.style.top = o.y + 'px'; } if (it.kind === 'node') nodes = true; }
+    else { o.x = Math.round(og.x + dx); o.y = Math.round(og.y + dy); const el = items.querySelector(`[data-${it.kind}="${it.id}"]`); if (el) { el.style.left = o.x + 'px'; el.style.top = o.y + 'px'; } if (it.kind !== 'note') nodes = true; }
   });
   if (nodes) drawLinks(); if (inkc || selItems().some(x => x.kind === 'stroke')) drawInk();
 }
@@ -942,25 +1038,28 @@ function inRect(a, b){
   const x1 = Math.min(a.x, b.x), y1 = Math.min(a.y, b.y), x2 = Math.max(a.x, b.x), y2 = Math.max(a.y, b.y), out = [];
   const hit = (bx1, by1, bx2, by2) => bx1 < x2 && bx2 > x1 && by1 < y2 && by2 > y1;
   PES.forEach(n => { if (hit(n.x, n.y, n.x + CARD_W, n.y + nodeH(n))) out.push({kind:'node', id:n.id}); });
+  AREAS.forEach(n => { if (hit(n.x, n.y, n.x + CARD_W, n.y + nodeH(n))) out.push({kind:'area', id:n.id}); });
   NOTES.forEach(n => { const el = items.querySelector(`[data-note="${n.id}"]`); if (hit(n.x, n.y, n.x + (el ? el.offsetWidth : 60), n.y + (el ? el.offsetHeight : 24))) out.push({kind:'note', id:n.id}); });
   STROKES.forEach(s => { const bb = sBox(s); if (hit(bb.x1, bb.y1, bb.x2, bb.y2)) out.push({kind:'stroke', id:s.id}); });
   return out;
 }
 
 /* ================= texto livre ================= */
+const editEl = id => items.querySelector(`[data-note="${id}"],[data-area="${id}"] .atxt`);   // texto livre ou nome do card de área
 function startNoteEdit(id){
   finishEdit(); editing = id; render();
-  const el = items.querySelector(`[data-note="${id}"]`);
+  const el = editEl(id);
   if (el) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
 }
 function finishEdit(){
   if (!editing) return; const id = editing; editing = null;
-  const el = items.querySelector(`[data-note="${id}"]`);
-  if (el) { const t = el.innerText.replace(/\n+$/, ''); if (t.trim()) byId(NOTES, id).text = t; else NOTES = NOTES.filter(x => x.id !== id); saveDesenho(); }
+  const el = editEl(id), ar = byId(AREAS, id);
+  if (el && ar) { const t = el.textContent.replace(/\s+/g, ' ').trim(); if (t) ar.text = t; saveDesenho(); }
+  else if (el) { const t = el.innerText.replace(/\n+$/, ''); if (t.trim()) byId(NOTES, id).text = t; else NOTES = NOTES.filter(x => x.id !== id); saveDesenho(); }
   render();
 }
-items.addEventListener('keydown', e => { if (editing && e.key === 'Escape') { e.preventDefault(); finishEdit(); } });
-items.addEventListener('focusout', () => { if (editing) setTimeout(() => { if (editing && !(document.activeElement && document.activeElement.closest && document.activeElement.closest(`[data-note="${editing}"]`))) finishEdit(); }, 0); });
+items.addEventListener('keydown', e => { if (editing && (e.key === 'Escape' || (e.key === 'Enter' && byId(AREAS, editing)))) { e.preventDefault(); finishEdit(); } });
+items.addEventListener('focusout', () => { if (editing) setTimeout(() => { if (editing && document.activeElement !== editEl(editing)) finishEdit(); }, 0); });
 
 /* ================= ponteiro ================= */
 function segDist(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((p.x - a[0]) * dx + (p.y - a[1]) * dy) / l)) : 0; const x = a[0] + t * dx - p.x, y = a[1] + t * dy - p.y; return Math.sqrt(x * x + y * y); }
@@ -972,18 +1071,19 @@ function eraseAt(p){
 function connect(child, parent){
   linkFrom = null;
   if (child === parent) { render(); return; }
+  if (ligarArea(child, parent)) return;
   if (isAncestor(child, parent)) { toast('Essa ligação faria um círculo: o superior escolhido já está abaixo dessa pessoa'); render(); return; }
-  const n = byId(PES, child); n.parent_id = parent; render(); savePessoa(child, {parent_id:parent}).catch(() => {}); toast('Ligado');
+  const n = byId(PES, child); n.parent_id = parent; if (sairDaArea(child)) saveDesenho(); render(); savePessoa(child, {parent_id:parent}).catch(() => {}); toast('Ligado');
 }
 board.addEventListener('pointerdown', e => {
   if (!Q || e.target.closest('.overlay')) return;
   if (editing && e.target.closest('[contenteditable="true"]')) return;
-  const p = toWorld(e), card = e.target.closest('.card'), note = e.target.closest('.note'), sg = e.target.closest('[data-stroke]'), lk = e.target.closest('[data-link]');
+  const p = toWorld(e), card = e.target.closest('.card'), note = e.target.closest('.note'), area = e.target.closest('.area'), sg = e.target.closest('[data-stroke]'), lk = e.target.closest('[data-link]');
   if (editing) finishEdit();
   if (e.button === 1 || e.button === 2 || spaceDown) { drag = {kind:'pan', sx:e.clientX, sy:e.clientY, tx:view.tx, ty:view.ty}; board.classList.add('panning'); touched = true; }
   else if (e.button !== 0) return;
-  else if (tool === 'select' && lk && !card && !note && !sg) { clearSel(); sel = {kind:'link', id:lk.dataset.link}; render(); toast('Linha selecionada: Delete (ou Desligar) quebra o vínculo'); e.preventDefault(); return; }
-  else if (tool === 'select' && !card && !note && !sg) {
+  else if (tool === 'select' && lk && !card && !note && !area && !sg) { clearSel(); sel = {kind:'link', id:lk.dataset.link}; render(); toast('Linha selecionada: Delete (ou Desligar) quebra o vínculo'); e.preventDefault(); return; }
+  else if (tool === 'select' && !card && !note && !area && !sg) {
     const add = e.ctrlKey || e.metaKey || e.shiftKey; if (!add) clearSel();
     const br = board.getBoundingClientRect(); drag = {kind:'marquee', base:selItems().slice(), start:p, sx:e.clientX - br.left, sy:e.clientY - br.top}; render();
   } else if (tool === 'pen') {
@@ -993,16 +1093,16 @@ board.addEventListener('pointerdown', e => {
     if (note) { startNoteEdit(note.dataset.note); return; }
     const n = {id:sid(), x:Math.round(p.x), y:Math.round(p.y - 12), text:'Texto', color, size:18}; NOTES.push(n); startNoteEdit(n.id); e.preventDefault(); return;
   } else if (tool === 'link') {
-    if (!card) { linkFrom = null; render(); return; }
-    const id = card.dataset.node; if (!linkFrom) { linkFrom = id; render(); drag = {kind:'linkline', from:id}; } else connect(linkFrom, id);
+    if (!card && !area) { linkFrom = null; render(); return; }
+    const id = card ? card.dataset.node : area.dataset.area; if (!linkFrom) { linkFrom = id; render(); drag = {kind:'linkline', from:id}; } else connect(linkFrom, id);
   } else if (tool === 'select') {
-    const kind = card ? 'node' : note ? 'note' : 'stroke', id = card ? card.dataset.node : note ? note.dataset.note : sg.dataset.stroke, now = Date.now();
-    if (lastDown.id === id && now - lastDown.t < 380) { lastDown = {t:0, id:null}; clearSel(); sel = {kind, id}; if (kind === 'node') abrirFicha(id); else if (kind === 'note') startNoteEdit(id); e.preventDefault(); return; }
+    const kind = card ? 'node' : area ? 'area' : note ? 'note' : 'stroke', id = card ? card.dataset.node : area ? area.dataset.area : note ? note.dataset.note : sg.dataset.stroke, now = Date.now();
+    if (lastDown.id === id && now - lastDown.t < 380) { lastDown = {t:0, id:null}; clearSel(); sel = {kind, id}; if (kind === 'node') abrirFicha(id); else if (kind === 'note' || kind === 'area') startNoteEdit(id); e.preventDefault(); return; }
     lastDown = {t:now, id};
     if (e.ctrlKey || e.metaKey) { toggleSel(kind, id); render(); e.preventDefault(); return; }
     if (!isSel(kind, id)) { clearSel(); sel = {kind, id}; }
     const list = selItems().slice();
-    if (e.shiftKey) list.filter(it => it.kind === 'node').forEach(it => subtree(it.id).forEach(i => { if (!list.some(x => x.kind === 'node' && x.id === i)) list.push({kind:'node', id:i}); }));
+    if (e.shiftKey) list.filter(it => it.kind === 'node' || it.kind === 'area').forEach(it => subtree(it.id).forEach(i => { if (!list.some(x => x.id === i)) list.push({kind:byId(AREAS, i) ? 'area' : 'node', id:i}); }));
     const orig = {}; list.forEach(it => { const o = getObj(it); if (o) orig[it.kind + ':' + it.id] = it.kind === 'stroke' ? o.points.map(q => q.slice()) : {x:o.x, y:o.y}; });
     drag = {kind:'move', list, orig, start:p, moved:false, anchor:kind + ':' + id}; render();
   }
@@ -1013,7 +1113,7 @@ board.addEventListener('pointermove', e => {
   if (drag.kind === 'pan') { view.tx = drag.tx + e.clientX - drag.sx; view.ty = drag.ty + e.clientY - drag.sy; applyView(); }
   else if (drag.kind === 'pen') { const pts = drag.stroke.points, l = pts[pts.length - 1]; if (Math.abs(p.x - l[0]) + Math.abs(p.y - l[1]) > 1.5 / view.s) { pts.push([Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]); drawInk(); } }
   else if (drag.kind === 'erase') eraseAt(p);
-  else if (drag.kind === 'linkline') { const a = byId(PES, drag.from); if (a) drawLinks(`<path class="preview" d="M${a.x + CARD_W / 2} ${a.y + nodeH(a) / 2}L${p.x} ${p.y}"/>`); }
+  else if (drag.kind === 'linkline') { const a = cardDe(drag.from); if (a) drawLinks(`<path class="preview" d="M${a.x + CARD_W / 2} ${a.y + nodeH(a) / 2}L${p.x} ${p.y}"/>`); }
   else if (drag.kind === 'move') {
     let dx = p.x - drag.start.x, dy = p.y - drag.start.y; if (Math.abs(dx) + Math.abs(dy) > 2 / view.s) drag.moved = true;
     const an = drag.orig[drag.anchor];
@@ -1031,7 +1131,7 @@ function endDrag(e){
   if (d.kind === 'erase' && d.changed) saveDesenho();
   if (d.kind === 'move' && d.moved) afterMove(d.list);
   if (d.kind === 'marquee') { $('marquee').hidden = true; const n = selItems().length; if (n > 1) toast(n + ' itens selecionados · arraste qualquer um para mover todos'); }
-  if (d.kind === 'linkline') { const t = document.elementFromPoint(e.clientX, e.clientY), c = t && t.closest && t.closest('.card'); if (c && c.dataset.node !== d.from) connect(d.from, c.dataset.node); else drawLinks(); }
+  if (d.kind === 'linkline') { const t = document.elementFromPoint(e.clientX, e.clientY), c = t && t.closest && t.closest('.card,.area'), cid = c && (c.dataset.node || c.dataset.area); if (cid && cid !== d.from) connect(d.from, cid); else drawLinks(); }
   marcaUndo();  // mover/desenhar sem render também vira passo do Ctrl+Z
 }
 board.addEventListener('pointerup', endDrag);
@@ -1051,21 +1151,21 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ') { spaceDown = true; e.preventDefault(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(); return; }
   if (e.key === 'Tab') { e.preventDefault(); addSub(); return; }
-  if (e.key === 'Enter' && sel) { e.preventDefault(); if (sel.kind === 'node') abrirFicha(sel.id); else if (sel.kind === 'note') startNoteEdit(sel.id); return; }
+  if (e.key === 'Enter' && sel) { e.preventDefault(); if (sel.kind === 'node') abrirFicha(sel.id); else if (sel.kind === 'note' || sel.kind === 'area') startNoteEdit(sel.id); return; }
   if (e.key === 'Escape') { clearSel(); linkFrom = null; render(); return; }
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
     const kk = e.key.toLowerCase();
-    if (kk === 'c' && selPessoas().length && !String(getSelection())) { const sp = selPessoas(), ids = new Set(sp.map(p => p.id)); const eqs = EQ.filter(q => (q.membros || []).some(id => ids.has(id))), eids = new Set(eqs.map(q => q.id)); CLIP = {quadro:Q.id, titulo:Q.titulo, pes:JSON.parse(JSON.stringify(sp)), vin:JSON.parse(JSON.stringify(VIN.filter(v => ids.has(v.pessoa_id) || eids.has(v.equipe_id)))), eqs:JSON.parse(JSON.stringify(eqs))}; toast((sp.length === 1 ? 'Copiado' : sp.length + ' pessoas copiadas') + ' · Ctrl+V cola aqui ou em outro organograma'); return; }
+    if (kk === 'c' && selPessoas().length && !String(getSelection())) { const sp = selPessoas(), ids = new Set(sp.map(p => p.id)); const eqs = EQ.filter(q => (q.membros || []).some(id => ids.has(id))), eids = new Set(eqs.map(q => q.id)); CLIP = {quadro:Q.id, titulo:Q.titulo, pes:JSON.parse(JSON.stringify(sp)), vin:JSON.parse(JSON.stringify(VIN.filter(v => ids.has(v.pessoa_id) || eids.has(v.equipe_id)))), eqs:JSON.parse(JSON.stringify(eqs)), areasSel:JSON.parse(JSON.stringify(selAreas())), areas:JSON.parse(JSON.stringify(AREAS.filter(a => isSel('area', a.id) || a.membros.some(id => ids.has(id)))))}; toast((sp.length === 1 ? 'Copiado' : sp.length + ' pessoas copiadas') + ' · Ctrl+V cola aqui ou em outro organograma'); return; }
     if (kk === 'v' && CLIP && CLIP.pes && CLIP.pes.length && Q) {
       e.preventDefault();
-      if (CLIP.quadro === Q.id) { const ok = CLIP.pes.map(p => p.id).filter(id => byId(PES, id)); if (ok.length) duplicar(ok, 1); else duplicar(null, 1, Object.assign({}, CLIP, {quadro:null})); }
-      else { const n0 = PES.length; duplicar(null, 1, CLIP).then(() => { if (PES.length > n0) toast(`Colado de “${CLIP.titulo}”: ${PES.length - n0} pessoa(s) com nome, itens e equipes`); }); }
+      if (CLIP.quadro === Q.id) { const ok = CLIP.pes.map(p => p.id).filter(id => byId(PES, id)); if (ok.length) duplicar(ok, 1, null, CLIP.areasSel); else duplicar(null, 1, Object.assign({}, CLIP, {quadro:null}), CLIP.areas); }
+      else { const n0 = PES.length; duplicar(null, 1, CLIP, CLIP.areas).then(() => { if (PES.length > n0) toast(`Colado de “${CLIP.titulo}”: ${PES.length - n0} pessoa(s) com nome, itens e equipes`); }); }
       return;
     }
     if (kk === 'd') { e.preventDefault(); pedirCopias(); return; }
     if (kk === 'z') { e.preventDefault(); desfazer(); return; }
   }
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); if (tool !== 'select') setTool('select'); setSel(PES.map(n => ({kind:'node', id:n.id})).concat(NOTES.map(n => ({kind:'note', id:n.id})), STROKES.map(s => ({kind:'stroke', id:s.id})))); render(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); if (tool !== 'select') setTool('select'); setSel(PES.map(n => ({kind:'node', id:n.id})).concat(AREAS.map(n => ({kind:'area', id:n.id})), NOTES.map(n => ({kind:'note', id:n.id})), STROKES.map(s => ({kind:'stroke', id:s.id})))); render(); return; }
   const ar = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
   if (ar && selItems().length) { e.preventDefault(); const st = e.shiftKey ? 50 : 10, list = selItems(), orig = {}; list.forEach(it => { const o = getObj(it); if (o) orig[it.kind + ':' + it.id] = it.kind === 'stroke' ? o.points.map(q => q.slice()) : {x:o.x, y:o.y}; }); moveList(list, orig, ar[0] * st, ar[1] * st); afterMove(list); return; }
   const k = {v:'select', l:'link', t:'text', p:'pen', e:'eraser'}[e.key.toLowerCase()]; if (k && !e.ctrlKey && !e.metaKey && !e.altKey) setTool(k);
@@ -1333,6 +1433,7 @@ async function salvarFicha(){
       const membros = quer ? (e.membros || []).concat(d.id) : (e.membros || []).filter(x => x !== d.id);
       await rpc('app_orc_equipe_salvar', {p:{id:e.id, membros}}); e.membros = membros;
     }
+    const ar = novo && W.area && byId(AREAS, W.area); if (ar && !ar.membros.includes(d.id)) { ar.membros.push(d.id); saveDesenho(); }
     $('dlgP').hidden = true; W = null;
     clearSel(); sel = {kind:'node', id:d.id}; render();
     if (novo) toast('Colaborador lançado'); else toast('Ficha salva');
@@ -2005,7 +2106,12 @@ function exportPng(){
   const cv = document.createElement('canvas'); cv.width = Wd * k; cv.height = H * k; const ctx = cv.getContext('2d');
   ctx.scale(k, k); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, Wd, H); ctx.translate(pad - b.x1, pad - b.y1);
   ctx.strokeStyle = '#8199a2'; ctx.lineWidth = 2;
-  PES.forEach(c => { if (!c.parent_id) return; const p = byId(PES, c.parent_id); if (p) ctx.stroke(new Path2D(linkPath(p, c))); });
+  linhasQuadro().forEach(l => { ctx.strokeStyle = l.cor || '#8199a2'; ctx.stroke(new Path2D(linkPath(l.de, l.para))); });
+  AREAS.forEach(a => {
+    const h = nodeH(a); ctx.fillStyle = a.color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a.x, a.y, CARD_W, h, 20) : ctx.rect(a.x, a.y, CARD_W, h); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "600 15px 'IBM Plex Sans Condensed', sans-serif";
+    const ls = wrapTxt(ctx, String(a.text).toUpperCase(), CARD_W - 28); ls.forEach((l, i) => ctx.fillText(l, a.x + CARD_W / 2, a.y + h / 2 + (i - (ls.length - 1) / 2) * 18));
+  });
   PES.forEach(n => {
     const h = nodeH(n); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#d6e3e7'; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.roundRect ? ctx.roundRect(n.x, n.y, CARD_W, h, 7) : ctx.rect(n.x, n.y, CARD_W, h); ctx.fill(); ctx.stroke();
@@ -2092,11 +2198,11 @@ $('boardDel').onclick = async () => {
   if (!confirm(`Excluir o organograma “${Q.titulo}” com todas as pessoas, equipes e itens? Não dá para desfazer.`)) return;
   try { await rpc('app_orc_quadro_excluir', {p_id:Q.id}); QUADROS = QUADROS.filter(q => q.id !== Q.id); Q = null; if (QUADROS.length) await abrirQuadro(QUADROS[0].id); else mostrarVazio(); toast('Organograma excluído'); } catch (e) {}
 };
-function mostrarVazio(){ Q = null; PES = []; EQ = []; VIN = []; NOTES = []; STROKES = []; $('empty').hidden = false; fillBoardSel(); render(); }
+function mostrarVazio(){ Q = null; PES = []; EQ = []; VIN = []; NOTES = []; STROKES = []; AREAS = []; $('empty').hidden = false; fillBoardSel(); render(); }
 async function abrirQuadro(id){
   const r = await rpc('app_orc_quadro', {p_id:id});
   Q = r.quadro; PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || [];
-  const ds = Q.desenho || {}; NOTES = ds.notes || []; STROKES = ds.strokes || [];
+  lerDesenho(Q.desenho);
   clearSel(); $('empty').hidden = true; fillBoardSel(); render(); fit();
   try { localStorage.setItem('orc-quadro', id); } catch (e) {}
 }
