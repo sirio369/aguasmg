@@ -5450,3 +5450,14 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Não chamar de absenteísmo:** em 30/11/2026 os 526 dias com falta de novembro eram todos sem marcação e sem justificativa (84 só no feriado de 20/11). A tela avisa.
 - Conferido em produção (só leitura): os 13 totais de novembro iguais aos de `app_rh_analise`.
 - Banco de horas e adicional noturno **não** entram: em 30/11/2026 vinham zerados na base.
+
+## 31. Gestão Financeira — telas do núcleo (2026-11-30, sw v494)
+
+- **Telas** (`fin_bi`, entrada na tela BI): Visão Geral, Fluxo de Caixa, Contas a Pagar e Orçado × Realizado (detalhe do orçado e do realizado na própria página). Filtros: empresa, responsável (coluna **Coordenação** do Plano de Contas), área N3, conta N4 e período. Matrizes e listas com Excel.
+- **Motor** (`docs/migracao_fin_bi_motor.sql`): o Power Query do Custos 3.0 em SQL. **Consultas** (`docs/migracao_fin_bi_telas.sql`): `app_fin_bi`, `app_fin_bi_det`, acesso. Aplicar nesta ordem: `migracao_fin_carga` (já aplicado) → motor → telas.
+- **Mão de Obra** sai do banco somada (sem credor, histórico, título, documento ou descrição). Saída **sem item de orçamento** continua com histórico, como no BI.
+- **Pago** = saídas do extrato nas contas 130085736 e 130086177. Mês de contrato vira no dia 19 (âncora 19/07/2026).
+- **Acesso:** ver = admin, quem sobe arquivos, ou **gestor** (aprovador 1/2 de alguém) marcado em `perfil.fin_bi_acesso`. Ninguém por padrão.
+- **Carga:** o Plano de Contas passa a gravar `Coordenação` — **reenviar o Plano de Contas** depois do merge; até lá o Responsável aparece como "(sem responsável)".
+- **Testes (30/11/2026), com os 6 arquivos do dia:** orçado 100.118.168,40 · pago 6.245.489,95 · a pagar 32.458.465,50; outubro/26: orçado 4.086.031,56 e pago 1.309.977,38 (mesmo pago que o Power BI mostrava em 10/11). Ainda falta comparar tela a tela com o Custos 3.0 atualizado.
+- **Fora desta etapa:** Previsão de Pagamento, Econômico, Verificação de Apropriações, Adiantamentos, Reembolsos e Fora das Contas.

@@ -44,7 +44,10 @@ returns table (ord bigint, titulo text, parcela text, cod_obra bigint, obra text
                acrescimo numeric, liquido numeric, pagamento date, emissao date, status text, conta text, observacao text,
                prorateado numeric, situacao text, linha_principal int, chave_parcela text, chave_juros text, data_status date)
 language sql stable set search_path to 'public' as $$
-  with p0 as (
+  with apr as materialized (
+    select l.n, lower(l.d ->> 'CREDOR') credor, "20 - financeiro".codigo(l.d ->> 'APROPRIAÇÃO') apropriacao
+      from "20 - financeiro".linhas('apropriacoes') l where l.d ->> 'CREDOR' is not null
+  ), p0 as (
     select l.n, l.d ->> 'Título' titulo, l.d ->> 'Parcela' parcela, (l.d ->> 'Cód. obra')::numeric::bigint cod_obra, l.d ->> 'Obra' obra,
            "20 - financeiro".codigo(l.d ->> 'Cód. Item orçamento') item, (l.d ->> '% apropriação obra')::numeric pct,
            (l.d ->> 'Cód. empresa')::numeric::bigint cod_empresa, l.d ->> 'Empresa' empresa, l.d ->> 'Credor' credor,
@@ -82,17 +85,15 @@ language sql stable set search_path to 'public' as $$
   ), base as (   -- pago só vale se saiu de uma das duas contas monitoradas
     select * from p5 where not (p5.situacao in ('Pago', 'Caixa e Bancos')
        and coalesce(p5.conta, '') <> '0130085736' and coalesce(p5.conta, '') <> '0130086177')
-  ), chaves as (
+  ), chaves as materialized (
     select chave_parcela k from base where chave_parcela is not null union select chave_juros from base where chave_juros is not null
   ), manual as (  -- saída do extrato que o SIENGE não tem, apropriada pelo credor citado no histórico (primeiro da lista)
     select e.*, a.apropriacao
       from "20 - financeiro".extrato_base() e
       cross join lateral (
-        select "20 - financeiro".codigo(l.d ->> 'APROPRIAÇÃO') apropriacao from "20 - financeiro".linhas('apropriacoes') l
-         where l.d ->> 'CREDOR' is not null and position(lower(l.d ->> 'CREDOR') in lower(coalesce(e.historico, ''))) > 0
-         order by l.n limit 1) a
+        select apr.apropriacao from apr where position(apr.credor in lower(coalesce(e.historico, ''))) > 0 order by apr.n limit 1) a
      where e.tipo = 'Saída' and (e.conta like '130085736%' or e.conta like '130086177%')
-       and not exists (select 1 from chaves c where c.k = e.chave) and a.apropriacao is not null
+       and e.chave not in (select c.k from chaves c) and a.apropriacao is not null
   ), tudo as (
     select b.n::bigint ord, b.titulo, b.parcela, b.cod_obra, b.obra, b.item, b.pct, b.cod_empresa, b.empresa, b.credor, b.documento,
            b.num_documento, b.origem, b.vencimento, b.bruto, b.acrescimo, b.liquido, b.pagamento, b.emissao, b.status, b.conta,
@@ -119,8 +120,15 @@ language sql stable set search_path to 'public' as $$
     from tudo t where not (t.linha_principal = 0 and t.item is null)
 $$;
 
+-- só o que o cruzamento com o extrato usa
+do $t$ begin
+  if to_regtype('"20 - financeiro".parcela_ligacao') is null then
+    create type "20 - financeiro".parcela_ligacao as (ord bigint, item bigint, pct numeric, observacao text, chave_parcela text, chave_juros text);
+  end if;
+end $t$;
+
 -- Extrato final: cada lançamento ligado à parcela (ou aos juros) e repartido entre os itens de orçamento. Só as 2 contas.
-create or replace function "20 - financeiro".extrato()
+create or replace function "20 - financeiro".extrato_de(p_parc "20 - financeiro".parcela_ligacao[])
 returns table (n int, cod_empresa int, conta text, data date, origem text, historico text, documento text, titulo text,
                tipo text, tipo_entrada text, item bigint, peso numeric, valor numeric, observacao text)
 language sql stable set search_path to 'public' as $$
@@ -129,11 +137,11 @@ language sql stable set search_path to 'public' as $$
                       or position('multa' in lower(x.historico)) > 0 or position('pagto c.m.' in lower(x.historico)) > 0)
                      then 'JUROS' else 'PARCELA' end busca
       from "20 - financeiro".extrato_base() x where x.conta like '130085736%' or x.conta like '130086177%'
-  ), p as materialized (select * from "20 - financeiro".parcelas()),
-  achados as (
-    select e.n, p.ord, p.item, p.pct, p.observacao from e join p
-      on e.chave = case when e.busca = 'JUROS' then p.chave_juros else p.chave_parcela end
-     where e.tipo = 'Saída'
+  ), p as materialized (select * from unnest(p_parc)),
+  achados as materialized (
+    select e.n, p.ord, p.item, p.pct, p.observacao from e join p on p.chave_parcela = e.chave where e.tipo = 'Saída' and e.busca = 'PARCELA'
+    union all
+    select e.n, p.ord, p.item, p.pct, p.observacao from e join p on p.chave_juros = e.chave where e.tipo = 'Saída' and e.busca = 'JUROS'
   ), distintos as (
     select distinct a.n, a.item, a.pct from achados a where a.item is not null
   ), pesos as (
@@ -154,6 +162,14 @@ language sql stable set search_path to 'public' as $$
     left join obs o on o.n = e.n
 $$;
 
+create or replace function "20 - financeiro".extrato()
+returns table (n int, cod_empresa int, conta text, data date, origem text, historico text, documento text, titulo text,
+               tipo text, tipo_entrada text, item bigint, peso numeric, valor numeric, observacao text)
+language sql stable set search_path to 'public' as $$
+  select * from "20 - financeiro".extrato_de(array(
+    select row(p.ord, p.item, p.pct, p.observacao, p.chave_parcela, p.chave_juros)::"20 - financeiro".parcela_ligacao from "20 - financeiro".parcelas() p))
+$$;
+
 -- Orçamento (Consolidado e Detalhado): código do nível 4 sem pontos; consórcio vira a empresa 11/12
 create or replace function "20 - financeiro".orcamento(p_tipo text)
 returns table (cod_empresa int, n4 bigint, desc_n4 text, data date, tipo_custo text, descricao text, atributo text, valor numeric)
@@ -167,4 +183,4 @@ language sql stable set search_path to 'public' as $$
 $$;
 
 revoke all on function "20 - financeiro".linhas(text), "20 - financeiro".codigo(text), "20 - financeiro".txt2(numeric), "20 - financeiro".extrato_base(),
-  "20 - financeiro".parcelas(), "20 - financeiro".extrato(), "20 - financeiro".orcamento(text) from public, anon, authenticated;
+  "20 - financeiro".parcelas(), "20 - financeiro".extrato(), "20 - financeiro".extrato_de("20 - financeiro".parcela_ligacao[]), "20 - financeiro".orcamento(text) from public, anon, authenticated;
