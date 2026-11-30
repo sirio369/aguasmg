@@ -9018,19 +9018,21 @@ function almMensal(L){ const ks=[...new Set(L.map(x=>String(x.d||'').slice(0,7))
   const tipos=['Material','Ferramenta','EPI'].filter(t=>L.some(x=>x.tipo===t));
   if(!ks.length) return '<p class="sbvz">Sem dados no filtro.</p>';
   return almSemDica(sbColChart(ks,tipos.map((t,i)=>({nome:t,cor:SB_COR[i],v:ks.map(k=>spbCnt(L,x=>x.tipo===t&&String(x.d).slice(0,7)===k))})),null,{stack:true})); }
+// tempo em dias → texto na unidade que dá para ler (a maioria das entregas é registrada em minutos ou horas)
+const almDur=d=>{ if(d==null) return '—'; const n=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:1}); return d>=1?n(d)+' dia(s)':(d*24>=1?n(d*24)+' h':Math.round(d*1440)+' min'); };
 const almBar=(rows,nome,cor,max=15)=>sbBarH(rows,[{nome,cor:SB_COR[cor]}],{max});
 const ALM_PAG={
 ger(){ const P=almF(alm.r.pedidos), agora=almF(alm.r.pedidos,true).filter(x=>ALM_ABERTOS.includes(x.st));
   const validos=P.filter(x=>x.st!=='rejeitada'&&x.st!=='cancelada'), ent=P.filter(x=>x.st==='entregue');
   const med=spbMed(ent.map(x=>x.dias==null?null:+x.dias));
   let h=sbKs([spbK('Pedidos',spbI(P.length),alm.f.mes?'no mês':'todo o período'),spbK('Entregues',spbI(ent.length),validos.length?spbP1(ent.length/validos.length)+' dos não rejeitados':''),
-    spbK('Tempo até a entrega',med==null?'—':med.toLocaleString('pt-BR',{maximumFractionDigits:1})+' dia(s)','mediana'),spbK('Em aberto',spbI(agora.length),'hoje, de qualquer mês',1),
+    spbK('Tempo até a entrega',almDur(med),'mediana: do pedido ao registro da entrega'),spbK('Em aberto',spbI(agora.length),'hoje, de qualquer mês',1),
     spbK('Em falta',spbI(spbCnt(agora,x=>x.st==='em_falta')),'hoje',1),spbK('Rejeitados',spbI(spbCnt(P,x=>x.st==='rejeitada')))]);
   const st=Object.keys(ALM_ST).map(k=>({k:ALM_ST[k],v:[spbCnt(P,x=>x.st===k)]})).filter(r=>r.v[0]);
-  const tp=almGrupo(ent.filter(x=>x.dias!=null),x=>x.tipo).map(([k,rs])=>({k,v:[spbMed(rs.map(x=>+x.dias))]}));
+  const tp=almGrupo(ent.filter(x=>x.dias!=null),x=>x.tipo).map(([k,rs])=>({k,v:[spbMed(rs.map(x=>+x.dias*24))]}));
   const faltas=almF(alm.r.faltas,true);
   h+='<div class="sbmas medir">'+spbBox('Pedidos por mês, por tipo (todos os meses)',almMensal(almF(alm.r.pedidos,true)))+spbBox('Situação dos pedidos',almBar(st,'Pedidos',0))
-    +spbBox('Dias até a entrega, por tipo (mediana)',almBar(tp,'Dias',2))+spbBox('Itens em falta nos pedidos em aberto (nº de pedidos)',almBar(almTop(faltas,x=>x.item,rs=>almDistintos(rs,'ped'),10),'Pedidos',3,10))+'</div>';
+    +spbBox('Horas até a entrega, por tipo (mediana)',almBar(tp,'Horas',2))+spbBox('Itens em falta nos pedidos em aberto (nº de pedidos)',almBar(almTop(faltas,x=>x.item,rs=>almDistintos(rs,'ped'),10),'Pedidos',3,10))+'</div>';
   return h; },
 cons(){ const E=almF(alm.r.entregas);
   let h=sbKs([spbK('Itens entregues',spbI(E.length),'linhas de entrega'),spbK('Itens diferentes',spbI(almDistintos(E,'item'))),spbK('Colaboradores atendidos',spbI(almDistintos(E,'p')))]);
