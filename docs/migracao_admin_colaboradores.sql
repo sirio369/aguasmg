@@ -28,7 +28,7 @@ begin
     'eu', auth.uid(),
     'colaboradores', coalesce((select jsonb_agg(jsonb_build_object(
         'id', p.id, 'email', p.email, 'nome', p.nome, 'cpf', p.cpf, 'data_nascimento', p.data_nascimento,
-        'cargo_id', p.cargo_id, 'cargo', c.nome, 'consorcio', p.consorcio, 'funcao', p.funcao, 'frota_admin', coalesce(p.frota_admin, false),
+        'cargo_id', p.cargo_id, 'cargo', c.nome, 'consorcio', p.consorcio, 'funcao', p.funcao, 'frota_admin', coalesce(p.frota_admin, false), 'fisc_acesso', coalesce(p.fisc_acesso, false),
         'aprovador_uuid', p.aprovador_uuid, 'aprovador2_uuid', p.aprovador2_uuid, 'ativo', coalesce(p.ativo, true),
         'codigo_area', p.codigo_area, 'area', p.area, 'matricula', p.matricula, 'modalidade', p.modalidade,
         'admissao', p.admissao, 'demissao', p.demissao, 'genero', p.genero, 'projeto', p.projeto,
@@ -44,7 +44,7 @@ language plpgsql security definer set search_path to 'public' as $$
 declare
   v_eu uuid := auth.uid(); v_old public.perfil; v_new public.perfil; k text; v text; v_cpf text; v_uid uuid;
   v_ok text[] := array['nome','email','cpf','data_nascimento','cargo_id','consorcio','funcao','aprovador_uuid','aprovador2_uuid','ativo',
-    'codigo_area','area','matricula','modalidade','admissao','demissao','genero','projeto','custo_direto_indireto','frente_empresa'];
+    'codigo_area','area','matricula','modalidade','admissao','demissao','genero','projeto','custo_direto_indireto','frente_empresa','fisc_acesso'];
   v_antes jsonb; v_depois jsonb;
 begin
   if not "21 - admin".adm_pode(v_eu) then raise exception 'apenas admin'; end if;
@@ -85,8 +85,11 @@ begin
     if p_id = v_eu then raise exception 'você não pode mudar o seu próprio tipo de acesso'; end if;
     if v_old.funcao = 'admin' and (select count(*) from public.perfil a where a.funcao = 'admin' and a.ativo) <= 1 then raise exception 'não é possível remover o último admin'; end if;
     v_new.funcao := v;
-    if v = 'fiscal' then v_new.fisc_acesso := true; end if;
+    -- deixou de ser Fiscal: sai da Fiscalização, a não ser que o admin marque o acesso
+    if v_old.funcao = 'fiscal' then v_new.fisc_acesso := false; end if;
   end if;
+  if p ? 'fisc_acesso' then v_new.fisc_acesso := coalesce((p->>'fisc_acesso')::boolean, false); end if;
+  if v_new.funcao = 'fiscal' and (p ? 'funcao' or p ? 'fisc_acesso') then v_new.fisc_acesso := true; end if;
   if p ? 'ativo' then
     v_new.ativo := (p->>'ativo')::boolean;
     if v_new.ativo is null then raise exception 'status inválido'; end if;
@@ -119,6 +122,12 @@ begin
   if p ? 'demissao' then v_new.demissao := nullif(p->>'demissao', '')::date; end if;
   if (p ? 'admissao' or p ? 'demissao') and v_new.admissao is not null and v_new.demissao < v_new.admissao then
     raise exception 'a demissão não pode ser antes da admissão'; end if;
+
+  -- CPF único entre ativos também quando a pessoa é reativada (o CPF casa o cadastro com o ponto)
+  if v_new.ativo and not coalesce(v_old.ativo, false) and coalesce(v_new.cpf, '') <> ''
+     and exists (select 1 from public.perfil o where o.id <> p_id and o.ativo
+                  and regexp_replace(coalesce(o.cpf, ''), '[^0-9]', '', 'g') = regexp_replace(v_new.cpf, '[^0-9]', '', 'g')) then
+    raise exception 'não dá para reativar: o CPF já é de outro colaborador ativo'; end if;
 
   update public.perfil set
     nome = v_new.nome, email = v_new.email, cpf = v_new.cpf, data_nascimento = v_new.data_nascimento, cargo_id = v_new.cargo_id,

@@ -10,6 +10,8 @@ language sql stable security definer set search_path to 'public' as $$
     select 1 from public.perfil p left join "9 - suprimentos".sup_cargo c on c.id = p.cargo_id
      where p.id = p_uid and p.ativo and (
        p.funcao = 'admin'
+       or p.funcao = 'almoxarife'
+       or lower(btrim(coalesce(c.nome, p.cargo, ''))) like 'almoxarife%'
        or lower(btrim(coalesce(c.nome, p.cargo, ''))) ~ '^(assistente|supervisor|coordenador|engenheir|analista|gestor|gerente)'
        or lower(coalesce(c.nome, p.cargo, '')) ~ '(qsms|segurança do trabalho|seguranca do trabalho|qualidade)'
        or exists (select 1 from public.perfil s where s.ativo and (s.aprovador_uuid = p.id or s.aprovador2_uuid = p.id))))

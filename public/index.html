@@ -123,6 +123,10 @@ nav .ic{font-size:19px}
 }
 /* Terceiro: só os blocos Execução e Fiscalização */
 body.terceiro-only #homeApoio,body.terceiro-only #homeAdmin{display:none!important}
+/* terceiro com material em posse: do bloco Suporte sobra só o Almoxarifado */
+body.terceiro-only.terceiro-almox #homeApoio{display:block!important}
+body.terceiro-only.terceiro-almox #homeApoio>:nth-child(n+3){display:none!important}
+body.terceiro-only.terceiro-almox #homeApoio .mod:not([data-go="suprimentos"]){display:none!important}
 /* Estrutura Organizacional: mesmo desenho do organograma do Orçamento, só consulta */
 @media (min-width:860px){ #app main#estrutura{max-width:none} }
 #orgBoard{position:relative;overflow:hidden;touch-action:none;height:calc(100vh - 360px);min-height:380px;border:1px solid var(--line);border-radius:12px;background-color:var(--bg);background-image:radial-gradient(var(--line) 1.2px,transparent 1.3px);background-size:20px 20px;cursor:grab}
@@ -2189,7 +2193,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
     <div id="acLista">
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
         <button type="button" class="btn" id="acNovo" style="width:auto;margin:0;padding:9px 14px">＋ Novo colaborador</button>
-        <button type="button" class="btn ghost" id="acExcel" style="width:auto;margin:0;padding:9px 14px">⬇ Excel</button>
+        <button type="button" class="btn ghost" id="acExcel" style="width:auto;margin:0;padding:9px 14px">⬇ Excel (cadastro completo)</button>
       </div>
       <input id="acBusca" placeholder="Buscar por nome, e-mail, cargo ou área…" autocomplete="off" style="width:100%;box-sizing:border-box;font-size:14px;padding:9px 10px;margin-bottom:6px"/>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
@@ -2911,9 +2915,11 @@ const TERCEIRO_EXEC=['home','notificacoes','pressao','pressao_reg','pr_prod','lo
   'entrevistadores','ent_ocorrencia','abertura_servicos','pavimento','pavqual','pavqual_ens','vrpman','vrpman_campo','vrpman_exec','vrpman_fichas','vrpman_os','seg','seg_form','sst','sst_form'];
 const TERCEIRO_FISC=['fisc','fiscv','fiscv_rel','fisc_rel','cadastro','biblioteca'];
 function ehTerceiro(){ if(ME&&'terceiro' in ME) return !!ME.terceiro&&!ME.is_admin&&!ME.is_fiscal; return document.body.classList.contains('terceiro-only'); }
-function terceiroPode(id){ return TERCEIRO_EXEC.includes(id)||id.startsWith('projeto')||(!!(ME&&ME.fisc_acesso)&&TERCEIRO_FISC.includes(id)); }
+// "por enquanto": quem já está com material em posse mantém o Almoxarifado (precisa do código para devolver)
+function terceiroAlmox(){ if(ME&&'terceiro_almox' in ME) return !!ME.terceiro_almox; return document.body.classList.contains('terceiro-almox'); }
+function terceiroPode(id){ return TERCEIRO_EXEC.includes(id)||id.startsWith('projeto')||(!!(ME&&ME.fisc_acesso)&&TERCEIRO_FISC.includes(id))||(id==='suprimentos'&&terceiroAlmox()); }
 // guardado no aparelho para continuar valendo sem internet e não piscar os outros módulos antes do app_me responder
-function terceiroOnly(on){ document.body.classList.toggle('terceiro-only',on); try{ on?localStorage.setItem('ah_terceiro','1'):localStorage.removeItem('ah_terceiro'); }catch(_){} }
+function terceiroOnly(on,almox){ document.body.classList.toggle('terceiro-only',on); document.body.classList.toggle('terceiro-almox',!!(on&&almox)); try{ on?localStorage.setItem('ah_terceiro',almox?'almox':'1'):localStorage.removeItem('ah_terceiro'); }catch(_){} }
 const FISCAL_TELAS=['home','fisc','fiscv','fiscv_rel','cadastro','biblioteca','notificacoes'];
 function irPara(id){
   if(ME&&ME.is_fiscal){ if(!FISCAL_TELAS.includes(id)) id='home'; if(id==='fisc') id='fiscv'; }
@@ -3029,7 +3035,7 @@ function irPara(id){
   if(id==='home'||id==='suprimentos') ntfBadge();
 }
 function entInit(){ const b=document.getElementById('entRet'); if(b) b.classList.toggle('hidden', !(ME&&ME.pode_aprovar)); const g=document.getElementById('entOcGest'); if(g) g.classList.toggle('hidden', !(ME&&ME.pode_aprovar)); }
-function homeGate(){ const eo=document.getElementById('homeEstrutura'); if(eo){ const ok=orgPode(); eo.classList.toggle('soon',!ok); eo.querySelector('.nm').textContent=ok?'Estrutura Organizacional':'Estrutura Organizacional 🔒'; eo.onclick=ok?(()=>irPara('estrutura')):(()=>toast('Em desenvolvimento')); } const hf=document.getElementById('homeFisc'); if(hf) hf.classList.toggle('hidden', !(ME&&ME.fisc_acesso)); const hfa=document.getElementById('homeFiscAcesso'); if(hfa) hfa.classList.toggle('hidden', !(ME&&ME.is_admin)); fiscalOnly(!!(ME&&ME.is_fiscal)); if(ME&&'terceiro' in ME) terceiroOnly(ehTerceiro()); const had=document.getElementById('homeAdmin'); if(had) had.classList.toggle('hidden', !(ME&&ME.is_admin)); const hq=document.getElementById('homeQsms'); if(hq) hq.classList.toggle('hidden', !(ME&&ME.qsms)); const hsc=document.getElementById('homeSstCampo'); if(hsc) hsc.classList.toggle('hidden', !(ME&&ME.qsms_campo)); const hpq=document.getElementById('homePavQual'); if(hpq) hpq.classList.toggle('hidden', !(ME&&ME.qualidade)); const b=document.getElementById('homeAuxProg'); if(b) b.classList.toggle('hidden', !(ME&&ME.aux_acesso)); const hc=document.getElementById('homeCfg'); if(hc) hc.classList.toggle('hidden', !(ME&&ME.is_admin)); const gd=document.getElementById('homeDevAcesso'); if(gd) gd.classList.toggle('hidden', !(ME&&ME.is_admin)); const okDev=!!(ME&&ME.dev_acesso); const cp=document.getElementById('cardPerdas'); if(cp){ cp.classList.toggle('soon',!okDev); cp.querySelector('.nm').textContent=okDev?'Perdas (NRW)':'Perdas (NRW) 🔒'; cp.onclick=okDev?(()=>{location.href='perdas.html';}):(()=>toast('Acesso restrito')); } const co=document.getElementById('cardOrcamento'); const okOrc=!!(ME&&ME.orc_acesso); if(co){ co.classList.toggle('soon',!okOrc); co.querySelector('.nm').textContent=okOrc?'Orçamento':'Orçamento 🔒'; co.onclick=okOrc?(()=>{location.href='orcamento.html';}):(()=>toast('Acesso restrito')); } const hr=document.getElementById('homeRh'); if(hr) hr.classList.toggle('hidden', !rhTela('modulo')); const mc=document.getElementById('homeMeusColab'); if(mc) mc.classList.toggle('hidden', !(ME&&ME.pode_aprovar&&!rhTela('colab'))); const vt=document.getElementById('homeVitrine'); if(vt){ vt.classList.toggle('soon',!okDev); vt.querySelector('.nm').textContent=okDev?'Vitrine':'Vitrine 🔒'; vt.onclick=okDev?(()=>irPara('vitrine')):(()=>toast('Acesso restrito')); } }
+function homeGate(){ const eo=document.getElementById('homeEstrutura'); if(eo){ const ok=orgPode(); eo.classList.toggle('soon',!ok); eo.querySelector('.nm').textContent=ok?'Estrutura Organizacional':'Estrutura Organizacional 🔒'; eo.onclick=ok?(()=>irPara('estrutura')):(()=>toast('Em desenvolvimento')); } const hf=document.getElementById('homeFisc'); if(hf) hf.classList.toggle('hidden', !(ME&&ME.fisc_acesso)); const hfa=document.getElementById('homeFiscAcesso'); if(hfa) hfa.classList.toggle('hidden', !(ME&&ME.is_admin)); fiscalOnly(!!(ME&&ME.is_fiscal)); if(ME&&'terceiro' in ME) terceiroOnly(ehTerceiro(),terceiroAlmox()); const had=document.getElementById('homeAdmin'); if(had) had.classList.toggle('hidden', !(ME&&ME.is_admin)); const hq=document.getElementById('homeQsms'); if(hq) hq.classList.toggle('hidden', !(ME&&ME.qsms)); const hsc=document.getElementById('homeSstCampo'); if(hsc) hsc.classList.toggle('hidden', !(ME&&ME.qsms_campo)); const hpq=document.getElementById('homePavQual'); if(hpq) hpq.classList.toggle('hidden', !(ME&&ME.qualidade)); const b=document.getElementById('homeAuxProg'); if(b) b.classList.toggle('hidden', !(ME&&ME.aux_acesso)); const hc=document.getElementById('homeCfg'); if(hc) hc.classList.toggle('hidden', !(ME&&ME.is_admin)); const gd=document.getElementById('homeDevAcesso'); if(gd) gd.classList.toggle('hidden', !(ME&&ME.is_admin)); const okDev=!!(ME&&ME.dev_acesso); const cp=document.getElementById('cardPerdas'); if(cp){ cp.classList.toggle('soon',!okDev); cp.querySelector('.nm').textContent=okDev?'Perdas (NRW)':'Perdas (NRW) 🔒'; cp.onclick=okDev?(()=>{location.href='perdas.html';}):(()=>toast('Acesso restrito')); } const co=document.getElementById('cardOrcamento'); const okOrc=!!(ME&&ME.orc_acesso); if(co){ co.classList.toggle('soon',!okOrc); co.querySelector('.nm').textContent=okOrc?'Orçamento':'Orçamento 🔒'; co.onclick=okOrc?(()=>{location.href='orcamento.html';}):(()=>toast('Acesso restrito')); } const hr=document.getElementById('homeRh'); if(hr) hr.classList.toggle('hidden', !rhTela('modulo')); const mc=document.getElementById('homeMeusColab'); if(mc) mc.classList.toggle('hidden', !(ME&&ME.pode_aprovar&&!rhTela('colab'))); const vt=document.getElementById('homeVitrine'); if(vt){ vt.classList.toggle('soon',!okDev); vt.querySelector('.nm').textContent=okDev?'Vitrine':'Vitrine 🔒'; vt.onclick=okDev?(()=>irPara('vitrine')):(()=>toast('Acesso restrito')); } }
 document.querySelectorAll('[data-go]').forEach(el=>el.addEventListener('click',()=>irPara(el.dataset.go)));
 function almVoltarPara(destino,rotulo){ const v=document.getElementById('almVoltar'); if(v){ v.dataset.go=destino; v.textContent=rotulo; } }
 { const el=document.getElementById('giAlmox'); if(el) el.addEventListener('click',()=>almVoltarPara('gi','‹ BI')); }
@@ -18387,7 +18393,7 @@ function mostrar(sess){
     $('#ava').textContent=(nome[0]||'?').toUpperCase();
     const c=localStorage.getItem('consorcio'); if(c){$('#consorcio').value=c;}
     $('#cons').textContent='Águas Integradas & Eficiência Hídrica';
-    try{ document.body.classList.toggle('fiscal-only', localStorage.getItem('ah_fiscal')==='1'); document.body.classList.toggle('terceiro-only', localStorage.getItem('ah_terceiro')==='1'); }catch(_){}
+    try{ document.body.classList.toggle('fiscal-only', localStorage.getItem('ah_fiscal')==='1'); const t=localStorage.getItem('ah_terceiro'); document.body.classList.toggle('terceiro-only', !!t); document.body.classList.toggle('terceiro-almox', t==='almox'); }catch(_){}
     screens.login.classList.add('hidden'); screens.app.classList.remove('hidden');
     iniciarGPS(); atualizarFila(); ntfBadge(); pushAutoSync();
     if(!window.__sgxOn){ window.__sgxOn=1; sgxBoot(); }
@@ -21181,7 +21187,7 @@ function acRender(){
   $('#acItens').querySelectorAll('[data-ac]').forEach(el=>el.addEventListener('click',()=>acAbrir(el.dataset.ac)));
 }
 function acVoltar(){ acEdit=null; $('#acForm').classList.add('hidden'); $('#acForm').innerHTML=''; $('#acLista').classList.remove('hidden'); }
-const acCampos=['nome','cpf','data_nascimento','genero','cargo_id','consorcio','funcao','aprovador_uuid','aprovador2_uuid','codigo_area','area','matricula','modalidade','admissao','demissao','projeto','custo_direto_indireto','frente_empresa'];
+const acCampos=['fisc_acesso','nome','cpf','data_nascimento','genero','cargo_id','consorcio','funcao','aprovador_uuid','aprovador2_uuid','codigo_area','area','matricula','modalidade','admissao','demissao','projeto','custo_direto_indireto','frente_empresa'];
 function acAbrir(id){
   const c=id?acD.colaboradores.find(x=>x.id===id):{funcao:'campo',ativo:true}; if(!c) return;
   acEdit={id:id||null,orig:c};
@@ -21207,6 +21213,7 @@ function acAbrir(id){
       ${campo('cargo_id','Cargo',sel('cargo_id',opt(acD.cargos.map(x=>[x.id,x.nome]),c.cargo_id)))}
       ${campo('consorcio','Consórcio',sel('consorcio',opt([['ZA1004','Contagem (ZA1004)'],['ZA0200','Betim (ZA0200)']],c.consorcio)))}
       ${campo('funcao','Tipo de acesso'+(eu?' (o seu não muda aqui)':''),`<select id="ac_funcao"${eu?' disabled':''}>${opt(acessos.map(a=>[a,AC_ACESSO[a]||a]),c.funcao,false)}</select>`)}
+      ${campo('fisc_acesso','Fiscalização',`<select id="ac_fisc_acesso"><option value="false"${c.fisc_acesso?'':' selected'}>Não vê</option><option value="true"${c.fisc_acesso?' selected':''}>Vê a Fiscalização</option></select>`)}
       ${campo('aprovador_uuid','Aprovador 1',sel('aprovador_uuid',opt(ativos,c.aprovador_uuid)))}
       ${campo('aprovador2_uuid','Aprovador 2',sel('aprovador2_uuid',opt(ativos,c.aprovador2_uuid)))}
       ${campo('area','Área',inp('area','text','list="acAreas"'))}
@@ -21229,6 +21236,10 @@ function acAbrir(id){
       <button type="button" class="btn ghost" id="acSenha">🔑 Definir nova senha</button>`:''}`;
   // área conhecida preenche o código sozinha
   $('#ac_area').addEventListener('change',()=>{ const par=acD.colaboradores.find(x=>x.area===$('#ac_area').value&&x.codigo_area); if(par) $('#ac_codigo_area').value=par.codigo_area; });
+  // Fiscal sempre vê a Fiscalização; ao deixar de ser Fiscal, o padrão é tirar o acesso
+  const fisc=$('#ac_fisc_acesso'), acesso=$('#ac_funcao'); let antes=acesso.value;
+  const travaFisc=()=>{ if(acesso.value==='fiscal'){ fisc.value='true'; fisc.disabled=true; } else { fisc.disabled=false; if(antes==='fiscal') fisc.value='false'; } antes=acesso.value; };
+  acesso.addEventListener('change',travaFisc); travaFisc();
   $('#acVoltarBt').addEventListener('click',acVoltar);
   $('#acSalvar').addEventListener('click',acSalvar);
   if($('#acStatus')) $('#acStatus').addEventListener('click',acStatus);
@@ -21240,6 +21251,7 @@ const acCpfOk=v=>{ const d=String(v).replace(/\D/g,''); if(d.length!==11||/^(\d)
 function acMudancas(){
   const o=acEdit.orig, out={};
   for(const k of acCampos){ const el=$('#ac_'+k); if(!el||el.disabled) continue; const v=el.value.trim(), ant=o[k]==null?'':String(o[k]);
+    if(k==='fisc_acesso'){ const b=v==='true'; if(b!==!!o.fisc_acesso) out[k]=b; continue; }
     if(k==='cpf'?v.replace(/\D/g,'')!==ant.replace(/\D/g,''):v!==ant) out[k]=v; }
   return out;
 }
@@ -21292,7 +21304,8 @@ async function acSenha(){
 async function acExcel(){
   if(!acD) return; const nomes=new Map(acD.colaboradores.map(c=>[c.id,c.nome||c.email]));
   const cab=['Nome','CPF','E-mail','Cargo','Consórcio','Acesso','Aprovador 1','Aprovador 2','Status','Cód Área','Área','Matrícula','Modalidade','Admissão','Demissão','Gênero','Projeto','Custo (Direto/Indireto)','Frente (Empresa)','Data Nascimento'];
-  const L=acFiltrados().map(c=>[c.nome,c.cpf,c.email,c.cargo,c.consorcio==='ZA1004'?'ZA1004 — Contagem':(c.consorcio==='ZA0200'?'ZA0200 — Betim':c.consorcio),(AC_ACESSO[c.funcao]||c.funcao)+(c.frota_admin?' + Frotas (admin)':''),
+  // sempre o cadastro inteiro (ativos e inativos): o arquivo tem o nome da planilha oficial e não pode sair pela metade
+  const L=acD.colaboradores.map(c=>[c.nome,c.cpf,c.email,c.cargo,c.consorcio==='ZA1004'?'ZA1004 — Contagem':(c.consorcio==='ZA0200'?'ZA0200 — Betim':c.consorcio),(AC_ACESSO[c.funcao]||c.funcao)+(c.frota_admin?' + Frotas (admin)':''),
     nomes.get(c.aprovador_uuid)||'',nomes.get(c.aprovador2_uuid)||'',c.ativo?'Ativo':'Inativo',c.codigo_area,c.area,c.matricula,c.modalidade,c.admissao,c.demissao,c.genero,c.projeto,c.custo_direto_indireto,c.frente_empresa,c.data_nascimento].map(v=>v==null?'':v));
   try{ const X=await getXLSX(), wb=X.utils.book_new(), ws=X.utils.aoa_to_sheet([cab,...L]); ws['!cols']=cab.map(()=>({wch:20})); X.utils.book_append_sheet(wb,ws,'Usuarios'); X.writeFile(wb,'Usuarios_AcquaHub.xlsx'); }
   catch(e){ toast('⚠ '+(e.message||e)); }
@@ -21317,7 +21330,7 @@ async function supGoAct(act){
   if(String(act||'').startsWith('pj:')){ const [,k,g]=act.split(':'); pjLoaded=false; await pjLoad(); pjOpen((k==='ponto'?'pt':'ln')+g); return; }   // aviso do pipeline de Projetos → abre a intervenção
   if(SCREENS.includes(act)&&act!=='suprimentos'){ irPara(act); return; }   // destino do botão/lembrete de aviso = qualquer tela do app
   try{ await supGetMe(); }catch(e){}
-  if(ehTerceiro()){ irPara('suprimentos'); return; }
+  if(ehTerceiro()&&!terceiroPode('suprimentos')){ irPara('suprimentos'); return; }
   SCREENS.forEach(s=>{ const el=$('#'+s); if(el) el.classList.toggle('hidden', s!=='suprimentos'); });
   document.querySelectorAll('nav button[data-go]').forEach(b=>b.classList.remove('on'));
   supAreaId = act.indexOf('eq_')===0?'equip':(act.indexOf('epi_')===0?'epi':(act.indexOf('ferramenta_')===0?'ferramenta':'insumos'));

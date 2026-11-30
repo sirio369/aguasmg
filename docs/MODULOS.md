@@ -5404,7 +5404,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
 - **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
-- **Acesso (`almox_bi_pode`):** admin; cargo que começa com Assistente, Supervisor, Coordenador, Engenheir-, Analista, Gestor ou Gerente; cargos de QSMS,
+- **Acesso (`almox_bi_pode`):** admin; **Almoxarife** (função ou cargo); cargo que começa com Assistente, Supervisor, Coordenador, Engenheir-, Analista, Gestor ou Gerente; cargos de QSMS,
   Segurança do Trabalho ou Qualidade; e quem é Aprovador 1 ou 2 de alguém. Sem CPF, e-mail, assinatura ou foto no retorno.
 - **Medidas:** quantidade só é somada dentro do mesmo item (unidades diferentes não se somam); nos demais casos conta linhas de entrega ou pedidos.
 - Migração **aplicada em produção em 30/11/2026**.
@@ -5413,6 +5413,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Terceiro só com Execução e Fiscalização — `docs/migracao_terceiro_modulos.sql`
 - Terceiro = `perfil.modalidade = 'TERCEIRO'`; o `app_me` passa a devolver `terceiro` (a migração só acrescenta a chave na função que já está no banco).
+- **Exceção, por enquanto (30/11/2026):** quem já está com material em posse (saldo > 0 ou termo de equipamento aberto; EPI não conta) mantém só o **Almoxarifado** (`app_me.terceiro_almox`). Devolveu tudo, perde.
 - Vê o bloco **Execução** (com os mesmos gates de antes) e, se já tiver `fisc_acesso`, o bloco **Fiscalização** (que inclui Cadastro técnico e Biblioteca). Suporte, Em desenvolvimento e Administração somem. Admin e Fiscal não são afetados (o Fiscal segue a regra própria).
 - `irPara` e `supGoAct` barram as demais telas (inclusive por notificação). O estado fica no aparelho (`ah_terceiro`) para valer sem internet.
 - É uma trava de **telas**. As RPCs dos outros módulos continuam com as permissões que já tinham.
@@ -5420,6 +5421,6 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
 - **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; `"21 - admin".colab_log` guarda quem, quando, antes e depois.
-- Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`.
+- Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
