@@ -4660,6 +4660,10 @@ do mesmo dia (fix de 16/11). As validações órfãs de "Telemetria" com tudo no
 (20/10, 22/10, 29/10 ZA0200) foram apagadas (backup `"12 - retaguarda"._bkp_fisc_linha_val_tele_20261125`); as de 21/10, 23/10,
 27/10, 28/10 e 03/11 ficaram (parte das OS está em outro dia — o aviso mostra para onde foram).
 
+**Dia que não abria (2026-11-30, só banco, `docs/migracao_fisc_loggers_rapido.sql`):** o `app_fisc_dia` passou de 8 s ("Não foi
+possível carregar o dia") porque o join logger × OS SIGOS de `fisc_execucoes` recalculava `sigos_os_base` a cada par. A base agora é
+calculada uma vez por logger (CTE `lg` **materializada**) — **não voltar a chamar `sigos_os_base` dentro do join com `sg_txt`**.
+
 **RPCs** (leitura `sigos_pode_ver` = admin|aux_acesso): `app_fisc_mes(mes, za)`, `app_fisc_dia(dia, za)` (+
 cobertura SIGOS, `validado.desatualizado`), `app_fisc_periodo(de, ate, za)` (Excel; ≤ 3 meses; dia
 validado sai do snapshot) · escrita: `app_fisc_linha_validar(dia, za, chave, status|null, obs)`,
