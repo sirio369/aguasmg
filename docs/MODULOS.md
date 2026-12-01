@@ -5602,3 +5602,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - `app_proj_ramal_ligacoes(kind,gid)`: traçado + ligações até 30 m (o app sugere até **15 m**; 30 m é opção), com endereço, situação, HD do cadastro, distância e posição ao longo da rede. Ordem da lista: distância da foto do ramal (GPS da etapa, `gps` em `app_proj_ramais_listar`); sem GPS, posição ao longo da rede.
 - `app_proj_ramal_matricula(id, matricula|null, confirma)`: só responsáveis de obras; recusa matrícula fora do cadastro ou repetida na rede; pede confirmação (`{"confirma": texto}`) quando já está em outra rede ou a ligação está a mais de 30 m. Preenche o nº do imóvel só se vazio; o hidrômetro do ramal não é preenchido (pode ser novo). Grava em `ramal_evento`.
 - Cuidado: há redes desenhadas em duplicidade (ex.: gid 79/138, 126/139, 199/314) — por isso entre redes é aviso, não trava.
+
+### Cabeçalho da intervenção (app v520, só front)
+
+- `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
+- Cuidado: o mapa é um só (`pjMaps.det`) e é reencaixado a cada `pjRenderDet`; nunca recriar. No celular o arrasto só liga em tela cheia (⛶) para não prender a rolagem. `projeto_cfg` segue com `pjSpecs`.

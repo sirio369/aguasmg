@@ -212,6 +212,15 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 .pjmapl.cheio{position:fixed!important;inset:0;z-index:1500;width:auto;height:auto;min-height:0;border:0;border-radius:0}
 .pjmapl.cheio .leaflet-top{top:env(safe-area-inset-top)} .pjmapl.cheio .leaflet-bottom{bottom:env(safe-area-inset-bottom)}
 body.pjcheio{overflow:hidden}
+/* cabeçalho da intervenção (projeto_det): identificação · mapa · andamento · dados */
+.pjcab{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);grid-template-areas:"id" "mp" "pg" "in";background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:6px 0 12px}
+.pjcab .id{grid-area:id;min-width:0} .pjcab .mp{grid-area:mp;min-width:0} .pjcab .pg{grid-area:pg;display:flex;gap:14px;align-items:center;min-width:0} .pjcab dl{grid-area:in}
+.pjcab .tl{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:4px} .pjcab .tl .tp{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;margin-right:auto}
+.pjcab h1{margin:0;font-size:21px;line-height:1.2;overflow-wrap:anywhere} .pjcab .id .pjmono{margin:3px 0 0;font-size:12.5px;overflow-wrap:anywhere} .pjcab .pjend{font-size:13.5px;margin:8px 0 0}
+.pjcab .pjmapl:not(.cheio){height:230px;min-height:0;border-radius:12px;isolation:isolate} .pjcab .bt{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px} .pjcab .bt .btn{flex:1 1 130px;width:auto;margin:0;padding:11px 6px;font-size:14px;text-align:center;text-decoration:none;box-sizing:border-box}
+.pjcab .pg .x{flex:1;min-width:0;font-size:13.5px} .pjcab .pg .x b{font-weight:600} .pjcab .pg small{display:block;color:var(--mut);font-size:12.5px;margin-top:3px;line-height:1.4}
+.pjcab dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;margin:0;border-top:1px solid var(--line);padding-top:14px} .pjcab dt{font-size:12px;color:var(--mut);margin:0 0 2px} .pjcab dd{margin:0;font-size:14px;font-weight:600;overflow-wrap:anywhere} .pjcab dd small{display:block;font-weight:400;font-size:12.5px;color:var(--mut)} .pjcab .w{grid-column:1/-1}
+@media(min-width:860px){.pjcab{grid-template-columns:minmax(0,1fr) minmax(0,46%);grid-template-areas:"id mp" "pg mp" "in mp";grid-template-rows:auto auto 1fr;gap:16px 20px;padding:18px} .pjcab .mp{display:flex;flex-direction:column} .pjcab .mp>[data-pjcabmap]{flex:1;min-height:300px;display:flex} .pjcab .pjmapl:not(.cheio){flex:1;height:auto;min-height:300px;width:100%} .pjcab .bt .btn{flex:0 1 auto;padding:9px 16px} .pjcab dl{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}}
 .pjponta{background:none;border:0}
 .pjpop{min-width:190px;font-size:12.5px;line-height:1.4} .pjpop .tp{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mut)}
 .pjpop h4{margin:2px 0 3px;font-size:14px}
@@ -3784,7 +3793,7 @@ function pjMapCheio(M,on){ const el=M.map.getContainer(); on=!!on; if(el.classLi
   el.classList.toggle('cheio',on); document.body.classList.toggle('pjcheio',on);
   const b=M.btn; b.textContent=on?'✕':'⛶'; b.title=on?'Voltar ao tamanho normal':'Expandir o mapa na tela toda'; b.setAttribute('aria-label',b.title); b.setAttribute('aria-pressed',on);
   M.map.invalidateSize({animate:false}); if(M.pop){ Object.assign(M.pop.options,pjPopOpt(M.map)); M.pop.update(); }
-  if(!on) el.scrollIntoView({block:'nearest'}); }
+  if(M.cheio) M.cheio(on); if(!on) el.scrollIntoView({block:'nearest'}); }
 function pjMapCheioBtn(M){
   const C=L.Control.extend({options:{position:'topright'},onAdd:()=>{ const b=M.btn=L.DomUtil.create('button','map-cheio-toggle');
     b.type='button'; b.textContent='⛶'; b.title='Expandir o mapa na tela toda'; b.setAttribute('aria-label',b.title);
@@ -5127,33 +5136,56 @@ function pjWireTree(d,rerender){
     const k=pjSnapOpen(d); if(!pjValaDel(pai,v)) return toast('Esta vala tem avanço e não pode ser removida'); k.add(pai); pjSave(pjCurIv()); rerender(k); toast('Vala removida'); });
   d.querySelectorAll('[data-sel]').forEach(s=>s.onchange=()=>{ const n=pjReg[s.dataset.sel]; if(n){ const k=pjSnapOpen(d); n.v=s.value; pjSave(pjCurIv()); rerender(k); } });
 }
+// ----- cabeçalho da intervenção (2026-12): identificação, mapa com 🧭 Navegar, andamento e dados gerais (só o que está preenchido) -----
+const pjNavUrl=ll=>'https://www.google.com/maps/dir/?api=1&destination='+(+ll[0]).toFixed(6)+','+(+ll[1]).toFixed(6);
+function pjHdHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo,c:'var(--acc)'}, p=Math.round(pjIvPct(iv)), pp=iv.pipe||{}, [sl,sc]=PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao, rede=iv.tipo==='rede_hdd'||iv.tipo==='rede_vca';
+  const lv=iv.arv.flatMap(n=>pjLeaves(n)), done=lv.filter(x=>pjPct(x)>=100).length, run=lv.filter(x=>{ const v=pjPct(x); return v>0&&v<100; }).length;
+  const ids=[...new Set([/^#/.test(iv.cod||'')?null:iv.cod,iv.ref].filter(Boolean))], falta=iv.arv.map(n=>[n.n,pjPct(n)]).filter(x=>x[1]!=null&&x[1]<100);
+  const avs=Object.values(pjAvancosCur).flat().sort((a,b)=>new Date(a.ts)-new Date(b.ts)), u=avs[avs.length-1];
+  const dt=x=>new Date(x).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'});
+  const os=String((pjPipeItem('os_sigos')||{}).valor||'').split(/[,;\s]+/).filter(Boolean);
+  const ini=iv.ll||(iv.lls&&iv.lls[0]), fim=iv.lls&&iv.lls.length>1?iv.lls[iv.lls.length-1]:null, km=ini?distKm(ini[0],ini[1]):null;
+  const c=(n,v,w)=>v?`<div${w?' class="w"':''}><dt>${n}</dt><dd>${v}</dd></div>`:'';
+  return `<div class="pjcab"><div class="id"><div class="tl"><span class="tp" style="color:${t.c}">${pjEsc(t.n)}</span><span class="pjpill ${sc}">${sl}</span>${pp.legado?'<span class="pjtag off" title="Liberada antes do pipeline: sem portões de antes da obra">legado</span>':''}</div>
+      <h1>${pjEsc(iv.local)}</h1>${ids.length?`<p class="pjmono">${ids.map(pjEsc).join(' · ')}</p>`:''}${pjEndHtml(iv)}</div>
+    ${ini?`<div class="mp"><div data-pjcabmap></div><div class="bt"><a class="btn" href="${pjNavUrl(ini)}" target="_blank" rel="noopener">🧭 Navegar${km!=null?' · '+distTxt(km).replace('.',','):''}</a>${fim?`<a class="btn ghost" href="${pjNavUrl(fim)}" target="_blank" rel="noopener" title="O botão Navegar leva ao início (I)">Ir até o fim (F)</a>`:''}</div></div>`:''}
+    <div class="pg"><div class="pjring" style="background:conic-gradient(${p>=100?'var(--ok)':'var(--acc)'} ${Math.min(p,100)*3.6}deg,var(--line) 0)"><span>${p}%</span></div>
+      <div class="x"><b>${done} de ${lv.length}</b> etapas de execução concluídas${run?` · ${run} em andamento`:''}${falta.length?`<small>Falta: ${falta.slice(0,3).map(x=>pjEsc(x[0])+(x[1]>0?' ('+Math.round(x[1])+'%)':'')).join(', ')}${falta.length>3?' e mais '+(falta.length-3):''}</small>`:''}</div></div>
+    <dl>${c('OS SIGOS',os.length?os.map(x=>pjEsc(x)+' '+sgxS(x)).join('<br>'):(pjPipeItem('os_sigos')?'<span style="color:var(--warn)">Não informada</span>':''))}
+      ${rede&&iv.ext!=null&&iv.ext!==''?c('Extensão',(+iv.ext).toLocaleString('pt-BR',{maximumFractionDigits:1})+' m'):''}${c('Diâmetro',pjDnTxt(iv)==='não informado'?'<span style="color:var(--warn)">Não informado</span>':pjDnTxt(iv))}${c('Material',pjEsc(iv.tubulacao||''))}
+      ${c('DMC',pjEsc(iv.dmc||''))}${c('Consórcio',pjEsc(iv.cons||''))}${iv.resp&&iv.resp!=='—'?c('Responsável',pjEsc(iv.resp)):''}
+      ${c('Primeiro avanço',avs.length?dt(avs[0].ts):(p||run?'':'Nenhum lançado'))}${u?c('Último avanço',`${dt(u.ts)}<small>${pjEsc([u.caminho||u.atividade,u.autor_nome].filter(Boolean).join(' · '))}</small>`,1):''}
+      <div class="w"><dt>Pendências com</dt><dd><div class="pjchips" style="margin:2px 0 0">${pjAtorChips(iv)||'<span style="font-weight:400;color:var(--mut)">Sem pendências</span>'}</div></dd></div></dl></div>`; }
+// mapa do cabeçalho: 1 só, reaproveitado a cada render (o detalhe é redesenhado a cada lançamento). No celular um dedo rola a página; arrastar só expandido
+function pjHdMapa(iv){ const sl=$('[data-pjcabmap]'); if(!sl) return; if(typeof L==='undefined'){ sl.innerHTML='<p class="sub" style="margin:0">Mapa indisponível sem internet.</p>'; return; }
+  let M=pjMaps.det;
+  if(!M){ const el=document.createElement('div'); el.className='pjmapl'; sl.append(el); const map=L.map(el,{scrollWheelZoom:false,dragging:!L.Browser.mobile});
+    M=pjMaps.det={map,el,layer:L.layerGroup().addTo(map),id:null,cheio:on=>{ map.scrollWheelZoom[on?'enable':'disable'](); if(L.Browser.mobile) map.dragging[on?'enable':'disable'](); if(!on) M.fit(); }}; mapAddCamadaBase(map); pjMapCheioBtn(M); map.setView(iv.ll||iv.lls[0],16);
+    if(window.ResizeObserver) new ResizeObserver(()=>{ if(el.isConnected&&el.clientWidth) map.invalidateSize({animate:false}); }).observe(el); }
+  else sl.append(M.el);
+  M.map.invalidateSize({animate:false}); M.layer.clearLayers(); const ly=M.layer, col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
+  (PJ_DMCS||[]).filter(f=>f.properties&&f.properties.codigo===iv.dmc&&f.properties.consorcio===iv.za).forEach(f=>{ try{ L.geoJSON(f,{interactive:false,style:{color:'#5b6b78',weight:2,opacity:.8,fill:false,dashArray:'4 4'}}).addTo(ly); }catch(_){} });
+  if(iv.ll) L.circleMarker(iv.ll,{radius:9,color:'#fff',weight:3,fillColor:col,fillOpacity:1,interactive:false}).addTo(ly);
+  else { L.polyline(iv.lls,{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(ly); L.polyline(iv.lls,{color:col,weight:6,interactive:false}).addTo(ly);
+    [['I',iv.lls[0]],['F',iv.lls[iv.lls.length-1]]].forEach(([k,ll])=>L.marker(ll,{icon:pjPontaIcon(k),interactive:false,keyboard:false}).addTo(ly)); }
+  if(gps&&gps.lat) L.circleMarker([gps.lat,gps.lon],{radius:6,weight:3,color:'#fff',fillColor:'#dc2626',fillOpacity:1}).bindTooltip('Você').addTo(ly);
+  M.fit=()=>{ if(iv.ll) M.map.setView(iv.ll,17,{animate:false}); else M.map.fitBounds(L.latLngBounds(iv.lls),{padding:[36,36],maxZoom:18,animate:false}); };
+  if(M.id!==iv.id){ M.id=iv.id; M.fit(); } }
 function pjRenderDet(keep){
   const iv=PJ_IVS.find(i=>i.id===pjCur); if(!iv)return; pjReg={}; pjMode='campo'; pjLocked=!!iv.locked;
   const ab4=pjAberta(iv,4); pjExecOk=ab4&&pjPodeObras();   // lançar avanço: execução aberta + responsável de obras
-  const t=PJ_TIPOS[iv.tipo],p=Math.round(pjIvPct(iv)),pp=iv.pipe||{},st=pjPipeStatus(iv),[sl,sc]=PJ_PST[st]||PJ_PST.configuracao;
-  const leaves=iv.arv.flatMap(n=>pjLeaves(n)),done=leaves.filter(x=>pjPct(x)>=100).length,run=leaves.filter(x=>{const v=pjPct(x);return v>0&&v<100;}).length,zero=leaves.length-done-run;
-  const ringc=p>=100?'var(--ok)':'var(--acc)';
   // sem portões de fase (2026-11-18): a Execução fica aberta desde o início; o status mostra só onde o pipeline está
   // aviso só para quem não pode lançar; quem pode vê direto as etapas
   const aviso=!ab4?`<div class="pjbanner warn">⏳ <span><b>Execução fechada</b> — atualize a tela para carregar o pipeline.</span></div>`
     :(pjExecOk?'':`<div class="pjbanner warn"><span>Você pode consultar, mas não lançar. O avanço é dos responsáveis de obras: Supervisor de Produção, Coordenador de Serviços, Gestor de Obras e Assistente de Engenharia.</span></div>`);
   const execHtml=`${aviso}<div class="pjtree">${iv.arv.map(pjNodeHtml).join('')}</div>`;
-  $('#pjDet').innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
-   <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons} · ${iv.resp}</p>${pjEndHtml(iv)}
-   ${pjSpecs(iv)}
-   <div class="pjsum">
-     <div class="pjring" style="background:conic-gradient(${ringc} ${Math.min(p,100)*3.6}deg,var(--line) 0)"><span>${p}%</span></div>
-     <div style="flex:1">
-       <span class="pjpill ${sc}">${sl}</span>${pp.legado?' <span class="pjtag off" title="Liberada antes do pipeline: sem portões de antes da obra">legado</span>':''}
-       <div class="pjchips">${pjAtorChips(iv)||'<span class="pjhint" style="margin:0">Sem pendências</span>'}</div>
-       <div class="pjstats" style="margin-top:8px"><div><b class="dn">${done}</b>concluídas</div><div><b class="rn">${run}</b>em andamento</div><div><b>${zero}</b>não iniciadas</div></div>
-     </div>
-   </div>
+  $('#pjDet').innerHTML=`${pjHdHtml(iv)}
    ${pjRamHtml(iv)}
    <div class="sec">📑 Etapas</div>
    <div id="pjEtapas">${pjEtapasHtml(iv,'det',execHtml)}</div>
    <button class="btn ghost" id="pjRelBtn" style="margin-top:8px">📄 Relatório e documentos</button>`;
   const d=$('#pjDet');
+  pjHdMapa(iv);
   $('#pjRelBtn').onclick=()=>pjRel(pjCur);
   { const ro=d.querySelector('[data-ramopen]'); if(ro) ro.onclick=()=>pjRmOpen(iv.id,'det'); }
   pjWireEtapas(d,iv);
