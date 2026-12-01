@@ -409,6 +409,11 @@ body.pjcheio{overflow:hidden}
 .pjet-b .bad{color:var(--bad)}
 .pjet-m{margin-top:0;justify-content:flex-end;flex-wrap:nowrap}
 .pjet-l input[type=url],.pjet-l input[type=text]{max-width:420px;padding:9px 11px}
+/* execução dentro do bloco 4: lista plana, sem cartão dentro de cartão */
+.pjexec{border-top:1px solid var(--line);padding:10px 13px 2px} .pjexec>.pjhint{margin:2px 0 6px} .pjexec>.pjbanner{margin:0 0 8px}
+.pjexec .pjtree>.pjnode,.pjexec .pjtree>.pjnode.g{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;margin:0;padding:2px 0}
+.pjexec .pjtree>.pjnode.inact{background:none}
+@media(max-width:640px){ .pjexec .pjnrow{flex-wrap:wrap} .pjexec .pjnn{flex:1 0 calc(100% - 30px)} .pjexec .pjnb{flex:1 1 60px;margin-left:25px} .pjexec .pjselc{margin-left:25px;max-width:none} }   /* celular: nome na linha toda; barra, % e botão embaixo */
 .pjarqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .pjarq{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
 .pjarq button,.pjarq a{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:5px;min-width:0;padding:7px 10px;font-size:12.5px;color:var(--acc);font-weight:600}
@@ -4350,13 +4355,14 @@ function pjEtapaSit(it){
 function pjFmtDH(iso){ try{ const d=new Date(iso); return pjDDMM(iso)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } }
 const PJ_EVT={enviado:'enviado',aprovado:'aprovado',reprovado:'reprovado',escopo:'escopo',legado:'migrado (legado)',removido:'removido',nao_aplica:'não se aplica',aplica:'voltou a se aplicar'};
 // bloco "Etapas": fases 1–5 em acordeão; ctx 'cfg' (Engenharia: "No escopo?") | 'det' (todos: ações conforme o ator)
-function pjEtapasHtml(iv,ctx){ const P=pjPipeCur||{}, itens=P.itens||[], ev=P.eventos||[], cfg=ctx==='cfg', lib=!!P.liberado;
+function pjEtapasHtml(iv,ctx,exec){ const P=pjPipeCur||{}, itens=P.itens||[], ev=P.eventos||[], cfg=ctx==='cfg', lib=!!P.liberado;
   const faseAtual=P.fase||1;
   // fases 1 e 2 = uma seção só: o documento do projeto e a sua aprovação na mesma linha
   const html=[1,3,4,5].map(f=>{ const fs=f===1?[1,2]:[f], ehAtual=fs.includes(faseAtual);
     if(f===4){ const ab=pjAberta(iv,4), pct=Math.round(pjIvPct(iv));
-      return `<details class="pjfase ${faseAtual===4?'atual':''} ${ab?'':'fechada'}" ${faseAtual===4?'open':''}><summary>4 · Execução <span class="cnt">${ab?pct+'% · '+(pct>=100?'concluída':'aberta'):'fechada'}</span></summary>
-        <div class="pjet"><div class="pjet-b">${ab?'Avanço lançado na árvore <b>Execução</b> abaixo (responsáveis de obras).':'Abre quando a OS SIGOS for lançada na pré-obra.'}</div></div></details>`; }
+      // a árvore (Obras: lançamentos; Engenharia: escopo) mora dentro do bloco 4 — exec = html montado por pjRenderDet/pjRenderCfg
+      const fk=iv.id+'|'+ctx+'|4', el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:(faseAtual===4||(cfg?!lib:pjExecOk)), tudo=ab&&pct>=100;
+      return `<details class="pjfase ${faseAtual===4?'atual':''} ${ab?'':'fechada'}" data-fk="${fk}" ${abre?'open':''}><summary>4 · Execução <span class="cnt ${tudo?'ok':''}">${ab?(tudo?'✓ ':'')+pct+'% concluído':'fechada'}</span><i class="pjfbar"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></i></summary><div class="pjexec">${exec||''}</div></details>`; }
     const its=itens.filter(x=>fs.includes(x.fase)); if(!its.length) return '';
     const aberta=f===1?true:pjAberta(iv,f);
     // documento + sua aprovação = 1 linha só (aprovação sem o documento na seção fica com linha própria)
@@ -4570,10 +4576,8 @@ function pjRenderCfg(keep){
    ${lockCard}
    <div class="sec">📑 Etapas do pipeline</div>
    <p class="pjhint" style="margin:2px 0 8px">Ligue/desligue o que se aplica a esta intervenção (<b>No escopo?</b>). A aprovação da Qualidade acompanha o documento; tirar do escopo um documento que tem aprovação pede justificativa.</p>
-   <div id="pjEtapas">${pjEtapasHtml(iv,'cfg')}</div>
-   ${pj3dIsVrp(iv)?pj3dRow():''}
-   <div class="sec">🧱 Escopo da execução</div>
-   <div class="pjtree ${iv.locked?'frozen':''}">${iv.arv.map(pjNodeHtml).join('')}</div>`;
+   <div id="pjEtapas">${pjEtapasHtml(iv,'cfg',`<p class="pjhint">Escopo da execução: o que se aplica e as quantidades.</p><div class="pjtree ${iv.locked?'frozen':''}">${iv.arv.map(pjNodeHtml).join('')}</div>`)}</div>
+   ${pj3dIsVrp(iv)?pj3dRow():''}`;
   const d=$('#pjCfg');
   const lk=$('#pjLock'); if(lk) lk.onclick=()=>pjLiberar(iv,true);
   const ul=$('#pjUnlock'); if(ul) ul.onclick=()=>{ if(hasAdv&&ul.dataset.armed!=='1'){ ul.dataset.armed='1'; ul.textContent='⚠️ Confirmar (há avanços lançados)'; ul.classList.add('bad'); return; } pjLiberar(iv,false); };
@@ -4823,6 +4827,10 @@ function pjRenderDet(keep){
     ? (pjExecOk?`<div class="pjbanner ok">🏗️ <b>Execução aberta</b> — registre os avanços do dia.${antes}</div>`
                :`<div class="pjbanner ok">🏗️ <b>Execução aberta</b> — só os responsáveis de obras (Supervisor de Produção, Coordenador de Serviços, Gestor de Obras, Assistente de Engenharia) lançam avanço.${antes}</div>`)
     : `<div class="pjbanner warn">⏳ <b>Execução fechada</b> — atualize a tela para carregar o pipeline.</div>`;
+  // conteúdo do bloco 4 (Execução): aviso, orientação e a árvore de lançamentos
+  const execHtml=`${banner}
+   <p class="pjhint">${pjExecOk?'Toque em <b>＋ Lançar</b> para registrar o avanço do dia (fotos + observação). Blocos com ramificações abrem em <b>Detalhes</b>. Escopo e quantidades são definidos pela <b>Engenharia</b>'+(iv.tipo==='rede_hdd'?' — exceto as <b>valas de perfuração</b>, que a obra adiciona/remove e tipifica aqui':'')+'.':'Escopo e quantidades são definidos pela <b>Engenharia</b> na configuração'+(iv.tipo==='rede_hdd'?' (valas de perfuração: equipe de obras)':'')+'.'}</p>
+   <div class="pjtree">${iv.arv.map(pjNodeHtml).join('')}</div>`;
   $('#pjDet').innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
    <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons} · ${iv.resp}</p>${pjEndHtml(iv)}
    ${pjSpecs(iv)}
@@ -4835,11 +4843,7 @@ function pjRenderDet(keep){
      </div>
    </div>
    <div class="sec">📑 Etapas</div>
-   <div id="pjEtapas">${pjEtapasHtml(iv,'det')}</div>
-   <div class="sec">🧱 Execução</div>
-   ${banner}
-   <p class="pjhint" style="margin:2px 0 10px">${pjExecOk?'Toque em <b>＋ Lançar</b> para registrar o avanço do dia (fotos + observação). Blocos com ramificações abrem em <b>Detalhes</b>. Escopo e quantidades são definidos pela <b>Engenharia</b>'+(iv.tipo==='rede_hdd'?' — exceto as <b>valas de perfuração</b>, que a obra adiciona/remove e tipifica aqui':'')+'.':'Escopo e quantidades são definidos pela <b>Engenharia</b> na configuração'+(iv.tipo==='rede_hdd'?' (valas de perfuração: equipe de obras)':'')+'.'}</p>
-   <div class="pjtree">${iv.arv.map(pjNodeHtml).join('')}</div>
+   <div id="pjEtapas">${pjEtapasHtml(iv,'det',execHtml)}</div>
    <button class="btn ghost" id="pjRelBtn" style="margin-top:8px">📄 Relatório e documentos</button>`;
   const d=$('#pjDet');
   $('#pjRelBtn').onclick=()=>pjRel(pjCur);
