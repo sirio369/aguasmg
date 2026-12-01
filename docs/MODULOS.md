@@ -5416,6 +5416,14 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Saíram da barra **+ Subordinado**, **Duplicar** e **Desligar**. Seguem por atalho: Tab (subordinado), Ctrl+D / Ctrl+C e Ctrl+V (cópia;
   o "Duplicar…" do painel lateral saiu no v504) e clique na linha + Delete (quebra o vínculo, inclusive a linha de card de área).
 
+### 24.15 Trava de versão (01/12/2026, sw v505) · `docs/migracao_orcamento_trava_versao.sql` (`orc_32_trava_versao`)
+
+- `orc_quadro.versao` sobe (uma vez por transação, por trigger) em qualquer mudança de pessoa, equipe, membro, item ligado ou desenho, inclusive
+  por SQL direto. A tela grava por `app_orc_gravar(quadro, versão lida, função, argumentos)`, em fila; versão diferente → `ORC_DESATUALIZADO`.
+- Recusada: a tela recarrega o organograma, zera o Ctrl+Z, fecha ficha/equipe em edição (ficha **nova** fica aberta) e avisa. Nada é gravado.
+- `app_orc_quadro_versao` é conferida ao voltar para a aba e a cada 20 s; se mudou e não há nada em andamento, a tela se atualiza sozinha.
+- Parâmetros, cargos, itens do catálogo e acessos não passam pela trava.
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
