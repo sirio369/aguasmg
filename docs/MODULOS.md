@@ -2908,6 +2908,13 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Execução dentro do bloco 4 (2026-12-01, sw v514):** a árvore saiu do rodapé e mora no acordeão "4 · Execução"
     (`pjEtapasHtml(iv,ctx,exec)`; `exec` = html do `pjRenderDet`, lançamentos, ou do `pjRenderCfg`, escopo). Abre sozinho na fase 4,
     para quem lança avanço (`pjExecOk`) e na configuração ainda não liberada; mantém aberto/fechado no re-render (`data-fk`).
+    **Execução simplificada (2026-12-01, sw v515):** no campo a árvore é a `pjCampoHtml` (a `pjNodeHtml` ficou só com a configuração).
+    Uma linha por etapa com marcador (✓ · andamento · a fazer); etapa concluída fica discreta e lança por "Mais opções". Valas do HDD
+    em cartões (`pjXVala`): Escavação · Reaterro · Pavimento a um toque, com tipo, adicionar e remover; o grupo abre sozinho enquanto
+    não acaba. Lançamento (`pjXPainel`) = quanto + foto (1 a 3, obrigatória) + Salvar; a data é agora, salvo "mudar data";
+    observação, foto da galeria e histórico abrem em links. OS SIGOS e ensaio ficam no painel da Recomposição ("definir ensaio" /
+    "ensaio reprovado" aparecem na etapa fechada). Sem faixa verde e texto de ajuda: só há aviso para quem não pode lançar, que
+    consulta o histórico. RPCs e regras não mudaram.
   - **Configuração (`pjRenderCfg`):** cartão **Liberar** (`pjLiberar` → `app_proj_liberar` com a árvore; desabilitado
     enquanto faltar documento da fase 1 com folha, exceto legado) / **Reabrir configuração** (2º toque se houver avanço) ·
     Etapas · Projeto 3D (VRP) · Escopo da execução (árvore). A seção antiga "Documentos" (`PJ_DOCS`) saiu.
@@ -3194,12 +3201,8 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
 - **Telas de campo:**
   - `projeto_campo` — filtros **dropdown** (`#pjTipo`/`#pjStatus`), toggle **Mapa/Lista** (`.pjseg`). Mapa é
     **SVG esquemático** (a versão integrada usa geometrias reais do GIS). `pjInit`/`pjRefresh`/`pjRenderMap`/`pjRenderList`.
-  - `projeto_det` — **lançar avanços** (`pjRenderDet()`, `pjMode='campo'`, `pjLocked=iv.locked`). Banner de estado
-    (liberada/em config). **Só lança se liberada:** `＋ Lançar` e os inputs de registro (OS SIGOS etc.) só aparecem/
-    editam com `pjLocked`. Árvore robusta (`pjNodeHtml()`): cada bloco nível-1 é card separado, grupos colapsáveis
-    com **Detalhes** (`data-detbtn`→`.pjdetpanel`) e linha-resumo (`X/Y etapas ✓ · Z%`). Registros viram **inputs
-    editáveis** no campo (`data-reg`→`node.v`); tipo de peça (`sel`) fica só-leitura. `＋ Lançar` → painel com
-    **histórico real da etapa** (`pjAvancosCur`, do log) + acumulado + **2 fotos + observação**. **Nenhum controle de config aqui** (foi p/ Suporte).
+  - `projeto_det` — **lançar avanços** (`pjRenderDet()`, `pjMode='campo'`, `pjLocked=iv.locked`). Árvore de
+    lançamento = `pjCampoHtml` (ver "Execução simplificada", v515). **Nenhum controle de config aqui** (foi p/ Suporte).
     Botão **📄 Relatório e documentos** no fim da rolagem.
 - **Suporte (config + cadeado):**
   - `projeto_sup` (`pjSupEnter()`→`pjInit('sup')`) — **mesma visualização de mapa + filtros do campo** (SVG,
