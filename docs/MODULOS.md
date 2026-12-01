@@ -5607,3 +5607,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
 - Cuidado: o mapa é um só (`pjMaps.det`) e é reencaixado a cada `pjRenderDet`; nunca recriar. No celular o arrasto só liga em tela cheia (⛶) para não prender a rolagem. `projeto_cfg` segue com `pjSpecs`.
+
+### Busca de intervenções (app v521, `docs/migracao_proj_busca_os.sql`)
+
+- Campo no topo de `projeto_campo` e `projeto_sup` (`pjBusca`, estado `pjFq` comum às duas): folha, ID, nome, DMC, tipo, responsável, consórcio, ruas/bairro e OS SIGOS. Ignora acento, maiúscula e separador; várias palavras = todas. Soma com os outros filtros, no mapa e na lista; os chips de prazo e o texto descritivo do topo saíram (o prazo segue nos chips de ator de cada intervenção e em Pendências); Enter com 1 resultado abre a intervenção.
+- A OS vem em `app_proj_pipeline_resumo` (`os`); sem a migração a busca só não acha pela OS.
