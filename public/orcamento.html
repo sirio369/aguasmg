@@ -396,17 +396,61 @@ const uid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx
 const sid = () => Math.random().toString(36).slice(2, 10);
 const byId = (arr, id) => arr.find(x => x.id === id) || null;
 let toastT;
-function toast(msg){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2600); }
+function toast(msg, ms){ const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms || 2600); }
 function setStatus(){
   const st = $('status');
   if (lastErr) { st.textContent = 'Erro ao salvar'; st.title = lastErr; st.className = 'status err'; }
   else if (pending) { st.textContent = 'Salvando…'; st.title = ''; st.className = 'status'; }
   else { st.textContent = 'Salvo'; st.title = ''; st.className = 'status'; }
 }
+/* ================= trava de versão =================
+   Toda gravação do organograma aberto passa por app_orc_gravar com a versão lida (Q.versao), uma de cada vez. Se o banco já mudou
+   (outra aba, outra pessoa, SQL), a gravação é recusada e o organograma é recarregado: aba antiga não grava por cima. */
+const GRAVA = new Set(['app_orc_quadro_salvar','app_orc_pessoa_salvar','app_orc_pessoas_pos','app_orc_pessoa_excluir','app_orc_equipe_salvar','app_orc_equipe_excluir','app_orc_vinculo_salvar','app_orc_vinculo_excluir']);
+let fila = Promise.resolve(), recarga = null;
+const naFila = f => { const j = fila.then(f); fila = j.catch(() => {}); return j; };
 async function rpc(fn, args){
+  if (!Q || !GRAVA.has(fn) || (fn === 'app_orc_quadro_salvar' && !(args.p && args.p.id === Q.id))) return chamar(fn, args);
+  const q = Q; pending++; setStatus();
+  try {
+    return await naFila(async () => {
+      if (q.velho) { if (q === Q) recarregar(MSG_MUDOU); throw new Error('ORC_DESATUALIZADO'); }
+      try { const x = await chamar('app_orc_gravar', {p_quadro:q.id, p_versao:q.versao, p_fn:fn, p_args:args}); q.versao = x.v; return x.r; }
+      catch (e) { if (/ORC_DESATUALIZADO/.test(e && e.message)) { q.velho = true; if (q === Q) recarregar(MSG_MUDOU); } throw e; }
+    });
+  } finally { pending--; setStatus(); }
+}
+const MSG_MUDOU = 'O organograma mudou em outra aba ou por outra pessoa: recarreguei e a última ação não foi salva. Refaça se precisar';
+function usaQuadro(r){ Q = r.quadro; PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || []; lerDesenho(Q.desenho); }
+function recarregar(msg){
+  if (!recarga) recarga = (async () => {
+    const id = Q.id;
+    try {
+      const r = await chamar('app_orc_quadro', {p_id:id}); if (!Q || Q.id !== id) return;
+      clearTimeout(posTimer); clearTimeout(desTimer); desTimer = null; posIds.clear();
+      usaQuadro(r);
+      drag = null; $('marquee').hidden = true; board.classList.remove('panning'); editing = null; linkFrom = null;
+      if (!(W && W.novo)) { $('dlgP').hidden = true; W = null; }   // ficha nova não traz dado antigo: fica aberta para salvar de novo
+      $('dlgE').hidden = true; E = null;
+      UNDO.pilha = []; UNDO.ult = null; clearSel(); render(); toast(msg, 7000);
+    } catch (e) {} finally { recarga = null; }
+  })();
+  return recarga;
+}
+// confere a versão ao voltar para a aba e a cada 20 s; com algo em andamento, espera a próxima
+const ocupado = () => !Q || pending || drag || editing || posIds.size || desTimer || UNDO.rodando || duplicando || recarga || dlgAberto();
+async function conferirVersao(){
+  if (document.hidden || ocupado()) return;
+  const q = Q;
+  try {
+    const v = await naFila(async () => { const { data, error } = await sb.rpc('app_orc_quadro_versao', {p_id:q.id}); if (error) throw error; return data; });
+    if (q === Q && v != null && v !== q.versao && !ocupado()) recarregar('O organograma mudou em outra aba ou por outra pessoa: atualizei a tela');
+  } catch (e) {}
+}
+async function chamar(fn, args){
   pending++; setStatus();
   try { const { data, error } = await sb.rpc(fn, args || {}); if (error) throw error; lastErr = ''; return data; }
-  catch (e) { lastErr = (e && e.message) || String(e); toast('Não consegui salvar: ' + lastErr); throw e; }
+  catch (e) { if (/ORC_DESATUALIZADO/.test(e && e.message)) { lastErr = ''; throw e; } lastErr = (e && e.message) || String(e); toast('Não consegui salvar: ' + lastErr); throw e; }
   finally { pending--; setStatus(); }
 }
 
@@ -891,9 +935,9 @@ async function desfazer(){
     }
     if (!eq(cur.n, alvo.n) || !eq(cur.s, alvo.s) || !eq(cur.a, alvo.a) || !eq(cur.f, alvo.f)) await rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:alvo.n, strokes:alvo.s, areas:alvo.a, formatos:alvo.f || {}}}});
     toast('Desfeito');
-  } catch (e) { toast('Não deu para desfazer tudo — recarreguei o organograma'); }
+  } catch (e) { if (!Q.velho && !recarga) toast('Não deu para desfazer tudo — recarreguei o organograma'); }
   finally {
-    try { const r = await rpc('app_orc_quadro', {p_id:Q.id}); PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || []; lerDesenho(r.quadro.desenho); } catch (e) {}
+    try { if (recarga) await recarga; else usaQuadro(await rpc('app_orc_quadro', {p_id:Q.id})); } catch (e) {}
     UNDO.ult = {q:Q.id, s:estado()}; UNDO.rodando = false;
     clearSel(); render();
   }
@@ -906,7 +950,7 @@ function flushPos(){
   const list = [...posIds].map(id => byId(PES, id)).filter(Boolean).map(n => ({id:n.id, x:n.x, y:n.y, parent_id:n.parent_id || ''}));
   posIds.clear(); if (list.length) rpc('app_orc_pessoas_pos', {p:list}).catch(() => {});
 }
-function saveDesenho(){ marcaUndo(); clearTimeout(desTimer); desTimer = setTimeout(() => { if (Q) rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:desenhoAtual()}}).catch(() => {}); }, 600); }
+function saveDesenho(){ marcaUndo(); clearTimeout(desTimer); desTimer = setTimeout(() => { desTimer = null; if (Q) rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:desenhoAtual()}}).catch(() => {}); }, 600); }
 async function savePessoa(id, patch){ const r = await rpc('app_orc_pessoa_salvar', {p:Object.assign({id}, patch)}); const i = PES.findIndex(x => x.id === id); if (i >= 0) PES[i] = r; else PES.push(r); return r; }
 
 /* ================= barra ================= */
@@ -1067,7 +1111,7 @@ async function duplicar(ids, vezes, fonte, areas){
     }
     if (mesmo) toast(novos.length === 1 ? 'Cópia criada (nome “A definir”)' : novos.length + ' cópias criadas (nome “A definir”)');
   } catch (e) {
-    toast(novos.length ? 'Parei no meio: ' + novos.length + ' cópia(s) criada(s)' : 'Não deu para colar: ' + ((e && e.message) || 'erro'));
+    if (!(/ORC_DESATUALIZADO/.test(e && e.message))) toast(novos.length ? 'Parei no meio: ' + novos.length + ' cópia(s) criada(s)' : 'Não deu para colar: ' + ((e && e.message) || 'erro'));
   } finally {
     duplicando = false;
     if (mudouArea) saveDesenho();
@@ -1906,7 +1950,7 @@ async function salvarParam(){
     }
   } catch (e) { ok = false; }
   await carregarCatalogos();
-  if (Q && Object.keys(G.cargo).length) { const r = await rpc('app_orc_quadro', {p_id:Q.id}); PES = r.pessoas || []; }
+  if (Q && Object.keys(G.cargo).length) usaQuadro(await rpc('app_orc_quadro', {p_id:Q.id}));
   if (ok) { G = null; $('dlgG').hidden = true; toast('Parâmetros salvos — custos recalculados' + (pes ? ` (${pes} pessoa(s) com cargo atualizado)` : '') + (nc ? ` · ${nc} cargo(s) novo(s) na base` : '')); }
   else { G.prem = {}; G.za = {}; G.cargo = {}; G.item = {}; renderParam(); toast('Parte não foi salva: confira e tente de novo'); }
   render();
@@ -2384,8 +2428,7 @@ $('boardDel').onclick = async () => {
 function mostrarVazio(){ Q = null; PES = []; EQ = []; VIN = []; NOTES = []; STROKES = []; AREAS = []; FORMATOS = {}; $('empty').hidden = false; fillBoardSel(); render(); }
 async function abrirQuadro(id){
   const r = await rpc('app_orc_quadro', {p_id:id});
-  Q = r.quadro; PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || [];
-  lerDesenho(Q.desenho);
+  usaQuadro(r);
   clearSel(); $('empty').hidden = true; fillBoardSel(); render(); fit();
   try { localStorage.setItem('orc-quadro', id); } catch (e) {}
 }
@@ -2407,6 +2450,7 @@ async function iniciar(){
   if (QUADROS.length) await abrirQuadro(byId(QUADROS, ult) ? ult : QUADROS[QUADROS.length - 1].id);
   else mostrarVazio();
   setTool('select');
+  setInterval(conferirVersao, 20000); window.addEventListener('focus', conferirVersao); document.addEventListener('visibilitychange', conferirVersao);
 }
 window.addEventListener('resize', () => { if (!touched && Q) fit(); });
 try {
