@@ -5583,4 +5583,15 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Ficha (`app_proj_ramal_dados`) salva por campo. Obras adiciona (`app_proj_ramal_add`) e remove ramal sem etapa nem ensaio (`app_proj_ramal_remover`); número removido não é reaproveitado.
 - Ensaio (`app_proj_ramal_ensaio`): mesma fila da Qualidade das valas, bloco `av_ramais › Ramal N`; informativo, não trava o pavimento. A fila mostra as fotos do reaterro do ramal.
 - Tudo fica em `ramal_evento` (imutável). Lançar/editar: responsáveis de obras; os demais consultam.
-- Consolidador, RDO, vitrine, linha do tempo e vínculo de OS ainda não leem os ramais (fase 3).
+
+### Fase 3 — relatórios (`docs/migracao_proj_ramais_3.sql`, app v518)
+
+- Base: `"13 - projetos_obra".ramal_dia(de, ate)` — 1 linha por ramal × dia com etapa (etapas do dia, fotos, quem, GPS, se fechou as 5 nesse dia).
+- **Contagem em dobro:** ramal com **OS SIGOS executada conta só pela OS**. No Consolidador a linha do ramal aparece com 0 ("pela OS SIGOS"); no RDO e na vitrine ele sai da linha do AcquaHub.
+- **Consolidador:** atividade **"Ramais das redes"** em `fisc_execucoes` (1 registro por ramal × dia; soma 1 no dia em que fecha as 5 etapas; unidade `ramal`). Dia sem etapa de ramal não muda de hash; etapa lançada em dia já validado faz o dia aparecer como "mudou". No relatório Excel, gestor/agrupamento = Rede de água quando não há OS.
+- **RDO:** linha `app:ramais` por dia × ZA (concluídos + etapas do dia; detalhe por ramal). Os ensaios de reaterro dos ramais já entravam na linha de ensaios.
+- **Vitrine:** 1 item por rede × dia na família "Obras (projetos)".
+- **Vínculo de OS:** `vw_os_vinculo` ganhou projetos/"OS do ramal" e "OS da recomposição do ramal" (ref = id do ramal), com divergências; `app_sigos_os_corrigir` corrige os dois e grava em `ramal_evento`.
+- O painel "Linha do tempo" é gerado fora do app (`COPASA/scripts/linha_do_tempo`), 1 serviço por etapa de ramal.
+- Fora desta fase: `bi_producao_redes` (BI Produção) lê só `intervencao_avanco`, sem ramais.
+- Ramal de rede sem consórcio (`vw_iv.consorcio` nulo e sem avanço) não entra nos relatórios por ZA.
