@@ -5574,3 +5574,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - A rede pode ser concluída com ramal pendente ("Rede concluída · ramais X%").
 - A migração recalcula o histórico do Consolidador (hash das linhas e dos dias, % no snapshot), mantendo autor e data das validações. Backups: `_bkp_*_ramais_20261201`.
 - Aplicar o SQL **antes** de publicar o app.
+
+### Fase 2 — tela de ramais (`docs/migracao_proj_ramais_2.sql`, app v517)
+
+- Telas `projeto_ramais` (lista por rede: consórcio, DMC, situação, OS) e `projeto_ramal` (ramais de uma rede; aberta pela lista ou por "Abrir ramais" na intervenção).
+- Etapa = tocar → câmera → salvo (`app_proj_ramal_etapa`, foto obrigatória em `projetos/ramal/<gid>/<ramal>/`; se a foto não sobe, nada é gravado). "Registrar em sequência" mostra uma etapa por vez, só os ramais que faltam. Data, observação e galeria ficam na ficha. Só online.
+- Desfazer (`app_proj_ramal_etapa_desfazer`): quem registrou, na 1ª hora, sem motivo; depois, com motivo. Reaterro que já foi para ensaio não desfaz.
+- Ficha (`app_proj_ramal_dados`) salva por campo. Obras adiciona (`app_proj_ramal_add`) e remove ramal sem etapa nem ensaio (`app_proj_ramal_remover`); número removido não é reaproveitado.
+- Ensaio (`app_proj_ramal_ensaio`): mesma fila da Qualidade das valas, bloco `av_ramais › Ramal N`; informativo, não trava o pavimento. A fila mostra as fotos do reaterro do ramal.
+- Tudo fica em `ramal_evento` (imutável). Lançar/editar: responsáveis de obras; os demais consultam.
+- Consolidador, RDO, vitrine, linha do tempo e vínculo de OS ainda não leem os ramais (fase 3).
