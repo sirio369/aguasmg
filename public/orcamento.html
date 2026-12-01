@@ -262,12 +262,9 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
     <div class="grp" role="group" aria-label="Cor" id="swatches"></div>
     <div class="grp" role="group" aria-label="Pessoas">
       <button id="addBox" title="Nova pessoa solta no centro da tela">+ Pessoa</button>
-      <button id="addSub" title="Nova pessoa abaixo da selecionada (Tab)">+ Subordinado <span class="k">Tab</span></button>
       <button id="ficha" title="Abre a ficha da pessoa selecionada (Enter ou duplo clique)">Ficha</button>
-      <button id="dup" title="Cria cópias da(s) pessoa(s) selecionada(s), com os mesmos itens (Ctrl+D; ou Ctrl+C e Ctrl+V)">Duplicar <span class="k">Ctrl+D</span></button>
       <button id="mkTeam" title="Cria uma equipe com as pessoas selecionadas">+ Equipe</button>
       <button id="addArea" title="Card de área (só visual, não muda o orçamento): com uma pessoa selecionada, entra abaixo dela; com duas ou mais, entra acima delas; sem seleção, entra solto">+ Card de área</button>
-      <button id="unlink" title="Quebra o vínculo: selecione o subordinado ou clique na linha">Desligar</button>
       <button id="fmt" aria-haspopup="menu" aria-expanded="false" title="Como os subordinados da pessoa ou do card selecionado aparecem: lado a lado, empilhados ou em colunas (só visual)">Subordinados ▾</button>
       <button id="tidy" title="Reorganiza as caixas em árvore, respeitando o formato escolhido em Subordinados">Organizar</button>
     </div>
@@ -791,14 +788,12 @@ function paintBar(){
   document.querySelectorAll('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === tool ? 'true' : 'false'));
   document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', b.dataset.color === color ? 'true' : 'false'));
   $('snap').setAttribute('aria-pressed', snapOn ? 'true' : 'false');
-  const one = sel && sel.kind === 'node', lk = sel && sel.kind === 'link', ar = sel && sel.kind === 'area', ns = selItems().length, np = selPessoas().length;
-  $('addSub').disabled = !one && !ar; $('ficha').disabled = !one;
-  $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length;
-  $('dup').disabled = !np;
+  const one = sel && sel.kind === 'node', ns = selItems().length, np = selPessoas().length;
+  $('ficha').disabled = !one;
   $('del').disabled = !ns; $('mkTeam').disabled = !np;
   document.querySelectorAll('.al').forEach(b => { const m = b.dataset.align; b.disabled = (m === 'disth' || m === 'distv') ? ns < 3 : ns < 2; });
-  ['addBox','addArea','addSub','ficha','dup','mkTeam','mkTeam2','unlink','fmt','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
-  if (Q) { $('addBox').disabled = $('addArea').disabled = false; $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length; $('tidy').disabled = $('fmt').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
+  ['addBox','addArea','ficha','mkTeam','mkTeam2','fmt','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
+  if (Q) { $('addBox').disabled = $('addArea').disabled = false; $('tidy').disabled = $('fmt').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
 }
 
 /* ================= painel lateral ================= */
@@ -931,20 +926,9 @@ function setTool(t){ finishEdit(); tool = t; linkFrom = null; board.className = 
 document.querySelectorAll('.al').forEach(b => b.onclick = () => { finishEdit(); alignSel(b.dataset.align); });
 $('snap').onclick = () => { snapOn = !snapOn; paintBar(); try { localStorage.setItem('orc-grade', snapOn ? '1' : '0'); } catch (e) {} toast(snapOn ? 'Grade magnética ligada' : 'Grade magnética desligada'); };
 $('addBox').onclick = () => { const c = centerWorld(); novaPessoa({x:Math.round(c.x - CARD_W / 2), y:Math.round(c.y - 50), parent_id:null}); };
-$('addSub').onclick = addSub;
 $('addArea').onclick = novaArea;
-$('dup').onclick = pedirCopias;
 $('ficha').onclick = () => { if (sel && sel.kind === 'node') abrirFicha(sel.id); };
 $('mkTeam').onclick = $('mkTeam2').onclick = () => abrirEquipe(null);
-$('unlink').onclick = () => {
-  if (sel && sel.kind === 'link' && /^[ms]:/.test(sel.id)) { desligar(sel.id); return; }
-  if (sel && sel.kind === 'area') { if (supArea(byId(AREAS, sel.id))) desligar('s:' + sel.id); else toast('Esse card já está sem superior'); return; }
-  if (sel && sel.kind === 'node' && areaDe(sel.id)) { desligar('m:' + sel.id); return; }
-  const n = sel && (sel.kind === 'node' || sel.kind === 'link') ? byId(PES, sel.id) : null;
-  if (n && n.parent_id) { desligar(n.id); return; }
-  if (n && PES.some(c => c.parent_id === n.id)) { toast('Essa pessoa é superior: selecione o subordinado (ou clique na linha) e depois Desligar'); return; }
-  toast('Selecione o subordinado ou clique na linha entre os cards, depois Desligar');
-};
 function desligar(id){
   if (/^[ms]:/.test(id)) {   // linha de card de área: só visual, o superior da pessoa não muda
     const k = id.slice(2);
@@ -1267,7 +1251,7 @@ board.addEventListener('pointerdown', e => {
   if (editing) finishEdit();
   if (e.button === 1 || e.button === 2 || spaceDown) { drag = {kind:'pan', sx:e.clientX, sy:e.clientY, tx:view.tx, ty:view.ty}; board.classList.add('panning'); touched = true; }
   else if (e.button !== 0) return;
-  else if (tool === 'select' && lk && !card && !note && !area && !sg) { clearSel(); sel = {kind:'link', id:lk.dataset.link}; render(); toast('Linha selecionada: Delete (ou Desligar) quebra o vínculo'); e.preventDefault(); return; }
+  else if (tool === 'select' && lk && !card && !note && !area && !sg) { clearSel(); sel = {kind:'link', id:lk.dataset.link}; render(); toast('Linha selecionada: Delete quebra o vínculo'); e.preventDefault(); return; }
   else if (tool === 'select' && !card && !note && !area && !sg) {
     const add = e.ctrlKey || e.metaKey || e.shiftKey; if (!add) clearSel();
     const br = board.getBoundingClientRect(); drag = {kind:'marquee', base:selItems().slice(), start:p, sx:e.clientX - br.left, sy:e.clientY - br.top}; render();
