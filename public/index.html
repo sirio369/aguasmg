@@ -17434,7 +17434,8 @@ function sstItemHtml(it,i){ const r=it.resultado, b=(v,l)=>`<button type="button
     ${r!=='NC'?'':`<div class="sstnc"><label>O que está errado? *</label><textarea data-if="descricao" data-i="${i}" rows="2">${segH(it.descricao||'')}</textarea>
       ${segFotoHtml('nc_'+i,'Foto da não conformidade')}
       <label class="sstck"><input type="checkbox" data-if="tratada_no_local" data-i="${i}"${it.tratada_no_local?' checked':''}/> Corrigida na hora</label>
-      ${it.tratada_no_local?`<label>Como foi corrigida? *</label><input data-if="tratativa" data-i="${i}" value="${segH(it.tratativa||'')}"/>`
+      ${it.tratada_no_local?`<label>Como foi corrigida? *</label><input data-if="tratativa" data-i="${i}" value="${segH(it.tratativa||'')}"/>
+        ${sstFotoOpc('res_'+i,'Foto da resolução')}`
         :`<label>Prazo para corrigir *</label><input type="date" data-if="prazo" data-i="${i}" min="${sstHoje()}" value="${segH(it.prazo||'')}"/>`}</div>`}
     ${r==='C'?sstFotoConf(i):''}</div>`; }
 // foto do item conforme (obrigatória nos 3 checklists: segurança, reaterro e recomposição); usa a mesma chave nc_<i> do item
@@ -17595,7 +17596,8 @@ async function sstEnviar(){ const d=sstD; if(!d||sstPend().length) return; const
   if(d.tipo==='insp'){ const sig=await segSigJpeg(d.resp_sig); if(sig) anexos.sig_resp=sig;
     Object.assign(dados,{local:nul(d.local),os:nul(d.os),resp_interv_uuid:d.resp_uuid,resp_interv_nome:nul(d.resp_nome),resp_interv_sig:sig?'sig_resp':null,resp_interv_assinado_em:sig?d.resp_em:null,itens:d.itens.map((it,i)=>{ const nc=it.resultado==='NC', k='nc_'+i; let foto=null;
       if((nc||it.resultado==='C')&&d.fotos[k]){ foto=k; anexos[k]=d.fotos[k]; }
-      return {modelo_id:it.modelo_id||null,grupo:nul(it.grupo),item:it.item,resultado:it.resultado,descricao:nc?nul(it.descricao):null,foto,
+      let fotoRes=null; if(nc&&it.tratada_no_local&&d.fotos['res_'+i]){ fotoRes='res_'+i; anexos[fotoRes]=d.fotos['res_'+i]; }
+      return {foto_resolucao:fotoRes,modelo_id:it.modelo_id||null,grupo:nul(it.grupo),item:it.item,resultado:it.resultado,descricao:nc?nul(it.descricao):null,foto,
         prazo:nc&&!it.tratada_no_local?it.prazo:null,tratada_no_local:nc&&!!it.tratada_no_local,tratativa:nc&&it.tratada_no_local?nul(it.tratativa):null}; })}); }
   else if(sstEhCk(d.tipo)){ const se=await segSigJpeg(d.enc_sig), sf=await segSigJpeg(d.fis_sig); if(se) anexos.sig_enc=se; if(sf) anexos.sig_fis=sf;
     ['foto_antes','foto_depois'].forEach(k=>{ if(d.fotos[k]) anexos[k]=d.fotos[k]; }); delete dados.area;
@@ -18220,7 +18222,7 @@ function sgDetInsp(r,cab,al){ const hoje=sstHoje(), its=r.itens||[];
   const lin=x=>{ let s=`<div class="segq"><div class="sgrow"><span class="t" style="flex:1">${segH(x.item)}${x.grupo?(' <span class="sub" style="font-size:11px">· '+segH(x.grupo)+'</span>'):''}</span>${sgPill(x.resultado)}</div>`;
     if(x.resultado==='NC'){ const venc=x.trat_status==='pendente'&&x.prazo&&x.prazo<hoje;
       s+=`<div class="sstnc">${sgKv([['O que',segH(x.descricao||'—')],['Prazo',x.prazo?(sgDia(x.prazo)+(venc?' <b style="color:var(--bad)">vencido</b>':'')):''],['Situação',sgPill(x.trat_status)]])}
-        ${x.foto?`<div class="sgrow" style="margin-top:6px"><a href="${fotoURL(x.foto)}" target="_blank" rel="noopener"><img class="sgth" src="${fotoURL(x.foto)}" loading="lazy"/></a>${x.trat_foto?`<a href="${fotoURL(x.trat_foto)}" target="_blank" rel="noopener" title="Foto da tratativa"><img class="sgth" src="${fotoURL(x.trat_foto)}" loading="lazy"/></a>`:''}</div>`:''}
+        ${(x.foto||x.trat_foto)?`<div class="sgrow" style="margin-top:6px;align-items:flex-start">${[[x.foto,'Não conformidade'],[x.trat_foto,'Resolução']].filter(f=>f[0]).map(([f,l])=>`<a href="${fotoURL(f)}" target="_blank" rel="noopener" style="text-align:center;font-size:11px;color:var(--mut);text-decoration:none"><img class="sgth" src="${fotoURL(f)}" loading="lazy" alt="${l}"/><br>${l}</a>`).join('')}</div>`:''}
         ${x.trat_status==='tratada'?`<div class="sub" style="font-size:12.5px;margin-top:6px">✓ ${segH(x.trat_obs||'')}${x.trat_por_nome?(' — '+segH(x.trat_por_nome)):''}${x.trat_em?(' · '+segFmt(x.trat_em)):''}</div><div class="sgacts"><button class="btn ghost" data-ntre="${x.id}">Reabrir</button></div>`
           :`<label>Tratativa</label><textarea data-ntobs="${x.id}" rows="2" placeholder="O que foi feito para corrigir"></textarea>
             <label>Foto da correção (opcional)</label><input type="file" accept="image/*" data-ntfoto="${x.id}"/>

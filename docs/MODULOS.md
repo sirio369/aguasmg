@@ -5479,3 +5479,11 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Carga:** o Plano de Contas passa a gravar `Coordenação` — **reenviar o Plano de Contas** depois do merge; até lá o Responsável aparece como "(sem responsável)".
 - **Testes (30/11/2026), com os 6 arquivos do dia:** orçado 100.118.168,40 · pago 6.245.489,95 · a pagar 32.458.465,50; outubro/26: orçado 4.086.031,56 e pago 1.309.977,38 (mesmo pago que o Power BI mostrava em 10/11). Ainda falta comparar tela a tela com o Custos 3.0 atualizado.
 - **Fora desta etapa:** Previsão de Pagamento, Econômico, Verificação de Apropriações, Adiantamentos, Reembolsos e Fora das Contas.
+
+- **A migração precisa ser aplicada** antes do merge.
+
+### QSMS campo — foto da resolução (2026-12-01, `docs/migracao_sst_foto_resolucao.sql`, sw v499)
+
+- Na inspeção, item **Não conforme** marcado **Corrigida na hora** ganha o campo **Foto da resolução** (opcional; câmera ou galeria). Grava em `sst_inspecao_item.trat_foto`.
+- No detalhe da gestão as fotos aparecem legendadas: **Não conformidade** e **Resolução**.
+- Aplicar o SQL **antes** de publicar o app.
