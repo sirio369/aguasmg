@@ -5434,6 +5434,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   fórmula de cada mês (o mês de início do acordo fica fixo no arquivo).
 - Fora da tela e do Excel, por não entrarem no cálculo: `he60_*`, `he100_*`, `cesta_basica`, `enc_aprendiz`. Valores só no banco.
 
+### 24.17 Resumo por último nível da apropriação (01/12/2026, sw v507)
+
+- O filtro de apropriação virou dois: **último nível** (nivel4: Mão de obra, Equipamentos, Material…; botões no topo) e **centro de custo** (nivel3).
+  Valem em todas as abas. Aba nova **Por apropriação**: centro de custo × último nível, com subtotal por nível 1.
+- Item ligado à pessoa sem sub-CC próprio passa a cair em Equipamentos/Material do centro de custo dela (`apropItemPessoa`), também no Excel; antes herdava
+  o "Mão de Obra" da pessoa. Só muda a classificação: os totais são os mesmos.
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
