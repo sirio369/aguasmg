@@ -78,6 +78,7 @@ input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);bo
 #links path.hit{stroke:transparent;stroke-width:14}
 .t-select #links path.hit{pointer-events:stroke;cursor:pointer}
 #links g.sel path.lk{stroke:var(--sel);stroke-width:3.5}
+#links text{font:600 12px "IBM Plex Sans",system-ui,sans-serif;text-anchor:middle;pointer-events:none}
 #links path.preview{stroke:var(--sel);stroke-dasharray:6 5}
 #ink{pointer-events:none}
 #ink .hit{fill:none;stroke:transparent}
@@ -217,6 +218,13 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
   .it > :nth-child(3){grid-column-start:2}
   .it.hd{display:none}
 }
+.menu-fmt{position:fixed;z-index:40;width:min(310px,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px}
+.menu-fmt[hidden]{display:none}
+.menu-fmt .t{padding:5px 8px 3px;font-size:11.5px;color:var(--muted)}
+.menu-fmt button{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 8px;white-space:normal;line-height:1.3}
+.menu-fmt button small{display:block;color:var(--muted);font-size:11.5px;font-weight:400}
+.menu-fmt button:hover:not(:disabled),.menu-fmt button:focus-visible,.menu-fmt button[aria-checked="true"]{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.menu-fmt hr{border:0;border-top:1px solid var(--line);margin:5px 0}
 .overlay.busca{top:10px;left:10px;width:min(330px,calc(100% - 20px));flex-direction:column;align-items:stretch;gap:4px}
 .busca input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;box-shadow:var(--shadow)}
 .busca-l{max-height:min(320px,45vh);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
@@ -260,7 +268,8 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
       <button id="mkTeam" title="Cria uma equipe com as pessoas selecionadas">+ Equipe</button>
       <button id="addArea" title="Card de área (só visual, não muda o orçamento): com uma pessoa selecionada, entra abaixo dela; com duas ou mais, entra acima delas; sem seleção, entra solto">+ Card de área</button>
       <button id="unlink" title="Quebra o vínculo: selecione o subordinado ou clique na linha">Desligar</button>
-      <button id="tidy" title="Reorganiza as caixas em árvore">Organizar</button>
+      <button id="fmt" aria-haspopup="menu" aria-expanded="false" title="Como os subordinados da pessoa ou do card selecionado aparecem: lado a lado, empilhados ou em colunas (só visual)">Subordinados ▾</button>
+      <button id="tidy" title="Reorganiza as caixas em árvore, respeitando o formato escolhido em Subordinados">Organizar</button>
     </div>
     <div class="grp align" role="group" aria-label="Alinhar">
       <button class="al" data-align="left" title="Alinhar à esquerda" aria-label="Alinhar à esquerda"><svg viewBox="0 0 16 16"><path d="M2 1v14"/><rect x="4" y="3" width="10" height="4"/><rect x="4" y="9" width="6" height="4"/></svg></button>
@@ -307,6 +316,7 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
     </aside>
   </div>
 </div>
+<div id="fmtMenu" class="menu-fmt" role="menu" aria-label="Formato dos subordinados" hidden></div>
 <div id="toast" role="status"></div>
 
 <!-- ficha da pessoa (perguntas) -->
@@ -373,7 +383,7 @@ const SETORES = ['OBRAS','ENGENHARIA','ADMINISTRAÇÃO'];
 const ADICIONAIS = [['nenhum','Nenhum'],['insalubridade_1','Insalubridade grau mínimo','insal_1'],['insalubridade_2','Insalubridade grau médio','insal_2'],['insalubridade_3','Insalubridade grau máximo','insal_3'],['periculosidade','Periculosidade','periculosidade']];
 
 let P = {}, PREM = [], ZAS = [], CARGOS = [], CARGO = {}, ITENS = [], ITEM = {}, APROP = [], APR = {}, IS_ADMIN = false;
-let QUADROS = [], Q = null, PES = [], EQ = [], VIN = [], NOTES = [], STROKES = [], AREAS = [];
+let QUADROS = [], Q = null, PES = [], EQ = [], VIN = [], NOTES = [], STROKES = [], AREAS = [], FORMATOS = {};
 let view = {tx:0, ty:0, s:1}, tool = 'select', color = COLORS[0];
 let sel = null, group = [], editing = null, linkFrom = null, drag = null, spaceDown = false, lastDown = {t:0, id:null};
 let heights = {}, snapOn = true, pending = 0, lastErr = '', touched = false;
@@ -633,8 +643,8 @@ function getObj(it){ return byId(it.kind === 'node' ? PES : it.kind === 'note' ?
 const cardDe = id => byId(PES, id) || byId(AREAS, id);
 const areaDe = pid => AREAS.find(a => a.membros.includes(pid)) || null;
 const supArea = a => a && a.sup ? byId(PES, a.sup) : null;
-const desenhoAtual = () => ({notes:NOTES, strokes:STROKES, areas:AREAS});
-function lerDesenho(ds){ ds = ds || {}; NOTES = ds.notes || []; STROKES = ds.strokes || []; AREAS = (ds.areas || []).map(a => Object.assign({}, a, {sup:a.sup || null, membros:a.membros || []})); }
+const desenhoAtual = () => ({notes:NOTES, strokes:STROKES, areas:AREAS, formatos:FORMATOS});
+function lerDesenho(ds){ ds = ds || {}; NOTES = ds.notes || []; STROKES = ds.strokes || []; AREAS = (ds.areas || []).map(a => Object.assign({}, a, {sup:a.sup || null, membros:a.membros || []})); FORMATOS = Object.assign({}, ds.formatos); }
 function sairDaArea(pid){ const a = areaDe(pid); if (a) a.membros = a.membros.filter(x => x !== pid); return a; }
 // superior como aparece no quadro (pelo card ou direto); usado em Organizar, Shift+arrastar e na trava de círculo
 function supVisual(id){
@@ -706,12 +716,46 @@ function render(){
   const qa = Q && byId(QUADROS, Q.id); if (qa && qa.pessoas !== PES.length) fillBoardSel();
   if ($('docTitle') !== document.activeElement) $('docTitle').textContent = Q ? Q.titulo : '';
 }
-function linkPts(p, c){
+/* ================= formato dos subordinados (só visual) =================
+   FORMATOS (orc_quadro.desenho.formatos) = {id da pessoa ou do card: 'lado' | 'pilha' | 'funcao'}. Sem escolha = automático: quem tem
+   equipe e não tem subordinado fica em coluna com a equipe; o resto, lado a lado. A "fila" é a coluna (1 = lado a lado).
+   Não mexe em superior, custo nem Excel. */
+const FMTS = [['','Automático','Equipe em coluna; os demais lado a lado'],['lado','Lado a lado','Todos na mesma linha'],['pilha','Empilhado','Uma coluna, com a linha descendo pela lateral'],['funcao','Colunas por função','Uma coluna para cada cargo']];
+function arvore(){
+  const kids = {}, ids = {}, T = PES.concat(AREAS); T.forEach(n => ids[n.id] = 1);
+  T.forEach(n => { const v = supVisual(n.id), k = v && ids[v] ? v : '_'; (kids[k] = kids[k] || []).push(n); });
+  return kids;
+}
+const naColuna = l => { const x = l.map(n => n.x); return Math.max(...x) - Math.min(...x) < 60; };
+function filas(id, kids){
+  const ks = (kids[id] || []).slice().sort((a, b) => a.x - b.x || a.y - b.y), f = FORMATOS[id], out = [], por = {};
+  if (ks.length > 1 && naColuna(ks)) ks.sort((a, b) => a.y - b.y);
+  ks.forEach(n => {
+    const ar = byId(AREAS, n.id), eq = !f && !ar && !(kids[n.id] || []).length ? EQ.find(e => (e.membros || []).includes(n.id)) : null;
+    const k = f === 'pilha' ? 'p' : f === 'funcao' && !ar ? 'f:' + semAc(n.funcao).trim() : eq ? 'e:' + eq.id : 'u:' + n.id;
+    if (!por[k]) out.push(por[k] = {l:[], eq});
+    por[k].l.push(n);
+  });
+  out.forEach(c => { if (c.l.length > 1 && naColuna(c.l)) c.l.sort((a, b) => a.y - b.y); else if (c.l.length > 1) c.l.sort((a, b) => a.x - b.x || a.y - b.y); });
+  return out;
+}
+// filas que estão mesmo na vertical no quadro: id -> card de cima (linha pela lateral); rotulos = nome da equipe sobre a coluna
+function colunasNoQuadro(){
+  const kids = arvore(), topo = {}, rotulos = [];
+  Object.keys(kids).forEach(id => { if (id === '_') return; filas(id, kids).forEach(c => {
+    if (c.l.length < 2 || !naColuna(c.l)) return;
+    c.l.forEach(n => topo[n.id] = c.l[0]);
+    if (c.eq) rotulos.push({x:c.l[0].x + CARD_W / 2, y:c.l[0].y - 9, cor:c.eq.cor || '#7a4fa0', txt:c.eq.nome.length > 32 ? c.eq.nome.slice(0, 31) + '…' : c.eq.nome});
+  }); });
+  return {topo, rotulos};
+}
+function linkPts(p, c, topo){
   const x1 = p.x + CARD_W / 2, y1 = p.y + nodeH(p), x2 = c.x + CARD_W / 2, y2 = c.y;
+  if (topo && topo.y > y1 + 10) { const my = y1 + Math.max(16, (topo.y - y1) / 2), xl = c.x - 18; return [[x1, y1], [x1, my], [xl, my], [xl, y2 + nodeH(c) / 2], [c.x, y2 + nodeH(c) / 2]]; }
   if (y2 > y1 + 10) { const my = y1 + Math.max(16, (y2 - y1) / 2); return [[x1, y1], [x1, my], [x2, my], [x2, y2]]; }
   return [[x1, p.y + nodeH(p) / 2], [x2, c.y + nodeH(c) / 2]];
 }
-const linkPath = (p, c) => linkPts(p, c).map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join('');
+const linkPath = (p, c, topo) => linkPts(p, c, topo).map((q, i) => (i ? 'L' : 'M') + q[0] + ' ' + q[1]).join('');
 // linhas do quadro: id da pessoa = superior de verdade (parent_id); 'm:' pessoa → card e 's:' card → superior são só visuais
 function linhasQuadro(){
   const out = [];
@@ -723,9 +767,11 @@ function linhasQuadro(){
   AREAS.forEach(a => { const p = supArea(a); if (p) out.push({id:'s:' + a.id, de:p, para:a, cor:a.color, rot:a.text + ' → ' + (p.nome || 'A definir')}); });
   return out;
 }
+const topoDa = (l, col) => l.de.id === supVisual(l.para.id) ? col.topo[l.para.id] : null;
 function drawLinks(extra){
-  let out = '';
-  linhasQuadro().forEach(l => { const d = linkPath(l.de, l.para), on = isSel('link', l.id); out += `<g data-link="${esc(l.id)}"${on ? ' class="sel"' : ''}><path class="lk" d="${d}"${l.cor && !on ? ` style="stroke:${esc(l.cor)}"` : ''}/><path class="hit" d="${d}"><title>${esc(l.rot)} · clique e aperte Delete para desligar</title></path></g>`; });
+  let out = ''; const col = colunasNoQuadro();
+  linhasQuadro().forEach(l => { const d = linkPath(l.de, l.para, topoDa(l, col)), on = isSel('link', l.id); out += `<g data-link="${esc(l.id)}"${on ? ' class="sel"' : ''}><path class="lk" d="${d}"${l.cor && !on ? ` style="stroke:${esc(l.cor)}"` : ''}/><path class="hit" d="${d}"><title>${esc(l.rot)} · clique e aperte Delete para desligar</title></path></g>`; });
+  col.rotulos.forEach(t => { out += `<text x="${t.x}" y="${t.y}" fill="${esc(t.cor)}">${esc(t.txt)}</text>`; });
   linksSvg.innerHTML = out + (extra || '');
 }
 function strokeD(pts){
@@ -751,8 +797,8 @@ function paintBar(){
   $('dup').disabled = !np;
   $('del').disabled = !ns; $('mkTeam').disabled = !np;
   document.querySelectorAll('.al').forEach(b => { const m = b.dataset.align; b.disabled = (m === 'disth' || m === 'distv') ? ns < 3 : ns < 2; });
-  ['addBox','addArea','addSub','ficha','dup','mkTeam','mkTeam2','unlink','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
-  if (Q) { $('addBox').disabled = $('addArea').disabled = false; $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length; $('tidy').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
+  ['addBox','addArea','addSub','ficha','dup','mkTeam','mkTeam2','unlink','fmt','tidy','del','resumo','xlsx','png','boardDel'].forEach(id => { if (!Q) $(id).disabled = true; });
+  if (Q) { $('addBox').disabled = $('addArea').disabled = false; $('unlink').disabled = !PES.some(n => n.parent_id) && !AREAS.length; $('tidy').disabled = $('fmt').disabled = !PES.length; $('resumo').disabled = $('xlsx').disabled = $('png').disabled = $('boardDel').disabled = false; $('mkTeam2').disabled = false; }
 }
 
 /* ================= painel lateral ================= */
@@ -810,7 +856,7 @@ const P_CAMPOS = ['parent_id','x','y','cor','nome','cargo_id','funcao','setor','
 const projP = p => { const o = {id:p.id}; P_CAMPOS.forEach(k => o[k] = p[k] ?? null); return o; };
 const projE = e => ({id:e.id, nome:e.nome, cor:e.cor || null, zas:e.zas || [], aprop_grupo:e.aprop_grupo || null, aprop_cod:e.aprop_cod || null, fase:e.fase || 'todo', mes_ini:e.mes_ini || null, mes_fim:e.mes_fim || null, membros:(e.membros || []).slice().sort()});
 const projV = v => ({id:v.id, pessoa_id:v.pessoa_id || null, equipe_id:v.equipe_id || null, item_id:v.item_id, qtd:num(v.qtd) || 1, valor:num(v.valor), cobranca:v.cobranca || null, aprop_cod:v.aprop_cod || null, mes_ini:v.mes_ini || null, mes_fim:v.mes_fim || null});
-const estado = () => JSON.stringify({p:PES.map(projP), e:EQ.map(projE), v:VIN.map(projV), n:NOTES, s:STROKES, a:AREAS});
+const estado = () => JSON.stringify({p:PES.map(projP), e:EQ.map(projE), v:VIN.map(projV), n:NOTES, s:STROKES, a:AREAS, f:FORMATOS});
 function marcaUndo(){
   if (!Q || drag || UNDO.rodando || duplicando) return;
   const cur = estado();
@@ -849,7 +895,7 @@ async function desfazer(){
       if (v.mes_ini) a.mes_ini = v.mes_ini; if (v.mes_fim) a.mes_fim = v.mes_fim;
       await rpc('app_orc_vinculo_salvar', {p:a});
     }
-    if (!eq(cur.n, alvo.n) || !eq(cur.s, alvo.s) || !eq(cur.a, alvo.a)) await rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:alvo.n, strokes:alvo.s, areas:alvo.a}}});
+    if (!eq(cur.n, alvo.n) || !eq(cur.s, alvo.s) || !eq(cur.a, alvo.a) || !eq(cur.f, alvo.f)) await rpc('app_orc_quadro_salvar', {p:{id:Q.id, desenho:{notes:alvo.n, strokes:alvo.s, areas:alvo.a, formatos:alvo.f || {}}}});
     toast('Desfeito');
   } catch (e) { toast('Não deu para desfazer tudo — recarreguei o organograma'); }
   finally {
@@ -908,6 +954,52 @@ function desligar(id){
   const n = byId(PES, id); if (!n || !n.parent_id) return; n.parent_id = null; if (sel && sel.kind === 'link') clearSel(); render(); savePessoa(n.id, {parent_id:''}).catch(() => {}); toast('Vínculo desfeito: ' + (n.nome || 'A definir') + ' ficou sem superior');
 }
 $('tidy').onclick = () => { tidy(); render(); savePos(PES.map(n => n.id)); if (AREAS.length) saveDesenho(); toast('Caixas reorganizadas'); };
+/* menu Subordinados: pessoas e cards selecionados que têm alguém abaixo */
+const fmtAlvos = kids => selPessoas().concat(selAreas()).filter(n => (kids[n.id] || []).length);
+function fechaFmt(foco){ if ($('fmtMenu').hidden) return; $('fmtMenu').hidden = true; $('fmt').setAttribute('aria-expanded', 'false'); if (foco) $('fmt').focus(); }
+$('fmt').onclick = () => {
+  if (!$('fmtMenu').hidden) { fechaFmt(); return; }
+  finishEdit();
+  const al = fmtAlvos(arvore()), M = $('fmtMenu'), fs = new Set(al.map(n => FORMATOS[n.id] || '')), um = al.length === 1 ? (al[0].text || rotP(al[0])) : al.length + ' selecionados';
+  M.innerHTML = `<div class="t">${al.length ? 'Abaixo de <b>' + esc(um) + '</b>' : 'Selecione uma pessoa ou um card de área que tenha alguém abaixo (Ctrl+clique para vários)'}</div>` +
+    FMTS.map(([v, t, d]) => `<button type="button" role="menuitemradio" data-fmt="${v}" aria-checked="${fs.size === 1 && fs.has(v)}"${al.length ? '' : ' disabled'}>${t}<small>${d}</small></button>`).join('') +
+    `<hr><div class="t">Quadro todo</div><button type="button" role="menuitem" data-fmtq="pilha">Empilhar o último nível<small>Onde ninguém abaixo tem subordinado; as equipes continuam em colunas</small></button>` +
+    `<button type="button" role="menuitem" data-fmtq="lado">Tudo lado a lado<small>Inclusive as equipes</small></button><button type="button" role="menuitem" data-fmtq="">Tudo automático<small>Apaga as escolhas: equipes em colunas, o resto lado a lado</small></button>`;
+  M.hidden = false; $('fmt').setAttribute('aria-expanded', 'true');
+  const b = $('fmt').getBoundingClientRect();
+  M.style.left = Math.max(8, Math.min(b.left, innerWidth - M.offsetWidth - 8)) + 'px'; M.style.top = Math.max(8, Math.min(b.bottom + 4, innerHeight - M.offsetHeight - 8)) + 'px';
+  (M.querySelector('button[aria-checked="true"]') || M.querySelector('button:not(:disabled)')).focus();
+};
+$('fmt').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });   // Enter aqui abre o menu, não a ficha
+$('fmtMenu').addEventListener('keydown', e => {
+  e.stopPropagation();   // atalhos do quadro não valem dentro do menu
+  if (e.key === 'Escape') { e.preventDefault(); fechaFmt(true); return; }
+  if (e.key === 'Tab') { fechaFmt(); return; }
+  const d = {ArrowDown:1, ArrowUp:-1}[e.key]; if (!d) return; e.preventDefault();
+  const bs = [...$('fmtMenu').querySelectorAll('button:not(:disabled)')]; bs[(bs.indexOf(document.activeElement) + d + bs.length) % bs.length].focus();
+});
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#fmtMenu,#fmt')) fechaFmt(); }, true);
+addEventListener('resize', () => fechaFmt());
+$('fmtMenu').onclick = e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; fechaFmt();
+  const kids = arvore();
+  if (b.dataset.fmt !== undefined) {
+    const al = fmtAlvos(kids), v = b.dataset.fmt, nome = FMTS.find(f => f[0] === v)[1]; if (!al.length) return;
+    al.forEach(n => { if (v) FORMATOS[n.id] = v; else delete FORMATOS[n.id]; });
+    const ss = new Set(al.map(n => n.id)), topos = al.filter(n => { const seen = {}; let c = supVisual(n.id); while (c && !seen[c]) { if (ss.has(c)) return false; seen[c] = 1; c = supVisual(c); } return true; });
+    const so = topos.every(n => arrumaRamo(n)); if (!so) tidy();
+    gravaFmt(nome + (so ? '' : ': o ramo não cabia no lugar, reorganizei o quadro todo'));
+  } else {
+    const q = b.dataset.fmtq; FORMATOS = {};
+    if (q) Object.keys(kids).forEach(id => {
+      if (id === '_' || kids[id].length < 2) return;
+      const temEq = filas(id, kids).some(c => c.eq);
+      if (q === 'lado' ? temEq : !temEq && kids[id].every(k => !(kids[k.id] || []).length)) FORMATOS[id] = q;
+    });
+    tidy(); gravaFmt(b.firstChild.textContent);
+  }
+};
+function gravaFmt(msg){ render(); savePos(PES.map(n => n.id)); saveDesenho(); toast(msg + ' (só visual; Ctrl+Z desfaz)'); }
 $('del').onclick = delSel;
 $('zin').onclick = () => { const r = board.getBoundingClientRect(); zoomAt(1.2, r.width / 2, r.height / 2); };
 $('zout').onclick = () => { const r = board.getBoundingClientRect(); zoomAt(1 / 1.2, r.width / 2, r.height / 2); };
@@ -979,6 +1071,7 @@ async function duplicar(ids, vezes, fonte, areas){
         const p = {id, quadro_id:Q.id, nome:mesmo ? 'A definir' : (o.nome || 'A definir'), x:Math.round(o.x + dx), y:o.y + dy, parent_id:mapa[o.parent_id] || (mesmo ? o.parent_id : '') || '', zas:(o.zas || []).slice(), hora_extra:!!o.hora_extra, recebe_epi:o.recebe_epi !== false};
         campos.forEach(c => p[c] = o[c] ?? '');
         await savePessoa(id, p); novos.push(id);
+        if (mesmo && FORMATOS[o.id] && orig.some(x => x.parent_id === o.id)) { FORMATOS[id] = FORMATOS[o.id]; mudouArea = true; }
         const vs = VS.filter(v => v.pessoa_id === o.id);
         const rs = await Promise.all(vs.map(v => { const a = {id:'', pessoa_id:id, item_id:v.item_id, qtd:num(v.qtd) || 1, valor:v.valor ?? '', cobranca:v.cobranca || '', aprop_cod:v.aprop_cod || '', obs:v.obs || ''}; if (v.mes_ini) a.mes_ini = v.mes_ini; if (v.mes_fim) a.mes_fim = v.mes_fim; return rpc('app_orc_vinculo_salvar', {p:a}); }));
         rs.forEach(r => VIN.push(r));
@@ -986,7 +1079,7 @@ async function duplicar(ids, vezes, fonte, areas){
       }
       if (!mesmo) await colarEquipes(fonte, mapa);
       // cards de área: copiados junto (selecionados, ou vindos de outro organograma) viram card novo; senão a cópia entra no card do original
-      areas.forEach(a0 => { const m = a0.membros.map(id => mapa[id]).filter(Boolean), sup = mapa[a0.sup] || (mesmo && byId(PES, a0.sup) ? a0.sup : null); AREAS.push({id:sid(), x:Math.round(a0.x + dx), y:Math.round(a0.y + dy), text:a0.text, color:a0.color, sup, membros:m}); mudouArea = true; });
+      areas.forEach(a0 => { const m = a0.membros.map(id => mapa[id]).filter(Boolean), sup = mapa[a0.sup] || (mesmo && byId(PES, a0.sup) ? a0.sup : null); const nid = sid(); if (mesmo && FORMATOS[a0.id]) FORMATOS[nid] = FORMATOS[a0.id]; AREAS.push({id:nid, x:Math.round(a0.x + dx), y:Math.round(a0.y + dy), text:a0.text, color:a0.color, sup, membros:m}); mudouArea = true; });
       if (mesmo) orig.forEach(o => { const a = areaDe(o.id); if (a && !areas.some(x => x.id === a.id)) { a.membros.push(mapa[o.id]); mudouArea = true; } });
     }
     if (mesmo) toast(novos.length === 1 ? 'Cópia criada (nome “A definir”)' : novos.length + ' cópias criadas (nome “A definir”)');
@@ -1001,13 +1094,15 @@ async function duplicar(ids, vezes, fonte, areas){
 }
 function addSub(){
   if (sel && sel.kind === 'area') {   // pessoa nova abaixo do card: o superior é o mesmo do card
-    const a = byId(AREAS, sel.id), s = supArea(a), ks = a.membros.map(id => byId(PES, id)).filter(Boolean);
-    novaPessoa({x:ks.length ? Math.max(...ks.map(k => k.x)) + CARD_W + 40 : a.x, y:ks.length ? ks[0].y : a.y + nodeH(a) + 50, parent_id:s ? s.id : null, zas:s ? (s.zas || []).slice() : [], aprop_cod:s ? s.aprop_cod : null, fase:s ? s.fase || 'todo' : 'todo', mes_ini:s ? s.mes_ini : null, mes_fim:s ? s.mes_fim : null});
+    const a = byId(AREAS, sel.id), s = supArea(a), ks = a.membros.map(id => byId(PES, id)).filter(Boolean), pil = ks.length && (FORMATOS[a.id] === 'pilha' || (ks.length > 1 && naColuna(ks)));
+    novaPessoa({x:pil ? Math.min(...ks.map(k => k.x)) : ks.length ? Math.max(...ks.map(k => k.x)) + CARD_W + 40 : a.x, y:pil ? caixaRamo(ks, arvore()).y2 + 24 : ks.length ? ks[0].y : a.y + nodeH(a) + 50, parent_id:s ? s.id : null, zas:s ? (s.zas || []).slice() : [], aprop_cod:s ? s.aprop_cod : null, fase:s ? s.fase || 'todo' : 'todo', mes_ini:s ? s.mes_ini : null, mes_fim:s ? s.mes_fim : null});
     W.area = a.id; return;
   }
   if (!(sel && sel.kind === 'node')) return;
   const p = byId(PES, sel.id), kids = PES.filter(n => n.parent_id === p.id);
   const x = kids.length ? Math.max(...kids.map(k => k.x)) + CARD_W + 40 : p.x, y = kids.length ? kids[0].y : p.y + nodeH(p) + 90;
+  const vis = arvore()[p.id] || [], pilha = FORMATOS[p.id] === 'pilha' || (vis.length > 1 && naColuna(vis));
+  if (pilha && vis.length) { const b = caixaRamo(vis, arvore()); novaPessoa({x:Math.min(...vis.map(k => k.x)), y:b.y2 + 24, parent_id:p.id, zas:(p.zas || []).slice(), aprop_cod:p.aprop_cod, fase:p.fase || 'todo', mes_ini:p.mes_ini, mes_fim:p.mes_fim}); return; }
   novaPessoa({x, y, parent_id:p.id, zas:(p.zas || []).slice(), aprop_cod:p.aprop_cod, fase:p.fase || 'todo', mes_ini:p.mes_ini, mes_fim:p.mes_fim});
 }
 async function delSel(){
@@ -1020,13 +1115,14 @@ async function delSel(){
   list.forEach(s => {
     if (s.kind === 'note') { NOTES = NOTES.filter(x => x.id !== s.id); des = true; }
     if (s.kind === 'stroke') { STROKES = STROKES.filter(x => x.id !== s.id); des = true; }
-    if (s.kind === 'area') { AREAS = AREAS.filter(x => x.id !== s.id); des = true; }
+    if (s.kind === 'area') { AREAS = AREAS.filter(x => x.id !== s.id); delete FORMATOS[s.id]; des = true; }
   });
   for (const n of pes) {
     try {
       await rpc('app_orc_pessoa_excluir', {p_id:n.id});
       PES.forEach(c => { if (c.parent_id === n.id) c.parent_id = n.parent_id; });
       if (AREAS.some(a => a.sup === n.id || a.membros.includes(n.id))) { sairDaArea(n.id); AREAS.forEach(a => { if (a.sup === n.id) a.sup = n.parent_id || null; }); des = true; }
+      if (FORMATOS[n.id]) { delete FORMATOS[n.id]; des = true; }
       PES = PES.filter(x => x.id !== n.id); VIN = VIN.filter(v => v.pessoa_id !== n.id);
       EQ.forEach(e => { e.membros = (e.membros || []).filter(id => id !== n.id); });
     } catch (e) {}
@@ -1034,19 +1130,60 @@ async function delSel(){
   if (des) saveDesenho();   // no fim: um passo só no Ctrl+Z
   render();
 }
+/* bloco(n) = retângulo do ramo com os cards em posição relativa {w, h, cx (x do card de cima), ps:[{n, x, y}]}. Dentro de uma coluna o card
+   fica encostado à esquerda e o que está abaixo dele desce recuado. */
+const GX = 40, RECUO = 40;
+function blocos(kids){
+  const LH = Math.max(110, ...PES.map(nodeH)) + 90, AH = Math.max(40, ...AREAS.map(nodeH)) + 50, seen = {};
+  const bloco = (n, empilhado) => {
+    const h = nodeH(n); if (seen[n.id]) return {w:CARD_W, h, cx:0, ps:[]}; seen[n.id] = 1;
+    const fs = filas(n.id, kids).map(c => {
+      if (c.l.length === 1) return bloco(c.l[0], false);
+      const o = {w:CARD_W, h:0, ps:[], eq:c.eq};
+      c.l.forEach(k => { const b = bloco(k, true); b.ps.forEach(q => o.ps.push({n:q.n, x:q.x, y:q.y + o.h})); o.w = Math.max(o.w, b.w); o.h += b.h + 24; });
+      o.h -= 24; return o;
+    });
+    const o = {w:CARD_W, h, cx:0, ps:[]};
+    if (!fs.length) { o.ps.push({n, x:0, y:0}); return o; }
+    const tot = fs.reduce((t, f, i) => t + f.w + (i ? GX : 0), 0), y0 = (empilhado ? h + 50 : byId(AREAS, n.id) ? AH : LH) + (fs.some(f => f.eq && f.ps.length > 1) ? 26 : 0);
+    o.w = empilhado ? RECUO + tot : Math.max(CARD_W, tot); o.cx = empilhado ? 0 : o.w / 2 - CARD_W / 2;
+    o.ps.push({n, x:o.cx, y:0});
+    let x = empilhado ? RECUO : (o.w - tot) / 2;
+    fs.forEach(f => { f.ps.forEach(q => o.ps.push({n:q.n, x:q.x + x, y:q.y + y0})); o.h = Math.max(o.h, y0 + f.h); x += f.w + GX; });
+    return o;
+  };
+  return bloco;
+}
 function tidy(){
-  const GX = 40, LH = Math.max(110, ...PES.map(nodeH)) + 90, kids = {}, ids = {};
-  const TUDO = PES.concat(AREAS), AH = Math.max(40, ...AREAS.map(nodeH)) + 50, area = {}; AREAS.forEach(a => area[a.id] = 1);
-  TUDO.forEach(n => ids[n.id] = 1);
-  TUDO.forEach(n => { const v = supVisual(n.id), p = v && ids[v] ? v : '_'; (kids[p] = kids[p] || []).push(n); });
-  Object.keys(kids).forEach(k => kids[k].sort((a, b) => a.x - b.x));
-  const w = {};
-  const width = (n, seen = {}) => { if (seen[n.id]) return CARD_W; seen[n.id] = 1; const k = kids[n.id] || []; if (!k.length) return w[n.id] = CARD_W; let t = 0; k.forEach((c, i) => t += width(c, seen) + (i ? GX : 0)); return w[n.id] = Math.max(CARD_W, t); };
-  const place = (n, left, y) => { const ww = w[n.id]; n.x = Math.round(left + ww / 2 - CARD_W / 2); n.y = y; const k = kids[n.id] || []; let tot = 0; k.forEach((c, i) => tot += w[c.id] + (i ? GX : 0)); let cl = left + (ww - tot) / 2; k.forEach(c => { place(c, cl, y + (area[n.id] ? AH : LH)); cl += w[c.id] + GX; }); };
-  const roots = kids._ || []; if (!roots.length) return;
-  const ax = roots[0].x + CARD_W / 2, ay = roots[0].y; let left = 0;
-  roots.forEach(r => width(r)); roots.forEach(r => { place(r, left, 0); left += w[r.id] + GX * 2; });
-  const dx = ax - (roots[0].x + CARD_W / 2); TUDO.forEach(n => { n.x = Math.round(n.x + dx); n.y = Math.round(n.y + ay); });
+  const kids = arvore(), roots = (kids._ || []).slice().sort((a, b) => a.x - b.x); if (!roots.length) return;
+  const bloco = blocos(kids), ax = roots[0].x, ay = roots[0].y, bs = roots.map(r => bloco(r, false)); let left = ax - bs[0].cx;
+  bs.forEach(b => { b.ps.forEach(q => { q.n.x = Math.round(left + q.x); q.n.y = Math.round(ay + q.y); }); left += b.w + GX * 2; });
+}
+function ramo(id, kids){ const out = [], seen = {}, f = k => { if (seen[k]) return; seen[k] = 1; const n = cardDe(k); if (n) out.push(n); (kids[k] || []).forEach(c => f(c.id)); }; f(id); return out; }
+function caixaRamo(ns, kids){
+  const b = {x1:Infinity, y1:Infinity, x2:-Infinity, y2:-Infinity};
+  ns.forEach(r => ramo(r.id, kids).forEach(n => { b.x1 = Math.min(b.x1, n.x); b.y1 = Math.min(b.y1, n.y); b.x2 = Math.max(b.x2, n.x + CARD_W); b.y2 = Math.max(b.y2, n.y + nodeH(n)); }));
+  return b;
+}
+function sobrepostos(){ const T = PES.concat(AREAS); let t = 0; for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j]; if (a.x < b.x + CARD_W && b.x < a.x + CARD_W && a.y < b.y + nodeH(b) && b.y < a.y + nodeH(a)) t++; } return t; }
+/* refaz só o ramo, com o card de cima parado, e empurra (ou aproxima) o que está à direita, à esquerda e embaixo, nível a nível até o topo.
+   Devolve false se algum card passou a ficar sobre outro (aí quem chama organiza tudo). */
+function arrumaRamo(n){
+  const kids = arvore(), antes = sobrepostos(), pai = supVisual(n.id), irmaos = pai ? filas(pai, kids).find(c => c.l.some(k => k.id === n.id)) : null;
+  const caixas = {}, guarda = id => caixas[id] || (caixas[id] = caixaRamo([cardDe(id)], kids));   // antes de mexer
+  const cam = [n.id]; for (let c = pai; c && !cam.includes(c); c = supVisual(c)) cam.push(c);
+  cam.forEach(guarda);
+  const b = blocos(kids)(n, !!(irmaos && irmaos.l.length > 1 && naColuna(irmaos.l))), x0 = n.x - b.cx, y0 = n.y;
+  b.ps.forEach(q => { q.n.x = Math.round(x0 + q.x); q.n.y = Math.round(y0 + q.y); });
+  cam.forEach((id, i) => {
+    const o = caixas[id], nv = caixaRamo([cardDe(id)], kids), lado = (kids[cam[i + 1] || '_'] || []).filter(k => k.id !== id);
+    lado.forEach(k => {
+      const c = guarda(k.id); let dx = 0, dy = 0;
+      if (c.x1 >= o.x2 - 1) dx = nv.x2 - o.x2; else if (c.x2 <= o.x1 + 1) dx = nv.x1 - o.x1; else if (c.y1 >= o.y2 - 1) dy = nv.y2 - o.y2;
+      if (dx || dy) ramo(k.id, kids).forEach(m => { m.x = Math.round(m.x + dx); m.y = Math.round(m.y + dy); });
+    });
+  });
+  return sobrepostos() <= antes;
 }
 function isAncestor(a, b){ const seen = {}; let cur = byId(PES, b); while (cur && cur.parent_id && !seen[cur.id]) { seen[cur.id] = 1; if (cur.parent_id === a) return true; cur = byId(PES, cur.parent_id); } return false; }
 function subtree(id){ const out = [id], T = PES.concat(AREAS); for (let i = 0; i < out.length; i++) T.forEach(n => { if (supVisual(n.id) === out[i] && !out.includes(n.id)) out.push(n.id); }); return out; }
@@ -2166,7 +2303,10 @@ function exportPng(){
   const cv = document.createElement('canvas'); cv.width = Wd * k; cv.height = H * k; const ctx = cv.getContext('2d');
   ctx.scale(k, k); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, Wd, H); ctx.translate(pad - b.x1, pad - b.y1);
   ctx.strokeStyle = '#8199a2'; ctx.lineWidth = 2;
-  linhasQuadro().forEach(l => { ctx.strokeStyle = l.cor || '#8199a2'; ctx.stroke(new Path2D(linkPath(l.de, l.para))); });
+  const col = colunasNoQuadro();
+  linhasQuadro().forEach(l => { ctx.strokeStyle = l.cor || '#8199a2'; ctx.stroke(new Path2D(linkPath(l.de, l.para, topoDa(l, col)))); });
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.font = "600 12px 'IBM Plex Sans', sans-serif";
+  col.rotulos.forEach(t => { ctx.fillStyle = t.cor; ctx.fillText(t.txt, t.x, t.y); });
   AREAS.forEach(a => {
     const h = nodeH(a); ctx.fillStyle = a.color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a.x, a.y, CARD_W, h, 20) : ctx.rect(a.x, a.y, CARD_W, h); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = "600 15px 'IBM Plex Sans Condensed', sans-serif";
@@ -2258,7 +2398,7 @@ $('boardDel').onclick = async () => {
   if (!confirm(`Excluir o organograma “${Q.titulo}” com todas as pessoas, equipes e itens? Não dá para desfazer.`)) return;
   try { await rpc('app_orc_quadro_excluir', {p_id:Q.id}); QUADROS = QUADROS.filter(q => q.id !== Q.id); Q = null; if (QUADROS.length) await abrirQuadro(QUADROS[0].id); else mostrarVazio(); toast('Organograma excluído'); } catch (e) {}
 };
-function mostrarVazio(){ Q = null; PES = []; EQ = []; VIN = []; NOTES = []; STROKES = []; AREAS = []; $('empty').hidden = false; fillBoardSel(); render(); }
+function mostrarVazio(){ Q = null; PES = []; EQ = []; VIN = []; NOTES = []; STROKES = []; AREAS = []; FORMATOS = {}; $('empty').hidden = false; fillBoardSel(); render(); }
 async function abrirQuadro(id){
   const r = await rpc('app_orc_quadro', {p_id:id});
   Q = r.quadro; PES = r.pessoas || []; EQ = r.equipes || []; VIN = r.vinculos || [];
