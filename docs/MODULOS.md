@@ -5612,3 +5612,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - Campo no topo de `projeto_campo` e `projeto_sup` (`pjBusca`, estado `pjFq` comum às duas): folha, ID, nome, DMC, tipo, responsável, consórcio, ruas/bairro e OS SIGOS. Ignora acento, maiúscula e separador; várias palavras = todas. Soma com os outros filtros, no mapa e na lista; os chips de prazo e o texto descritivo do topo saíram (o prazo segue nos chips de ator de cada intervenção e em Pendências); Enter com 1 resultado abre a intervenção.
 - A OS vem em `app_proj_pipeline_resumo` (`os`); sem a migração a busca só não acha pela OS.
+
+### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`)
+
+- Tela `projeto_plano` (Projetos › Obras, prefixo `plt`): tarefas com rede, responsável e data prevista. Não altera etapas nem o % das intervenções.
+- **Tarefas**: abre no nome de quem entrou (`plano_equipe.uid`), por dia (atrasadas, não realizadas, hoje, próximas, sem data). Cada cartão traz mapa com o ponto e o traçado das redes (`pltMapa`), 🧭 Navegar, Realizado e Não realizado (motivo e data sugerida). Os mapas são criados só perto da tela (IntersectionObserver) e destruídos depois; tela cheia usa `pjMapCheio` em `pjMaps.plano`. Toque no mapa expande.
+- **Cronograma** (`pltCrono`): Gantt por dia, agrupado por rede, responsável ou serviço; data anterior tracejada; cartões filtram a situação; Exportar gera CSV. Gestor sem equipe cai direto nele.
+- **Gestor** (`plano.gestores` + admin): reprograma data/responsável de uma ou várias (`app_plano_reprogramar`; `prevista_orig` não muda depois de definida) e ajusta o ponto no mapa (`app_plano_local`).
+- Sem rede: lista em `localStorage` (`plt_<uid>`) e lançamentos na fila (`plano-<uuid>`); `p_op` evita duplicar, e um "não realizado" antigo da fila não desfaz o que foi feito ou reprogramado depois. Online, vale a hora do banco.
+- Quem informa: responsáveis de obras, donos de equipe no plano e gestores. Desfaz: quem informou ou o gestor. Histórico em `plano_evento`.
+- As tarefas são carregadas direto no banco (o repositório é público); `loc_prec`: numero, esquina, rua (aproximado), rede (sem endereço), ajustado.
