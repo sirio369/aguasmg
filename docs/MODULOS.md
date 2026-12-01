@@ -5595,3 +5595,10 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - O painel "Linha do tempo" é gerado fora do app (`COPASA/scripts/linha_do_tempo`), 1 serviço por etapa de ramal.
 - Fora desta fase: `bi_producao_redes` (BI Produção) lê só `intervencao_avanco`, sem ramais.
 - Ramal de rede sem consórcio (`vw_iv.consorcio` nulo e sem avanço) não entra nos relatórios por ZA.
+
+### Fase 4 — matrícula e mapa (`docs/migracao_proj_ramais_4.sql`, app v519)
+
+- Cada ramal pode ter **uma matrícula** do cadastro (`ramal.matricula`; índice único por rede). Vínculo em dois lugares: na ficha ("Vincular") e no mapa da rede ("🗺️ Mapa e matrículas").
+- `app_proj_ramal_ligacoes(kind,gid)`: traçado + ligações até 30 m (o app sugere até **15 m**; 30 m é opção), com endereço, situação, HD do cadastro, distância e posição ao longo da rede. Ordem da lista: distância da foto do ramal (GPS da etapa, `gps` em `app_proj_ramais_listar`); sem GPS, posição ao longo da rede.
+- `app_proj_ramal_matricula(id, matricula|null, confirma)`: só responsáveis de obras; recusa matrícula fora do cadastro ou repetida na rede; pede confirmação (`{"confirma": texto}`) quando já está em outra rede ou a ligação está a mais de 30 m. Preenche o nº do imóvel só se vazio; o hidrômetro do ramal não é preenchido (pode ser novo). Grava em `ramal_evento`.
+- Cuidado: há redes desenhadas em duplicidade (ex.: gid 79/138, 126/139, 199/314) — por isso entre redes é aviso, não trava.
