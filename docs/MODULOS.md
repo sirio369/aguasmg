@@ -2898,6 +2898,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (`pjAvaliarModal`, motivo obrigatório na reprovação). Na configuração (`ctx='cfg'`) cada documento/link/OS tem o
     toggle **No escopo?** (`pjEtapaEscopo`; justificativa em modal quando o documento tem aprovação; travado com histórico
     ou depois de liberar).
+    **Uma linha por documento (2026-12-01, sw v513):** o documento e a sua aprovação **da mesma fase** viraram uma linha só
+    (`pjEtapaRow(iv,it,ap,ctx,ev)`; a aprovação de documento de outra fase — fase 2 — segue com linha própria, com o nome do documento):
+    marcador (○ falta · ● aguardando · ✓ · !), nome, frase da situação com responsável e prazo (`pjEtapaFrase`), arquivos em chips que
+    abrem ao tocar e só a ação da vez à direita (borda azul = há ação para você). Substituir, mais PDFs, remover, alterar OS e
+    histórico ficam em "Mais opções". O cabeçalho da fase conta **linhas** (a fila/o card da lista seguem contando etapas do
+    banco) e a fase não fecha sozinha depois de uma ação (`data-fk`). Permissões e RPCs não mudaram.
   - **Configuração (`pjRenderCfg`):** cartão **Liberar** (`pjLiberar` → `app_proj_liberar` com a árvore; desabilitado
     enquanto faltar documento da fase 1 com folha, exceto legado) / **Reabrir configuração** (2º toque se houver avanço) ·
     Etapas · Projeto 3D (VRP) · Escopo da execução (árvore). A seção antiga "Documentos" (`PJ_DOCS`) saiu.
