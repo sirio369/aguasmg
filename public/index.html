@@ -294,6 +294,8 @@ body.pjcheio{overflow:hidden}
 .pjgantt{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card)}
 .pjgrow{display:flex;align-items:center;gap:8px;margin-bottom:7px}
 .pjglabel{width:38%;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto}
+.pjram{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin:12px 0}
+.pjram .h{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px} .pjram .h span{color:var(--mut);font-size:12px;flex:1;min-width:120px} .pjram .pjgtrack{margin:8px 0 0} .pjram .pjhint{margin:6px 0 0} .pjram input{width:76px;margin:0;padding:8px;text-align:center}
 .pjgtrack{position:relative;flex:1;height:11px;background:var(--bg);border-radius:6px;overflow:hidden}
 .pjgwin{position:absolute;top:0;height:100%;background:var(--line);border-radius:6px}
 .pjgbar{position:absolute;top:0;height:100%;background:var(--acc);border-radius:6px}
@@ -3418,14 +3420,6 @@ const pjOc=(e,es,r,rc)=>[pjP('Escavação',e),pjP('Escoramento',es),pjP('Reaterr
 const pjIL=(nome,m,ex,t,civOff=true)=>pjG(nome||'Interligação',[{...pjG('Obra civil da caixa',pjOc(0,0,0,0)),ativo:!civOff},pjP('Manobra / parada de rede',m),pjP('Execução (corte / peças / junta)',ex),pjP('Teste / religação',t)]);
 // interligações replicáveis: container com N interligações numeradas (a quantidade é setável na tela)
 const pjILrep=(nome,n,m,ex,t)=>({...pjG(nome,Array.from({length:n},(_,i)=>pjIL(nome.replace(/\s*\/.*$/,'').trim()+' '+(i+1),m,ex,t))),rep:n});
-// ramais (ativável — pode ser só reforço de rede, sem ramais — e replicável). Campos: OS SIGOS + Hidrômetro primeiro,
-// depois nº do imóvel e as-built (A1/A2/A3/P1), depois execução (etapas % ativáveis).
-const pjRamal=(i,os,hd,im,esc,ass,lig)=>pjG('Ramal '+i,[
-  pjR('OS SIGOS',os||'—'),pjR('Nº do Hidrômetro',hd||'—'),pjR('Nº do imóvel',im||'—'),
-  pjR('A1 (as-built)','—'),pjR('A2 (as-built)','—'),pjR('A3 (as-built)','—'),pjR('P1 (as-built)','—'),
-  pjP('Escavação',esc||0),pjP('Assentamento',ass||0),pjP('Ligação à rede',lig||0),
-  pjP('Reaterro',0),pjP('Recomposição de pavimento',0)]);   // 2026-11-13: reaterro → recomposição com a pergunta do ensaio, igual às valas
-const pjRamais=(kids)=>({...pjG('Ramais',kids),rep:kids.length,ativo:true});
 // peças/acessórios: bloco replicável. Especificação (tipo do componente) primeiro + etapas físicas (todas ativáveis).
 const pjPeca=(i,tipo,esc,esco,mont,rea,rec)=>pjG('Peça/acessório '+i,[
   pjSel('Especificação (tipo de componente)',tipo),
@@ -3469,13 +3463,13 @@ const PJ_ARV={
   rede_vca:(ext)=>[pjC('av_locacao',pjP('Locação e topografia do traçado',0)),pjC('av_sinalizacao',pjP('Sinalização e segurança da obra',0)),
     pjC('av_escavacao',pjP('Escavação de vala',0)),pjC('av_assentamento',pjM('Assentamento de tubulação (rede)',ext||1,0)),
     pjC('av_reaterro',pjP('Reaterro compactado',0)),pjC('av_recomposicao',pjP('Recomposição de pavimento',0)),
-    pjC('av_pecas',pjPecas([pjPeca(1,'',0,0,0,0,0)])),pjC('av_ramais',pjRamais([pjRamal(1,'—','—','—',0,0,0)])),
+    pjC('av_pecas',pjPecas([pjPeca(1,'',0,0,0,0,0)])),
     pjC('av_interligacao',pjILrep('Interligação (tronco)',2,0,0,0)),pjC('av_estanqueidade',pjP('Teste de estanqueidade / pressão',0))],
   // HDD = perfuração direcional (etapas da planilha etapas.xlsx): valas de entrada/saída, piloto, alargamento, puxamento
   rede_hdd:(ext)=>[pjC('av_mobilizacao',pjP('Mobilização e montagem de equipamento HDD',0)),pjC('av_valas',pjValas([pjVala(1,'Entrada'),pjVala(2,'Saída')])),
     pjC('av_piloto',pjM('Perfuração de piloto (pilot bore)',ext||1,0)),pjC('av_alargamento',pjP('Alargamento (reaming)',0)),
     pjC('av_pullback',pjM('Puxamento da tubulação (pullback)',ext||1,0)),
-    pjC('av_pecas',pjPecas([pjPeca(1,'',0,0,0,0,0)])),pjC('av_ramais',pjRamais([pjRamal(1,'—','—','—',0,0,0)])),
+    pjC('av_pecas',pjPecas([pjPeca(1,'',0,0,0,0,0)])),
     pjC('av_interligacao',pjILrep('Interligação (tronco)',2,0,0,0)),pjC('av_estanqueidade',pjP('Teste de Estanqueidade',0))]
 };
 const PJ_TIPO_MAP={'VRP':'vrp_impl','Valvula':'valvula','Registro':'valvula','Macromedidor':'macro_impl'};
@@ -3510,11 +3504,13 @@ async function pjLoad(force){
   let est=[]; try{ const e=await sb.rpc('app_proj_estados'); if(!e.error) est=e.data||[]; }catch(_){}
   const byKey={}; est.forEach(s=>byKey[s.kind+'|'+s.gid]=s);
   ivs.forEach(iv=>{ const s=byKey[iv.kind+'|'+iv.gid]; if(s){ if(s.arv) iv.arv=s.arv; iv.locked=!!s.locked; if(s.status) iv.status=s.status; } else iv.locked=false; });
-  // reconciliação: snapshots de rede salvos ANTES da adição do bloco "Ramais" (2026-09) não o têm — insere-o
-  // (preserva o resto da config; some sozinho quando o snapshot for regravado). Só p/ árvores de rede VCA/HDD.
-  ivs.forEach(iv=>{ if((iv.tipo==='rede_vca'||iv.tipo==='rede_hdd') && Array.isArray(iv.arv) && !iv.arv.some(n=>/^ramais$/i.test((n&&n.n)||''))){
-    try{ const ram=(PJ_ARV[iv.tipo]()||[]).find(n=>/^ramais$/i.test((n&&n.n)||'')); if(ram){ const pi=iv.arv.findIndex(n=>/peças/i.test((n&&n.n)||'')); iv.arv.splice(pi>=0?pi+1:iv.arv.length,0,ram); } }catch(_){}
-  } });
+  // ramais (2026-12): vivem em "13 - projetos_obra".ramal, fora da árvore e do % da rede; iv.ram = resumo {total,feitos,andamento,pct}
+  // (null = resumo indisponível → a árvore fica como veio do banco, que já a grava sem o bloco)
+  let ram=null; try{ const x=await sb.rpc('app_proj_ramais_resumo'); if(!x.error&&Array.isArray(x.data)) ram=x.data; }catch(_){}
+  const byRam={}; (ram||[]).forEach(x=>byRam[x.kind+'|'+x.gid]=x);
+  ivs.forEach(iv=>{ if(!ram||!pjTemRamais(iv)){ iv.ram=null; return; }
+    iv.ram=byRam[iv.kind+'|'+iv.gid]||{total:0,feitos:0,andamento:0,pct:0};
+    if(Array.isArray(iv.arv)) iv.arv=iv.arv.filter(n=>n&&n.c!=='av_ramais'&&!/^ramais$/i.test(n.n||'')); });
   // reconciliação valas HDD (2026-10): snapshots antigos têm "Valas de entrada e saída" com subs planas (Escavação…) → converte p/ o bloco replicável (Vala 1 = subs antigas, preserva % lançado; Vala 2 Saída nova vazia). Só HDD; some ao regravar.
   ivs.forEach(iv=>{ if(iv.tipo==='rede_hdd' && Array.isArray(iv.arv)){
     const vi=iv.arv.findIndex(n=>/^valas de (entrada|perfura)/i.test((n&&n.n)||''));
@@ -3536,6 +3532,26 @@ async function pjLoad(force){
   ivs.forEach(iv=>{ iv.pipe=byPipe[iv.kind+'|'+iv.gid]||null; iv.ptipo=(iv.pipe&&iv.pipe.tipo)||PJ_PTIPO[iv.tipo]; pjReconcilia(iv); });
   PJ_IVS=ivs; pjLoaded=true;
 }
+const pjTemRamais=iv=>!!iv&&iv.kind==='linha'&&(iv.tipo==='rede_vca'||iv.tipo==='rede_hdd');
+// andamento dos ramais, à parte do % da rede (a tela própria dos ramais vem na fase 2)
+function pjRamHtml(iv){ const r=iv&&iv.ram; if(!r||!r.total) return '';
+  const p=pjIvPct(iv), pc=Math.max(0,Math.min(r.pct||0,100));
+  return `<div class="pjram"><div class="h"><b>🚰 Ramais</b><span>${r.feitos} de ${r.total} concluído${r.total>1?'s':''}${r.andamento?` · ${r.andamento} em andamento`:''}</span><b>${pc}%</b></div>
+    <div class="pjgtrack"><div class="pjgbar ${pc>=100?'ok':''}" style="width:${pc}%"></div></div>
+    <div class="pjhint">${p>=100&&pc<100?`<b>Rede concluída · ramais ${pc}%.</b> `:''}Não entra no % da intervenção.</div></div>`; }
+// Configuração: quantidade prevista (Engenharia, antes de liberar). Reduzir tira os últimos e o banco recusa se tiverem dado lançado
+function pjRamCfgHtml(iv){ if(!iv.ram) return '';
+  return `<div class="pjram"><div class="h"><b>🚰 Ramais previstos</b><span>${iv.locked?'reabra a configuração para mudar':'não entram no % da intervenção'}</span>${iv.locked||!pjPodeEng()?`<b>${iv.ram.total}</b>`:`<input type="number" id="pjRamQ" inputmode="numeric" min="0" max="500" step="1" value="${iv.ram.total}" aria-label="Ramais previstos"><button class="btn ghost pjmini" id="pjRamOk">Salvar</button>`}</div></div>`; }
+function pjRamCfgWire(d,iv){ const b=d.querySelector('#pjRamOk'), q=d.querySelector('#pjRamQ'); if(!b||!q) return;
+  b.onclick=async()=>{ const n=Number(q.value); if(q.value.trim()===''||!Number.isInteger(n)||n<0||n>500) return toast('Informe de 0 a 500 ramais');
+    if(n===iv.ram.total) return toast('A quantidade já é '+n);
+    if(n<iv.ram.total&&!confirm(`Remover ${iv.ram.total-n} ramal(is)? Saem os últimos da lista.`)) return;
+    b.disabled=true;
+    try{ const {error}=await sb.rpc('app_proj_ramais_qtd',{p_kind:iv.kind,p_gid:iv.gid,p_qtd:n}); if(error) throw error;
+      try{ const x=await sb.rpc('app_proj_ramais_resumo'), y=!x.error&&(x.data||[]).find(z=>z.kind===iv.kind&&z.gid===iv.gid); iv.ram=y||{...iv.ram,total:n}; }catch(_){ iv.ram={...iv.ram,total:n}; }
+      toast('Ramais previstos: '+n);
+      if(pjCur===iv.id&&d.querySelector('#pjRamQ')) pjRenderCfg(pjSnapOpen(d));
+    }catch(e){ b.disabled=false; q.value=iv.ram.total; toast('Erro: '+(e.message||e)); } }; }
 // reconciliação dos snapshots salvos com o modelo do pipeline (2026-11). Não mexe em avanço lançado; some ao regravar.
 function pjReconcilia(iv){ if(!Array.isArray(iv.arv)) return;
   // OS SIGOS, Autorização de Intervenção de Via e documentos (As Built, RTQ, Furo, Solda) viraram etapas do pipeline — o banco já migrou os valores
@@ -3547,11 +3563,6 @@ function pjReconcilia(iv){ if(!Array.isArray(iv.arv)) return;
   iv.arv.forEach(n=>{ const lb=String(n.n||'').trim().toLowerCase();
     const m=n.c?md.find(x=>x.chave===n.c):md.find(x=>x.nome.toLowerCase()===lb||(x.aliases||[]).some(a=>String(a).toLowerCase()===lb));
     if(m){ n.c=m.chave; n.n=m.nome; } });
-  // ramais (2026-11-13): cada Ramal N ganha Reaterro + Recomposição de pavimento no fim (o ramal salvo antes não tinha); some ao regravar
-  const ram=iv.arv.find(n=>n.c==='av_ramais'||/^ramais$/i.test(n.n||''));
-  if(ram&&Array.isArray(ram.f)) ram.f.forEach(r=>{ if(r&&Array.isArray(r.f)){
-    if(!r.f.some(x=>x.k==='%'&&/^reaterro/i.test(x.n||''))) r.f.push(pjP('Reaterro',0));
-    if(!r.f.some(x=>x.k==='%'&&x.n==='Recomposição de pavimento')) r.f.push(pjP('Recomposição de pavimento',0)); } });
   // VRP: "Execução da câmara" antes do reaterro (ordem de obra)
   const cam=iv.arv.find(n=>n.c==='av_camara');
   if(cam&&Array.isArray(cam.f)){ const i=cam.f.findIndex(x=>/^execução da câmara/i.test(x.n||'')), r=cam.f.findIndex(x=>/^reaterro/i.test(x.n||'')); if(r>=0&&i>r) cam.f.splice(r,0,cam.f.splice(i,1)[0]); }
@@ -4593,6 +4604,7 @@ function pjRenderCfg(keep){
    <div class="sec">📑 Etapas do pipeline</div>
    <p class="pjhint" style="margin:2px 0 8px">Ligue/desligue o que se aplica a esta intervenção (<b>No escopo?</b>). A aprovação da Qualidade acompanha o documento; tirar do escopo um documento que tem aprovação pede justificativa.</p>
    <div id="pjEtapas">${pjEtapasHtml(iv,'cfg',`<p class="pjhint">Escopo da execução: o que se aplica e as quantidades.</p><div class="pjtree ${iv.locked?'frozen':''}">${iv.arv.map(pjNodeHtml).join('')}</div>`)}</div>
+   ${pjRamCfgHtml(iv)}
    ${pj3dIsVrp(iv)?pj3dRow():''}`;
   const d=$('#pjCfg');
   const lk=$('#pjLock'); if(lk) lk.onclick=()=>pjLiberar(iv,true);
@@ -4603,6 +4615,7 @@ function pjRenderCfg(keep){
     del.classList.toggle('hidden',!pjPodeSup()); del.style.opacity=hasAdv?'.45':''; del.title=hasAdv?'Tem lançamento — não pode ser excluída':'Excluir intervenção';
     del.onclick=()=>{ if(hasAdv) toast('Intervenção com avanço lançado não pode ser excluída'); else pjExcluirConfirm(iv); }; }
   pjWireEtapas(d,iv);
+  pjRamCfgWire(d,iv);
   pjWireTree(d,pjRenderCfg);
   pjReopen(d,keep);
 }
@@ -4882,6 +4895,7 @@ function pjRenderDet(keep){
        <div class="pjstats" style="margin-top:8px"><div><b class="dn">${done}</b>concluídas</div><div><b class="rn">${run}</b>em andamento</div><div><b>${zero}</b>não iniciadas</div></div>
      </div>
    </div>
+   ${pjRamHtml(iv)}
    <div class="sec">📑 Etapas</div>
    <div id="pjEtapas">${pjEtapasHtml(iv,'det',execHtml)}</div>
    <button class="btn ghost" id="pjRelBtn" style="margin-top:8px">📄 Relatório e documentos</button>`;
@@ -5114,7 +5128,7 @@ async function pjRelRenderAnexos(iv){
 function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(pjIvPct(iv)), osIt=pjPipeItem('os_sigos'), stl=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[0];
   let h='<div class="relTop"><div><h1>Relatório consolidado da intervenção</h1><div class="sub">'+(iv.local||'')+'</div></div><div class="relBadge">'+p+'% execução</div></div><div class="relBody">';
   h+='<div class="relSec"><span class="relNum">1</span> Dados da intervenção</div>';
-  h+='<div class="relGrid">'+relField('Código',iv.cod)+relField('Tipo',t.n)+relField('OS SIGOS',(osIt&&osIt.valor)||'—')+relField('Consórcio',iv.cons)+relField('Responsável',iv.resp)+relField('Situação',stl)+(iv.ext?relField('Extensão',(+iv.ext).toLocaleString('pt-BR')+' m'):'')+(iv.dn?relField('DN',iv.dn):'')+(iv.dmc?relField('DMC',iv.dmc):'')+relField('Execução',p+'%')+'</div>';
+  h+='<div class="relGrid">'+relField('Código',iv.cod)+relField('Tipo',t.n)+relField('OS SIGOS',(osIt&&osIt.valor)||'—')+relField('Consórcio',iv.cons)+relField('Responsável',iv.resp)+relField('Situação',stl)+(iv.ext?relField('Extensão',(+iv.ext).toLocaleString('pt-BR')+' m'):'')+(iv.dn?relField('DN',iv.dn):'')+(iv.dmc?relField('DMC',iv.dmc):'')+relField('Execução',p+'%')+(iv.ram&&iv.ram.total?relField('Ramais (à parte)',iv.ram.feitos+' de '+iv.ram.total+' · '+iv.ram.pct+'%'):'')+'</div>';
   h+='<div class="relSec"><span class="relNum">1.1</span> Etapas e aprovações</div>';
   h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+((pjPipeCur&&pjPipeCur.itens)||[]).filter(x=>x.ativo).map(it=>{ const [sit]=pjEtapaSit(it), u=pjRelUltAval(it.chave);
     return '<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:90px">'+PJ_FASE_N[it.fase]+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+it.nome+'</b>'+(it.valor&&it.natureza!=='link'?' · '+it.valor:'')+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee;white-space:nowrap">'+sit+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555">'+(u?relFmtData(u.em)+(u.por?' · '+u.por:'')+(u.comentario?' · "'+u.comentario+'"':''):'')+'</td></tr>'; }).join('')+'</table>';
