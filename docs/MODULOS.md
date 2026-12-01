@@ -2898,8 +2898,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (`pjAvaliarModal`, motivo obrigatório na reprovação). Na configuração (`ctx='cfg'`) cada documento/link/OS tem o
     toggle **No escopo?** (`pjEtapaEscopo`; justificativa em modal quando o documento tem aprovação; travado com histórico
     ou depois de liberar).
-    **Uma linha por documento (2026-12-01, sw v513):** o documento e a sua aprovação **da mesma fase** viraram uma linha só
-    (`pjEtapaRow(iv,it,ap,ctx,ev)`; a aprovação de documento de outra fase — fase 2 — segue com linha própria, com o nome do documento):
+    **Uma linha por documento (2026-12-01, sw v513):** o documento e a sua aprovação viraram uma linha só
+    (`pjEtapaRow(iv,it,ap,ctx,ev)`); as fases 1 e 2 são uma seção única, **"1 e 2 · Projeto e aprovação"** (no banco seguem duas fases);
+    link e OS a preencher ocupam a linha inteira sob o nome. Cada linha tem
     marcador (○ falta · ● aguardando · ✓ · !), nome, frase da situação com responsável e prazo (`pjEtapaFrase`), arquivos em chips que
     abrem ao tocar e só a ação da vez à direita (borda azul = há ação para você). Substituir, mais PDFs, remover, alterar OS e
     histórico ficam em "Mais opções". O cabeçalho da fase conta **linhas** (a fila/o card da lista seguem contando etapas do

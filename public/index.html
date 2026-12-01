@@ -408,13 +408,14 @@ body.pjcheio{overflow:hidden}
 .pjet-pz{font-weight:700} .pjet-pz.f-atraso{color:var(--bad)} .pjet-pz.f-aten{color:var(--warn)} .pjet-pz.f-ok{color:var(--ok)}
 .pjet-b .bad{color:var(--bad)}
 .pjet-m{margin-top:0;justify-content:flex-end;flex-wrap:nowrap}
+.pjet-l input[type=url],.pjet-l input[type=text]{max-width:420px;padding:9px 11px}
 .pjarqs{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
 .pjarq{display:inline-flex;max-width:100%;border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
 .pjarq button,.pjarq a{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:5px;min-width:0;padding:7px 10px;font-size:12.5px;color:var(--acc);font-weight:600}
 .pjarq button span,.pjarq a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:280px}
 .pjarq button.x{color:var(--mut);border-left:1px solid var(--line)} .pjarq button:focus-visible,.pjarq a:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 .pjmais{margin-top:6px;font-size:12px} .pjmais>summary{cursor:pointer;color:var(--mut);width:max-content;padding:4px 0}
-@media(max-width:640px){ .pjet2{grid-template-columns:24px minmax(0,1fr)} .pjet-m{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:8px} .pjet-m .btn{flex:1 1 auto;padding:10px 12px} }
+@media(max-width:640px){ .pjet2{grid-template-columns:24px minmax(0,1fr)} .pjet-m{grid-column:2;justify-content:flex-start;flex-wrap:wrap;margin-top:8px} .pjet-m .btn,.pjet-l .btn{flex:1 1 auto;padding:10px 12px} .pjet-l input[type=url],.pjet-l input[type=text]{flex:1 0 100%;max-width:none} }
 .pjhistet{font-size:11.5px;color:var(--mut);margin-top:6px} .pjhistet summary{cursor:pointer}
 .pjhistet div{padding:3px 0;border-top:1px dashed var(--line)}
 .pjreat{margin:2px 0 8px 22px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;font-size:12.5px;background:var(--card);line-height:1.45}
@@ -4351,19 +4352,20 @@ const PJ_EVT={enviado:'enviado',aprovado:'aprovado',reprovado:'reprovado',escopo
 // bloco "Etapas": fases 1–5 em acordeão; ctx 'cfg' (Engenharia: "No escopo?") | 'det' (todos: ações conforme o ator)
 function pjEtapasHtml(iv,ctx){ const P=pjPipeCur||{}, itens=P.itens||[], ev=P.eventos||[], cfg=ctx==='cfg', lib=!!P.liberado;
   const faseAtual=P.fase||1;
-  const html=[1,2,3,4,5].map(f=>{
+  // fases 1 e 2 = uma seção só: o documento do projeto e a sua aprovação na mesma linha
+  const html=[1,3,4,5].map(f=>{ const fs=f===1?[1,2]:[f], ehAtual=fs.includes(faseAtual);
     if(f===4){ const ab=pjAberta(iv,4), pct=Math.round(pjIvPct(iv));
       return `<details class="pjfase ${faseAtual===4?'atual':''} ${ab?'':'fechada'}" ${faseAtual===4?'open':''}><summary>4 · Execução <span class="cnt">${ab?pct+'% · '+(pct>=100?'concluída':'aberta'):'fechada'}</span></summary>
         <div class="pjet"><div class="pjet-b">${ab?'Avanço lançado na árvore <b>Execução</b> abaixo (responsáveis de obras).':'Abre quando a OS SIGOS for lançada na pré-obra.'}</div></div></details>`; }
-    const its=itens.filter(x=>x.fase===f); if(!its.length) return '';
+    const its=itens.filter(x=>fs.includes(x.fase)); if(!its.length) return '';
     const aberta=f===1?true:pjAberta(iv,f);
-    // documento + sua aprovação (da mesma fase) = 1 linha só; aprovação de documento de outra fase fica com a própria linha
+    // documento + sua aprovação = 1 linha só (aprovação sem o documento na seção fica com linha própria)
     const grp=its.filter(x=>!(x.natureza==='aprovacao'&&its.some(d=>d.chave===x.aprova))).map(it=>({it,ap:its.find(x=>x.natureza==='aprovacao'&&x.aprova===it.chave)||null}));
     const atv=grp.filter(g=>g.it.ativo), feitos=atv.filter(g=>(f===1&&!lib?g.it.status==='enviado':g.it.feito)&&(!g.ap||!g.ap.ativo||g.ap.feito)).length;
     const rows=grp.map(g=>pjEtapaRow(iv,g.it,g.ap,ctx,ev)).join('');
-    const fk=iv.id+'|'+ctx+'|'+f, el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:(faseAtual===f||cfg&&f===1);   // re-render mantém a fase como o usuário deixou
+    const fk=iv.id+'|'+ctx+'|'+f, el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:(ehAtual||cfg&&f===1);   // re-render mantém a fase como o usuário deixou
     const tudo=atv.length&&feitos===atv.length, pct=atv.length?Math.round(feitos/atv.length*100):0;
-    return `<details class="pjfase ${faseAtual===f?'atual':''} ${aberta?'':'fechada'}" data-fk="${fk}" ${abre?'open':''}><summary>${f} · ${PJ_FASE_N[f]} <span class="cnt ${tudo?'ok':''}">${tudo?'✓ ':''}${feitos} de ${atv.length} concluído${atv.length===1?'':'s'}${aberta?'':' · fechada'}</span><i class="pjfbar"><i style="width:${pct}%"></i></i></summary>${rows}</details>`;
+    return `<details class="pjfase ${ehAtual?'atual':''} ${aberta?'':'fechada'}" data-fk="${fk}" ${abre?'open':''}><summary>${f===1?'1 e 2 · Projeto e aprovação':f+' · '+PJ_FASE_N[f]} <span class="cnt ${tudo?'ok':''}">${tudo?'✓ ':''}${feitos} de ${atv.length} concluído${atv.length===1?'':'s'}${aberta?'':' · fechada'}</span><i class="pjfbar"><i style="width:${pct}%"></i></i></summary>${rows}</details>`;
   }).join('');
   return html||'<p class="pjhint">Sem etapas para este tipo.</p>';
 }
@@ -4427,14 +4429,15 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
     const pd=pjPodeEng()&&!lib&&!(it.ativo&&hist);
     tog=`<span class="pjsw sm ${it.ativo?'on':''} ${pd?'':'dis'}" ${pd?`data-eescopo="${it.chave}"`:''} title="${(it.ativo&&hist)?'Tem histórico — não sai do escopo':(lib?'Reabra a configuração para mudar o escopo':'No escopo?')}"></span>`; }
   const hs=ev.filter(e=>(e.chave===it.chave||apsDoc.some(x=>x.chave===e.chave))&&e.evento!=='escopo').map(e=>`<div>${pjFmtDH(e.em)} · ${PJ_EVT[e.evento]||e.evento}${e.por?' · '+pjEsc(e.por):''}${e.comentario?' · <i>'+pjEsc(e.comentario)+'</i>':''}${e.folha?' · '+pjEsc(e.folha):''}</div>`).join('');
-  const nome=ehAp&&dl?dl.nome:it.nome, acM=it.ativo?main:[], acX=it.ativo?mais:[];
+  const nome=ehAp&&dl?dl.nome:it.nome, acM=it.ativo?main:[], acX=it.ativo?mais:[], larg=(it.natureza==='link'||it.natureza==='os')&&ed&&refaz;   // campo de texto = linha inteira sob o nome
   const fluxo=av&&!ehAp&&av.ativo&&refaz&&it.ativo?`<span class="fx">depois a Qualidade aprova</span>`:'';
   return `<div class="pjet pjet2 ${it.ativo?'':'inact'} ${acM.length?'vez':''}"><span class="pjet-ic ${cls}" aria-hidden="true">${ic}</span>
     <div class="pjet-c"><div class="nm">${pjEsc(nome)}${leg}</div><div class="fr ${cls}">${frase}${prazo}${fluxo}</div>
     ${notas.length?`<div class="pjet-b">${notas.join('<br>')}</div>`:''}
     ${arqs.length?`<div class="pjarqs">${arqs.join('')}</div>`:''}
+    ${larg&&acM.length?`<div class="pjet-a pjet-l">${acM.join('')}</div>`:''}
     ${(acX.length||hs)?`<details class="pjmais"><summary>${acX.length?'Mais opções':'Histórico'}</summary>${acX.length?`<div class="pjet-a">${acX.join('')}</div>`:''}${hs?`<div class="pjhistet">${acX.length?'<b>Histórico</b>':''}${hs}</div>`:''}</details>`:''}</div>
-    ${(acM.length||tog)?`<div class="pjet-a pjet-m">${acM.join('')}${tog}</div>`:''}</div>`;
+    ${((acM.length&&!larg)||tog)?`<div class="pjet-a pjet-m">${larg?'':acM.join('')}${tog}</div>`:''}</div>`;
 }
 function pjWireEtapas(d,iv){
   d.querySelectorAll('[data-eopen]').forEach(b=>b.onclick=e=>{ e.preventDefault(); try{ window.open(SBASE+b.dataset.eopen,'_blank'); }catch(_){} });
