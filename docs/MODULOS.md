@@ -5565,3 +5565,12 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - A permissão de Obras é por cargo. `perfil.proj_obras_acesso` libera uma pessoa **sem mudar o cargo**; é a permissão de Obras completa (VCA e HDD, os dois consórcios). Os avisos de grupo continuam só por cargo.
 - **Já aplicado em produção** em 01/12/2026 (16 → 17 pessoas com acesso). A marca de cada pessoa é feita no banco; não há tela.
 - Se `migracao_proj_pipeline.sql` for rodada de novo, rodar em seguida este arquivo e `migracao_proj_obras_assistente_eng.sql`.
+
+## 33. Projetos — ramais à parte da rede (`docs/migracao_proj_ramais_1.sql`, 2026-12-01)
+
+- Os ramais saíram da árvore da intervenção e do % da rede. Vivem em `"13 - projetos_obra".ramal` (vínculo `kind`+`gid`, número, OS SIGOS, hidrômetro, imóvel, as-built) e `ramal_etapa` (escavação, assentamento, ligação, reaterro, recomposição — feito/não feito, **foto obrigatória em cada etapa**).
+- `proj_trg_estado_pct` tira o bloco "Ramais" de toda gravação da árvore; `app_proj_avanco_registrar` recusa caminho "Ramais ›…" (aplicativo antigo).
+- `app_proj_ramais_resumo()` alimenta a faixa "Ramais" da intervenção e do relatório (total, concluídos, %); `app_proj_ramais_qtd` é o campo "Ramais previstos" da Configuração (só Engenharia, só antes de liberar; não remove ramal com dado).
+- A rede pode ser concluída com ramal pendente ("Rede concluída · ramais X%").
+- A migração recalcula o histórico do Consolidador (hash das linhas e dos dias, % no snapshot), mantendo autor e data das validações. Backups: `_bkp_*_ramais_20261201`.
+- Aplicar o SQL **antes** de publicar o app.
