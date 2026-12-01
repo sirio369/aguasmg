@@ -5414,7 +5414,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 ### 24.14 Barra enxuta (01/12/2026, sw v503)
 
 - Saíram da barra **+ Subordinado**, **Duplicar** e **Desligar**. Seguem por atalho: Tab (subordinado), Ctrl+D / Ctrl+C e Ctrl+V (cópia;
-  "Duplicar…" continua no painel) e clique na linha + Delete (quebra o vínculo, inclusive a linha de card de área).
+  o "Duplicar…" do painel lateral saiu no v504) e clique na linha + Delete (quebra o vínculo, inclusive a linha de card de área).
 
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
