@@ -295,7 +295,8 @@ pwa/
     (`ent_oc_gestao`) · ~~Roteiro de leitura~~ (removido em 2026-11-09, sw v338; RPCs `app_roteiro_*` e views seguem no banco) · **Priorização de troca de HD** e
     **Fiscalização de irregularidades** (abrem `perdas.html?s=hdpri` / `?s=fraudepri` — ver Perdas/NRW) · **Situação dos Imóveis** (`perdas.html?s=situacao`, 2026-10-30: ligações por situação R/I/F/P e por **há quantos dias** estão nela — `ligacoes.situacao`/`situacao_desde` —, filtros em dropdown sobre um mapa em largura total com limite das ZAs + polígono e um botão de export .xlsx com a contagem; RPCs `app_sit_imoveis_resumo/lista/mapa`, gate `_nrw_fraude_gate`). · **Programação do recadastramento** (`recad_prog`, 2026-11-09, sw v336: todas as matrículas no mapa × OS SIGOS 1990100 de recadastramento — recadastrada / status da carteira por colaborador / encerrada sem execução / sem OS —, visitas, % recadastrado, polígono e export CSV; RPCs `app_recad_dados`/`app_recad_export`, `docs/MODULOS.md §21.3`). · **Logística reversa de HD** (`hd_caixas`, 2026-11-18, sw v415: caixas de HD recebidas da COPASA por consórcio — nº + HD inicial/final —, pendente de retirada → vinculada a um responsável (em execução) → devolvida pelo gestor; tela inicial com a situação por consórcio + 3 telas — Cadastro (colando do Excel), Vinculação e devolução (filtros, lote, por pessoa, CSV) e **Análise** estilo BI (sw v416: histórico no tempo, em execução por período, quem mais recebeu/devolveu, tempo médio com a caixa, movimentações); schema `12 - retaguarda` `hd_caixa`/`hd_caixa_evento`, RPCs `app_hdcx_*`, `docs/MODULOS.md §21.7`). *(Análise
     por matrícula / `?s=mm` foi removida do Auxiliar em 2026-10-20; a tela segue existindo no cockpit NRW.)*
-  - **🎧 Pesquisa de Vazamentos** (nesta ordem no hub, 2026-10-30): Programação de pesquisa (`programacao_pesquisa`) ·
+  - **🛠️ Serviços técnicos** (2026-11-30, sw v495) junta em **subcategorias** (`.apsub`) Pesquisa de vazamentos, Gestão de VRPs e Setorização:
+  - **🎧 Pesquisa de vazamentos** (nesta ordem no hub, 2026-10-30): Programação de pesquisa (`programacao_pesquisa`) ·
     **Abertura de serviços** (`programacao_servicos` em `pgModo='pesquisa'` — só a seção de
     **ocorrências** de vazamento `app_ocorrencia_fila`/`_os`; desde 2026-11-11, sw v365, com abas do **ciclo da OS** — pendente de criação / em aberto / encerrada — e chips de situação no SIGOS, igual à Gestão de VRPs, §4.2) · **Relatório diário** (`pp_diario`, 2026-10-30: lista de
     blocos dia × colaborador × consórcio no estilo da Gestão de Pavimento — abas Pendente de OS/OS criada/Todos, chips de
@@ -305,6 +306,9 @@ pwa/
     Acompanhamento da pesquisa (`pp_acomp`, §4.3.8).
   - **🔧 Gestão de VRPs:** Gestão de serviços (`vrpman_serv`) · Ficha cadastral (`vrpman_fichas`) · Cronograma
     preventivo (`vrpman_prev`) — **migradas do hub `vrpman`** (gate `ME.vrp_gestao`; ⚙️ acesso `vrpman_cfg` admin).
+  - **📐 Setorização:** **Resultados de pressão e estanqueidade** (`press_res`, 2026-11-30, sw v495): pontos aferidos e pares do teste de
+    estanqueidade por DMC + extração (zip com fotos, Excel, KML, GeoJSON e relatório fotográfico em PDF) para o relatório de
+    setorização; RPC `app_pressao_resultados`, `docs/MODULOS.md §2.1.1`.
   - **🧱 Gestão de Pavimento:** Pavimentos a recompor (`pavprog`) — lista os registros de campo do módulo
     **Gestão de Pavimento** (`pavimento`, na Home › 🛠️ Execução) agrupados por ponto, com filtro por **consórcio** e
     **serviço de origem**, fotos e export .xlsx. Ver módulo Gestão de Pavimento abaixo.

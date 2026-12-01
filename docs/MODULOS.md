@@ -240,6 +240,24 @@
   muda a cor + o rótulo do marcador e recalcula os cards (média/mín/máx) no cliente a partir de `prpData`.
   `app_pressao_produtividade` devolve `foto` **e `cota`** (=`cota_m`) nas `properties` dos pontos.
 
+### 2.1.1 Resultados de pressão e estanqueidade — tela `press_res` (2026-11-30, sw v495) · `docs/migracao_pressao_resultados.sql`
+- **Onde:** Auxiliar de Programação › 🛠️ Serviços técnicos › 📐 Setorização. Gate `aux_acesso`/admin (front `prrInit`, banco
+  `sigos_pode_ver`). Funções `prr*`. Só leitura: nada é gravado. Objetivo: apoiar o relatório de setorização de cada DMC.
+- **Dados:** RPC `app_pressao_resultados()` devolve todas as aferições (hora de Brasília) com `za` (pelo ponto, não pelo aparelho),
+  `dmc` que contém o ponto, `d_lim`, `prox` (outros DMCs a até 200 m → "fora"), logradouro mais próximo e o par programado antigo
+  (`ponto_estanqueidade`). Filtros ZA/DMC/período/posição no cliente. Sem DMC escolhido: resumo por DMC.
+- **Teste de estanqueidade (com DMC):** (1) **cruzamentos atuais** (`app_pressao_estanq_pontos`): D = aferição dentro do DMC e F = fora,
+  a até 30/60/100 m do ponto sugerido (padrão 30 m, igual ao campo), sem limite de 36 h; (2) **pares programados antes de 17/11/2026**,
+  pelo vínculo gravado. Dupla escolhida: a mais recente com até 24 h entre os lados; senão a última de cada lado (sinalizada).
+- **Não há veredito de estanque:** a coleta não registra se o limite estava fechado. A coluna "Conferir" aponta lado faltando, dias
+  diferentes, lado trocado em relação ao limite atual, medição a mais de 100 m do ponto programado e pressão > 100 mca.
+- **Extração:** tudo sai de `prrPts()`, com a mesma numeração P01, P02… (por data, dentro dos filtros; desmarcar um ponto renumera).
+  **Pacote .zip** (JSZip do cdnjs: fotos originais `P01_DENTRO_2026-10-06_08h47_42mca_manometro.jpg`/`_hd.jpg`, Excel com link para a
+  foto do pacote, KML e GeoJSON; foto que falhar vai para `FOTOS_NAO_BAIXADAS.txt`), **Excel** (Resumo, Pontos aferidos, Teste de
+  estanqueidade), **KML** e **Relatório fotográfico** (folha `#relatorio`: mapa geral + detalhe por grupo de pontos, pares, pontos e fotos).
+- **Cuidados:** a cota é altitude do GPS; um ponto na divisa aparece em dois DMCs (dentro de um, fora do outro); a numeração só vale
+  para o mesmo filtro, então gere todos os arquivos de um relatório de uma vez.
+
 ### 2.2 Loggers — `// MÓDULO LOGGERS` (~L782) · telas `loggers_hub` / `loggers` / `logger_det`
 - **Card "Loggers"** (home, antes "Loggers temporários") → **hub `loggers_hub`** com 2 botões:
   **⏱️ Temporários** e **📌 Fixos**. Os dois abrem a **mesma tela `loggers`**; o modo (`lgModo`
