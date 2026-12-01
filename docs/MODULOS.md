@@ -5424,6 +5424,16 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - `app_orc_quadro_versao` é conferida ao voltar para a aba e a cada 20 s; se mudou e não há nada em andamento, a tela se atualiza sozinha.
 - Parâmetros, cargos, itens do catálogo e acessos não passam pela trava.
 
+### 24.16 Regras de custo CLT (01/12/2026, sw v506)
+
+- **Hora extra** = `he_pct` × salário, só com a marca na pessoa e salário ≤ `he_teto` (saíram as horas a 60%/100%). **Encargos** incidem sobre
+  salário + adicional + HE + 13º + férias. **Benefícios** ganharam `vale_natalino`; o transporte é `transporte_novo` para quem entra a partir de jan/27.
+- **Acordo coletivo:** de `acordo_mes` (aaaamm) em diante o custo mensal CLT (sem uniforme/EPI) sobe `acordo_pct`. **Desligamento** = último mês com
+  custo: multa do FGTS (`fgts_pct` × dias/30 × `multa_fgts`) + aviso prévio (30 dias + 3 por ano completo, máx. 90), sem reajuste. PJ e estágio não mudam.
+- `moMes(c, i)` é o custo da pessoa no mês; `custoMO().total` continua sendo o mês-base (painel, card). Excel: coluna "Multa FGTS + aviso" e o reajuste na
+  fórmula de cada mês (o mês de início do acordo fica fixo no arquivo).
+- Fora da tela e do Excel, por não entrarem no cálculo: `he60_*`, `he100_*`, `cesta_basica`, `enc_aprendiz`. Valores só no banco.
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
