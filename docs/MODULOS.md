@@ -5398,6 +5398,43 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Cuidado:** quem grava `desenho` usa `desenhoAtual()`; gravar só notes/strokes apaga os cards (é o que faz uma página aberta numa
   versão anterior à v491).
 
+### 24.12 Localizar pessoa no quadro (01/12/2026, sw v501)
+
+- Campo no canto do quadro (Ctrl+F): código (`191`, `p191`, `P 191`, `P-191`), nome ou função, sem acento. Código exato vem primeiro;
+  Enter/clique leva a vista até o card (`irParaCard`), seleciona e pisca. Só vista e seleção: não grava nada, sem SQL.
+
+### 24.13 Formato dos subordinados (01/12/2026, sw v502)
+
+- Botão **Subordinados ▾**: para a(s) pessoa(s)/card(s) de área selecionado(s), Automático · Lado a lado · Empilhado · Colunas por função;
+  para o quadro todo, Empilhar o último nível · Tudo lado a lado · Tudo automático. Gravado em `orc_quadro.desenho.formatos`
+  (`{id: 'lado'|'pilha'|'funcao'}`; ausente = automático). Só visual: não muda `parent_id`, custo nem Excel. Entra no Ctrl+Z e no PNG. Sem SQL.
+- Automático: quem tem equipe e não tem subordinado fica na coluna da equipe, com o nome dela em cima; o resto fica lado a lado.
+- A escolha refaz só o ramo (`arrumaRamo`, card de cima parado) e empurra/aproxima os vizinhos; se sobrar card sobre card, organiza tudo
+  (`tidy`). A linha lateral e o nome da equipe só aparecem quando os cards estão mesmo na mesma coluna (`colunasNoQuadro`).
+
+### 24.14 Barra enxuta (01/12/2026, sw v503)
+
+- Saíram da barra **+ Subordinado**, **Duplicar** e **Desligar**. Seguem por atalho: Tab (subordinado), Ctrl+D / Ctrl+C e Ctrl+V (cópia;
+  o "Duplicar…" do painel lateral saiu no v504) e clique na linha + Delete (quebra o vínculo, inclusive a linha de card de área).
+
+### 24.15 Trava de versão (01/12/2026, sw v505) · `docs/migracao_orcamento_trava_versao.sql` (`orc_32_trava_versao`)
+
+- `orc_quadro.versao` sobe (uma vez por transação, por trigger) em qualquer mudança de pessoa, equipe, membro, item ligado ou desenho, inclusive
+  por SQL direto. A tela grava por `app_orc_gravar(quadro, versão lida, função, argumentos)`, em fila; versão diferente → `ORC_DESATUALIZADO`.
+- Recusada: a tela recarrega o organograma, zera o Ctrl+Z, fecha ficha/equipe em edição (ficha **nova** fica aberta) e avisa. Nada é gravado.
+- `app_orc_quadro_versao` é conferida ao voltar para a aba e a cada 20 s; se mudou e não há nada em andamento, a tela se atualiza sozinha.
+- Parâmetros, cargos, itens do catálogo e acessos não passam pela trava.
+
+### 24.16 Regras de custo CLT (01/12/2026, sw v506)
+
+- **Hora extra** = `he_pct` × salário, só com a marca na pessoa e salário ≤ `he_teto` (saíram as horas a 60%/100%). **Encargos** incidem sobre
+  salário + adicional + HE + 13º + férias. **Benefícios** ganharam `vale_natalino`; o transporte é `transporte_novo` para quem entra a partir de jan/27.
+- **Acordo coletivo:** de `acordo_mes` (aaaamm) em diante o custo mensal CLT (sem uniforme/EPI) sobe `acordo_pct`. **Desligamento** = último mês com
+  custo: multa do FGTS (`fgts_pct` × dias/30 × `multa_fgts`) + aviso prévio (30 dias + 3 por ano completo, máx. 90), sem reajuste. PJ e estágio não mudam.
+- `moMes(c, i)` é o custo da pessoa no mês; `custoMO().total` continua sendo o mês-base (painel, card). Excel: coluna "Multa FGTS + aviso" e o reajuste na
+  fórmula de cada mês (o mês de início do acordo fica fixo no arquivo).
+- Fora da tela e do Excel, por não entrarem no cálculo: `he60_*`, `he100_*`, `cesta_basica`, `enc_aprendiz`. Valores só no banco.
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 
