@@ -1,9 +1,45 @@
 -- Gestão Financeira (Custos), etapa 2b: consultas das telas e acesso (2026-11-30).
 -- Rodar DEPOIS de migracao_fin_carga.sql e migracao_fin_bi_motor.sql.
--- Acesso "ver" (decisão de 01/12/2026, "por enquanto"): quem é APROVADOR 2 de alguém ativo, automaticamente, sem marcar
--- ninguém. Admin e quem sobe arquivos (marcado pelo admin) também veem.
+-- Acesso "ver" (decisões de 01/12/2026, "por enquanto"), automático, sem marcar ninguém:
+--   • quem é APROVADOR 2 de alguém ativo;
+--   • quem é RESPONSÁVEL por alguma conta no Plano de Contas carregado (coluna Coordenação).
+-- Admin e quem sobe arquivos (marcado pelo admin) também veem. Todos veem as telas completas.
 -- Mão de Obra (Desc. Nível 4 = 'Mão de Obra' no Plano de Contas) NUNCA sai linha a linha: vem somada, sem credor,
 -- histórico, título ou documento. Pode rodar mais de uma vez.
+-- Plano de Contas ativo (uma linha por código de nível 4). Responsável = coluna Coordenação (como no BI).
+create or replace function "20 - financeiro".plano()
+returns table (n4 bigint, chave bigint, n1j text, n2j text, n3j text, n4j text, d4 text, resp text, mo boolean)
+language sql stable set search_path to 'public' as $$
+  select distinct on ("20 - financeiro".codigo(l.d ->> 'nivel 4'))
+         "20 - financeiro".codigo(l.d ->> 'nivel 4'), "20 - financeiro".codigo(l.d ->> 'Chave'),
+         (l.d ->> 'nivel 1') || ' - ' || (l.d ->> 'Desc. Nível 1'), (l.d ->> 'nivel 2') || ' - ' || (l.d ->> 'Desc. Nível 2'),
+         (l.d ->> 'nivel 3') || ' - ' || (l.d ->> 'Desc. Nível 3'), (l.d ->> 'nivel 4') || ' - ' || (l.d ->> 'Desc. Nível 4'),
+         l.d ->> 'Desc. Nível 4', l.d ->> 'Coordenação',
+         lower(btrim(coalesce(l.d ->> 'Desc. Nível 4', ''))) = 'mão de obra'
+    from "20 - financeiro".linhas('plano') l where "20 - financeiro".codigo(l.d ->> 'nivel 4') is not null
+   order by 1, l.n
+$$;
+
+-- O plano traz o nome curto ('Heron Lima'); a conta tem o nome completo ('Heron dos Santos Lima'). Casa quando o primeiro
+-- nome é igual e todas as palavras do plano estão no nome da conta, sem diferenciar acento. Só vale se o nome do plano
+-- apontar para UMA conta ativa: se servir para duas, não libera nenhuma.
+create or replace function "20 - financeiro".fin_palavras(t text) returns text[]
+language sql immutable as $$
+  select regexp_split_to_array(translate(lower(btrim(coalesce(t, ''))), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '\s+')
+$$;
+create or replace function "20 - financeiro".fin_responsaveis() returns setof uuid
+language sql stable security definer set search_path to 'public' as $$
+  with nomes as (
+    select distinct "20 - financeiro".fin_palavras(pl.resp) w from "20 - financeiro".plano() pl where btrim(coalesce(pl.resp, '')) not in ('', '(a definir)')
+  ), contas as materialized (
+    select a.id, "20 - financeiro".fin_palavras(a.nome) w from public.perfil a where a.ativo and a.nome is not null
+  ), pares as (
+    select n.w nome, c.id, count(*) over (partition by n.w) q from nomes n join contas c on c.w[1] = n.w[1] and c.w @> n.w
+     where cardinality(n.w) >= 2
+  )
+  select distinct id from pares where q = 1
+$$;
+
 create or replace function "20 - financeiro".fin_aprovador2(p_uid uuid) returns boolean
 language sql stable security definer set search_path to 'public' as $$
   select exists (select 1 from public.perfil s where s.ativo and s.id <> p_uid and s.aprovador2_uuid = p_uid)
@@ -11,7 +47,8 @@ $$;
 create or replace function "20 - financeiro".fin_bi_pode(p_uid uuid) returns boolean
 language sql stable security definer set search_path to 'public' as $$
   select exists (select 1 from public.perfil p where p.id = p_uid and p.ativo
-    and (p.funcao = 'admin' or p.fin_carga_acesso or "20 - financeiro".fin_aprovador2(p.id)))
+    and (p.funcao = 'admin' or p.fin_carga_acesso or "20 - financeiro".fin_aprovador2(p.id)
+         or p.id in (select "20 - financeiro".fin_responsaveis())))
 $$;
 
 create or replace function public.app_fin_acesso()
@@ -26,7 +63,8 @@ returns jsonb language plpgsql stable security definer set search_path to 'publi
 begin
   if not exists (select 1 from public.perfil where id = auth.uid() and ativo and funcao = 'admin') then raise exception 'sem permissão'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', coalesce(p.nome, p.email), 'email', p.email, 'funcao', p.funcao,
-      'cargo', c.nome, 'ap2', "20 - financeiro".fin_aprovador2(p.id), 'ver', "20 - financeiro".fin_bi_pode(p.id),
+      'cargo', c.nome, 'ap2', "20 - financeiro".fin_aprovador2(p.id), 'resp', p.id in (select "20 - financeiro".fin_responsaveis()),
+      'ver', "20 - financeiro".fin_bi_pode(p.id),
       'carregar', p.fin_carga_acesso, 'admin', p.funcao = 'admin')
       order by "20 - financeiro".fin_bi_pode(p.id) desc, lower(coalesce(p.nome, p.email)))
     from public.perfil p left join "9 - suprimentos".sup_cargo c on c.id = p.cargo_id where p.ativo), '[]'::jsonb);
@@ -40,20 +78,6 @@ begin
   update public.perfil set fin_carga_acesso = coalesce(p_carregar, false) where id = p_uuid;
   if not found then raise exception 'usuário não encontrado'; end if;
 end $$;
-
--- Plano de Contas ativo (uma linha por código de nível 4). Responsável = coluna Coordenação (como no BI).
-create or replace function "20 - financeiro".plano()
-returns table (n4 bigint, chave bigint, n1j text, n2j text, n3j text, n4j text, d4 text, resp text, mo boolean)
-language sql stable set search_path to 'public' as $$
-  select distinct on ("20 - financeiro".codigo(l.d ->> 'nivel 4'))
-         "20 - financeiro".codigo(l.d ->> 'nivel 4'), "20 - financeiro".codigo(l.d ->> 'Chave'),
-         (l.d ->> 'nivel 1') || ' - ' || (l.d ->> 'Desc. Nível 1'), (l.d ->> 'nivel 2') || ' - ' || (l.d ->> 'Desc. Nível 2'),
-         (l.d ->> 'nivel 3') || ' - ' || (l.d ->> 'Desc. Nível 3'), (l.d ->> 'nivel 4') || ' - ' || (l.d ->> 'Desc. Nível 4'),
-         l.d ->> 'Desc. Nível 4', l.d ->> 'Coordenação',
-         lower(btrim(coalesce(l.d ->> 'Desc. Nível 4', ''))) = 'mão de obra'
-    from "20 - financeiro".linhas('plano') l where "20 - financeiro".codigo(l.d ->> 'nivel 4') is not null
-   order by 1, l.n
-$$;
 
 -- Tudo o que as 4 telas usam. Linhas em formato de lista para o pacote ficar leve:
 --   orc: [empresa, n4, mês, valor]
@@ -114,7 +138,7 @@ begin
   return r;
 end $$;
 
-revoke all on function "20 - financeiro".fin_aprovador2(uuid), "20 - financeiro".fin_bi_pode(uuid), "20 - financeiro".plano() from public, anon, authenticated;
+revoke all on function "20 - financeiro".fin_aprovador2(uuid), "20 - financeiro".fin_palavras(text), "20 - financeiro".fin_responsaveis(), "20 - financeiro".fin_bi_pode(uuid), "20 - financeiro".plano() from public, anon, authenticated;
 revoke all on function public.app_fin_acesso(), public.app_fin_acesso_listar(), public.app_fin_acesso_set(uuid, boolean, boolean),
   public.app_fin_bi(), public.app_fin_bi_det() from public, anon;
 grant execute on function public.app_fin_acesso(), public.app_fin_acesso_listar(), public.app_fin_acesso_set(uuid, boolean, boolean),
