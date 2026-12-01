@@ -5487,3 +5487,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Na inspeção, item **Não conforme** marcado **Corrigida na hora** ganha o campo **Foto da resolução** (opcional; câmera ou galeria). Grava em `sst_inspecao_item.trat_foto`.
 - No detalhe da gestão as fotos aparecem legendadas: **Não conformidade** e **Resolução**.
 - Aplicar o SQL **antes** de publicar o app.
+
+### Calendário do Consolidador mais leve (26/11/2026, `docs/migracao_fisc_mes_leve.sql`)
+
+- `app_fisc_mes` calcula o hash direto de `fisc_execucoes` do mês, sem o acumulado de loggers. **Já aplicado em produção** (conferido em 30/11: corpo igual ao arquivo). Se a fórmula de hash de `fisc_linhas` mudar, mudar lá também.
+
+## 32. Projetos — exceção por pessoa na permissão de Obras (`docs/migracao_proj_obras_excecao.sql`, 2026-12-01)
+
+- A permissão de Obras é por cargo. `perfil.proj_obras_acesso` libera uma pessoa **sem mudar o cargo**; é a permissão de Obras completa (VCA e HDD, os dois consórcios). Os avisos de grupo continuam só por cargo.
+- **Já aplicado em produção** em 01/12/2026 (16 → 17 pessoas com acesso). A marca de cada pessoa é feita no banco; não há tela.
+- Se `migracao_proj_pipeline.sql` for rodada de novo, rodar em seguida este arquivo e `migracao_proj_obras_assistente_eng.sql`.
