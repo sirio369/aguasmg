@@ -208,6 +208,10 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 .pjleg{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:11px;color:var(--mut)}
 .pjleg span{display:inline-flex;align-items:center;gap:5px}
 .pjleg i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.pjmapl{height:78vh;min-height:560px;border-radius:12px;overflow:hidden;border:1px solid var(--line)}   /* alto o bastante p/ o popup completo caber */
+.pjmapl.cheio{position:fixed!important;inset:0;z-index:1500;width:auto;height:auto;min-height:0;border:0;border-radius:0}
+.pjmapl.cheio .leaflet-top{top:env(safe-area-inset-top)} .pjmapl.cheio .leaflet-bottom{bottom:env(safe-area-inset-bottom)}
+body.pjcheio{overflow:hidden}
 .pjponta{background:none;border:0}
 .pjpop{min-width:190px;font-size:12.5px;line-height:1.4} .pjpop .tp{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mut)}
 .pjpop h4{margin:2px 0 3px;font-size:14px}
@@ -2306,7 +2310,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
     <div class="pjseg" id="pjSeg"><button data-v="mapa" class="sel">🗺️ Mapa</button><button data-v="lista">☰ Lista</button></div>
     <div id="pjCount" class="pjcount"></div>
     <div id="pjMapaWrap">
-      <div id="pjMapaL" style="height:46vh;min-height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--line)"></div>
+      <div id="pjMapaL" class="pjmapl"></div>
       <div id="pjLeg" class="pjleg"></div>
     </div>
     <div id="pjLista" hidden style="margin-top:6px"></div>
@@ -2339,7 +2343,7 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
     <div class="pjseg" id="pjSupSeg"><button data-v="mapa" class="sel">🗺️ Mapa</button><button data-v="lista">☰ Lista</button></div>
     <div id="pjSupCount" class="pjcount"></div>
     <div id="pjSupMapaWrap">
-      <div id="pjSupMapaL" style="height:46vh;min-height:280px;border-radius:12px;overflow:hidden;border:1px solid var(--line)"></div>
+      <div id="pjSupMapaL" class="pjmapl"></div>
       <div id="pjSupLeg" class="pjleg"></div>
     </div>
     <div id="pjSupLista" hidden style="margin-top:6px"></div>
@@ -2977,7 +2981,8 @@ function terceiroPode(id){ return TERCEIRO_EXEC.includes(id)||id.startsWith('pro
 // guardado no aparelho para continuar valendo sem internet e não piscar os outros módulos antes do app_me responder
 function terceiroOnly(on,almox){ document.body.classList.toggle('terceiro-only',on); document.body.classList.toggle('terceiro-almox',!!(on&&almox)); try{ on?localStorage.setItem('ah_terceiro',almox?'almox':'1'):localStorage.removeItem('ah_terceiro'); }catch(_){} }
 const FISCAL_TELAS=['home','fisc','fiscv','fiscv_rel','cadastro','biblioteca','notificacoes'];
-function irPara(id){
+function irPara(id){ if(document.body.classList.contains('pjcheio')) pjMapSai();   // mapa de Projetos em tela cheia não sobrevive à troca de tela
+ 
   if(ME&&ME.is_fiscal){ if(!FISCAL_TELAS.includes(id)) id='home'; if(id==='fisc') id='fiscv'; }
   else if(ehTerceiro()&&!terceiroPode(id)){ if(id!=='home') toast('Esse módulo não está disponível para terceiros.'); id='home'; }
   if(id==='fiscv'){ fscModo('fisc'); id='fisc'; } else if(id==='fisc') fscModo('cons');
@@ -3683,17 +3688,35 @@ function pjMapSel(M,iv,E,ll,dest,real){ const map=M.map; pjMapDesel(M);
     real.setStyle({weight:8,opacity:1}); real.bringToFront(); }
   else { M.hl=L.circleMarker(iv.ll,{radius:14,color:'#102a43',weight:3,fillColor:'#fff',fillOpacity:.85,interactive:false}).addTo(map); real.setRadius(9); real.bringToFront(); }
   M.selId=iv.id; M.selLy=real; if(real.closeTooltip) real.closeTooltip();
-  M.pop=L.popup({maxWidth:300,minWidth:230,autoPanPadding:[20,20]}).setLatLng(ll).setContent(html); M.pop.openOn(map);   // M.pop antes do openOn: o close do popup anterior não apaga este destaque
-  const pe=M.pop.getElement(), a=pe&&pe.querySelector('[data-pjpopabre]');   // do próprio popup (o anterior ainda pode estar sumindo no DOM)
-  if(a) a.onclick=()=>{ map.closePopup(); E.open(iv.id); };
+  M.pop=L.popup(pjPopOpt(map)).setLatLng(ll).setContent(html); M.pop.openOn(map);   // M.pop antes do openOn: o close do popup anterior não apaga este destaque
+  const pe=M.pop.getElement();   // no contêiner do próprio popup: o anterior ainda pode estar sumindo no DOM e o update() (tela cheia) refaz o conteúdo
+  if(pe) pe.onclick=e=>{ if(!e.target.closest('[data-pjpopabre]')) return; map.closePopup(); pjMapCheio(M,false); E.open(iv.id); };
 }
+// altura útil do popup: o que cabe no mapa (folga p/ margens do autopan e o bico); acima disso rola por dentro
+// e largura/margens p/ não ficar cortado nem por baixo dos botões: mapa estreito (celular) → abaixo deles; largo → ao lado
+const pjPopOpt=map=>{ const s=map.getSize(), est=s.x<480, topo=est?92:16;
+  return {minWidth:Math.min(230,s.x-70),maxWidth:Math.min(300,s.x-70),maxHeight:Math.max(200,s.y-topo-64),autoPanPaddingTopLeft:[est?8:56,topo],autoPanPaddingBottomRight:[est?8:56,10]}; };
+// expande o mapa p/ a janela inteira / volta ao normal (mesmo botão; Esc e sair da tela também recolhem). O mapa segue no mesmo centro
+function pjMapCheio(M,on){ const el=M.map.getContainer(); on=!!on; if(el.classList.contains('cheio')===on) return;
+  el.classList.toggle('cheio',on); document.body.classList.toggle('pjcheio',on);
+  const b=M.btn; b.textContent=on?'✕':'⛶'; b.title=on?'Voltar ao tamanho normal':'Expandir o mapa na tela toda'; b.setAttribute('aria-label',b.title); b.setAttribute('aria-pressed',on);
+  M.map.invalidateSize({animate:false}); if(M.pop){ Object.assign(M.pop.options,pjPopOpt(M.map)); M.pop.update(); }
+  if(!on) el.scrollIntoView({block:'nearest'}); }
+function pjMapCheioBtn(M){
+  const C=L.Control.extend({options:{position:'topright'},onAdd:()=>{ const b=M.btn=L.DomUtil.create('button','map-cheio-toggle');
+    b.type='button'; b.textContent='⛶'; b.title='Expandir o mapa na tela toda'; b.setAttribute('aria-label',b.title);
+    b.style.cssText='width:34px;height:34px;padding:0;font-size:18px;line-height:32px;text-align:center;background:#fff;color:#222;border:1px solid #bbb;border-radius:6px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)';
+    L.DomEvent.disableClickPropagation(b); b.onclick=()=>pjMapCheio(M,!M.map.getContainer().classList.contains('cheio')); return b; }});
+  new C().addTo(M.map); }
+const pjMapSai=()=>Object.values(pjMaps).forEach(M=>pjMapCheio(M,false));
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&document.body.classList.contains('pjcheio')) pjMapSai(); });
 function pjMapDesel(M){ M.pop=null; if(M.hl){ M.map.removeLayer(M.hl); M.hl=null; }
   if(M.selLy){ if(M.selLy.setRadius) M.selLy.setRadius(6); else M.selLy.setStyle({weight:5,opacity:.95}); }
   M.selId=null; M.selLy=null; }
 function pjRenderMap(ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx];
   const el=$('#'+E.mapEl); if(!el||!window.L) return;
   let M=pjMaps[ctx];
-  if(!M){ el.innerHTML=''; const map=L.map(el); mapAddCamadaBase(map); map.setView([-19.94,-44.1],11); M=pjMaps[ctx]={map,layer:L.layerGroup().addTo(map),ends:L.layerGroup()}; map.on('zoomend',()=>pjPontasZoom(M));
+  if(!M){ el.innerHTML=''; const map=L.map(el); mapAddCamadaBase(map); map.setView([-19.94,-44.1],11); M=pjMaps[ctx]={map,layer:L.layerGroup().addTo(map),ends:L.layerGroup()}; pjMapCheioBtn(M); map.on('zoomend',()=>pjPontasZoom(M));
     map.on('popupclose',e=>{ if(e.popup===M.pop) pjMapDesel(M); }); }
   const map=M.map, layer=M.layer, ends=M.ends; map.closePopup(); pjMapDesel(M); layer.clearLayers(); ends.clearLayers();
   // camada de DMCs (contexto, embaixo; respeita consórcio; o DMC filtrado fica destacado). NÃO entra no fitBounds
