@@ -2887,6 +2887,8 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     largura/altura/margens calculadas do tamanho do mapa (`pjPopOpt`; no celular abre abaixo dos botões; rola por dentro se passar). Botão **⛶ / ✕** (`pjMapCheioBtn`, canto superior
     direito, sob o 🛰️) expande para a janela toda (`.pjmapl.cheio`, fixed, z 1500; não usa a Fullscreen API, que falha no
     iPhone) e volta; Esc, "Abrir trecho" e `irPara` também recolhem (`pjMapSai`). Vale em Obras e na Engenharia (mesmo `pjRenderMap`).
+    **Diâmetro (2026-12-01, sw v510, `pjDnTxt`):** linha própria "Diâmetro" no popup e no cabeçalho (`pjSpecs`, em `projeto_det` e
+    `projeto_cfg`), vinda do `dn` do cadastro; sempre aparece — sem dado mostra "não informado". Material virou linha/rótulo à parte.
   - **Etapas (`pjEtapasHtml(iv,ctx)` + `pjWireEtapas`):** fases 1–5 em acordeão (`details.pjfase`, abre a fase atual); cada
     etapa mostra ator, situação (`pjEtapaSit`), relógio/faixa, selo "pendência do legado", info (arquivo + folha, link,
     OS, comentário, justificativa) e histórico (eventos). Ações por permissão + etapa aberta: documento = **folha A0–A4**
