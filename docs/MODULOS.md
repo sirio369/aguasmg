@@ -5429,3 +5429,9 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Acesso:** só admin ou `perfil.fin_carga_acesso` (ninguém por padrão; ainda sem tela de ⚙️). **Nenhuma RPC devolve as linhas.**
   Quem vai **ver** o BI (decisão de 18/11: gestores) entra com as telas.
 - **A migração precisa ser aplicada** antes do merge.
+
+### QSMS campo — foto da resolução (2026-12-01, `docs/migracao_sst_foto_resolucao.sql`, sw v499)
+
+- Na inspeção, item **Não conforme** marcado **Corrigida na hora** ganha o campo **Foto da resolução** (opcional; câmera ou galeria). Grava em `sst_inspecao_item.trat_foto`.
+- No detalhe da gestão as fotos aparecem legendadas: **Não conformidade** e **Resolução**.
+- Aplicar o SQL **antes** de publicar o app.
