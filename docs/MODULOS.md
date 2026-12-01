@@ -5411,6 +5411,11 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - A escolha refaz só o ramo (`arrumaRamo`, card de cima parado) e empurra/aproxima os vizinhos; se sobrar card sobre card, organiza tudo
   (`tidy`). A linha lateral e o nome da equipe só aparecem quando os cards estão mesmo na mesma coluna (`colunasNoQuadro`).
 
+### 24.14 Barra enxuta (01/12/2026, sw v503)
+
+- Saíram da barra **+ Subordinado**, **Duplicar** e **Desligar**. Seguem por atalho: Tab (subordinado), Ctrl+D / Ctrl+C e Ctrl+V (cópia;
+  "Duplicar…" continua no painel) e clique na linha + Delete (quebra o vínculo, inclusive a linha de card de área).
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
