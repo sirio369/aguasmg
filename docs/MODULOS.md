@@ -2832,7 +2832,8 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (`app_proj_avanco_registrar`, `app_proj_etapa_enviar`, `app_proj_etapa_nao_aplica`, `app_proj_reaterro_*` conferem essas flags).
     A fase 1 continua como era (Engenharia edita até o Liberar; depois só item em correção).
   - **Continuam:** os papéis (Engenharia/Qualidade/3 cargos de Obras), o **Liberar exigindo os anexos da fase 1** (ele só manda o
-    pacote para a Qualidade), a **trava do ensaio de reaterro → recomposição** e "Concluída" só com tudo feito.
+    pacote para a Qualidade) e "Concluída" só com tudo feito. (A trava do ensaio de reaterro → recomposição saiu em
+    01/12/2026, v511.)
   - **Fase alcançada ≠ fase aberta:** status, `fase`, "com quem está", `exec_pendente` e os carimbos/avisos de "fase aberta"
     (`proj_fase_sync`) seguem a ordem do pipeline, agora em **`c->'chegou'`** (= o antigo `aberta`). Item de fase ainda não
     alcançada só entra na fila (`acionavel`) se estiver **aguardando aprovação ou em correção**; as pendências comuns só entram
@@ -2993,6 +2994,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   `SGX_INPUTS`). No banco, `vw_os_vinculo` ganhou o ramo projetos/**"OS da recomposição"** (ref = `kind:gid:rótulo do bloco`, via
   `proj_reat_blocos`; `estado_app='executada'` com recomposição 100%) com divergências próprias, e `app_sigos_os_corrigir` corrige
   dentro da árvore só no bloco do ref (helper `proj_rec_sgos_set`). A regra antiga de divergência de projetos ficou só para a OS da pré-obra.
+- **🔓 Ensaio de reaterro não trava mais a recomposição (2026-12-01, sw v511, `docs/migracao_proj_sem_trava_ensaio.sql`):** vale sobre
+  o que os itens v320/v322/v375 dizem de trava. O "＋ Lançar" da Recomposição aparece em qualquer estado do ensaio (inclusive reaterro
+  < 100%, aguardando e reprovado) e `app_proj_avanco_registrar`/`app_proj_estado_set` não conferem mais `proj_reaterro`. Continuam como
+  informação: a pergunta a Obras com o reaterro em 100%, a fila/prazo/resultado da Qualidade, "Reaterro refeito" e os avisos.
 - **"É necessário ensaio de compactação?" + ramais com reaterro (2026-11-13, sw v375, `docs/migracao_proj_reaterro_decisao.sql`):**
   em todo bloco Reaterro → Recomposição de pavimento, quando o reaterro chega a 100% o `pjReatBox` pergunta a Obras
   (`pjExecOk`) se precisa de ensaio: **Sim** → `app_proj_reaterro_decidir(p_necessita=true)` = pipeline de sempre (`aguardando` →

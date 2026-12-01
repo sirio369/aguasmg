@@ -3545,16 +3545,16 @@ function pjSave(iv){ if(!iv||iv.gid==null) return; const k=iv.kind+'|'+iv.gid; c
 // ---- log de avanço real ----
 let pjReatCur=[], pjReatOn=false;   // pedidos de ensaio de reaterro da intervenção corrente (app_proj_reaterro_listar); pjReatOn=false (banco sem a RPC/offline) não trava nada
 async function pjReatLoad(iv){ pjReatCur=[]; pjReatOn=false; if(!iv||iv.gid==null) return pjReatCur; try{ const {data,error}=await sb.rpc('app_proj_reaterro_listar',{p_kind:iv.kind,p_gid:iv.gid}); if(!error&&Array.isArray(data)){ pjReatCur=data; pjReatOn=true; } }catch(_){} return pjReatCur; }
-// bloco Reaterro → Recomposição de pavimento = grupo (ou a raiz, na VCA) com os dois %; sem ensaio aprovado (ou legado) a recomposição fica travada
+// bloco Reaterro → Recomposição de pavimento = grupo (ou a raiz, na VCA) com os dois %; desde 2026-12-01 o ensaio é só informativo (não trava o lançamento)
 function pjReatBloco(iv,node){ if(!pjReatOn||!iv||!node||node.k!=='%'||node.n!=='Recomposição de pavimento') return null;
   const pth=pjNodePath(iv.arv,node); if(!pth) return null; const gp=pth.slice(0,-1);
   let kids=iv.arv; for(const nm of gp){ const g=(kids||[]).find(x=>x.n===nm); kids=g&&g.f; }
   const rea=(kids||[]).find(x=>x.k==='%'&&/^Reaterro/i.test(x.n)); if(!rea||rea.ativo===false) return null;
   const rot=gp.join(' › '), key=gp.length?pjAvKey(iv.arv.find(n=>n.n===gp[0]),gp):'';
   const req=pjReatCur.find(r=>r.rotulo===rot)||pjReatCur.find(r=>r.bloco===key)||null;
-  return {rot,rea,rec:node,req,livre:!!(req&&['aprovado','legado','dispensado'].includes(req.status))}; }
+  return {rot,rea,rec:node,req}; }
 // caixa do ensaio de compactação embaixo da Recomposição de pavimento (projeto_det). Reaterro 100% → Obras responde
-// "É necessário ensaio de compactação?" (2026-11-13): Sim = pipeline do ensaio (Qualidade); Não = 'dispensado', recomposição liberada.
+// "É necessário ensaio de compactação?" (2026-11-13): Sim = pipeline do ensaio (Qualidade); Não = 'dispensado'. Nenhum dos estados trava a recomposição.
 function pjReatBox(rb){ const r=rb.req, h=((r&&r.hist)||[]).filter(e=>e.ev!=='pedido'&&e.ev!=='dispensado'), u=h.filter(e=>e.ev==='ensaio').pop(), hoje=pavDiaISO(Date.now()), pode=pjExecOk;
   if(r&&r.status==='legado') return '';
   if(r&&r.status==='dispensado'){ const dz=((r.hist||[]).filter(e=>e.ev==='dispensado').pop())||{};
@@ -3566,10 +3566,10 @@ function pjReatBox(rb){ const r=rb.req, h=((r&&r.hist)||[]).filter(e=>e.ev!=='pe
   else if(r&&r.status==='aguardando'){ const d=pavDias(r.status_em), b=pavBucket(d,sla); x=`<b style="color:#7c3aed">🧪 Aguardando o ensaio da Qualidade</b> · <span style="color:${b.c};font-weight:700">${b.lbl} · ${pavDiasTxt(d)}</span>${u?(' · '+(u.tentativa+1)+'º ensaio'):''}`; }
   else if(r&&r.status==='reprovado') x=`<b style="color:#d6336c">❌ Reaterro reprovado no ensaio ${u?u.tentativa:''}</b>${u?(' em '+pavFmtEm(u.em)+(u.obs?(' · “'+pavH(u.obs)+'”'):'')+' · '+pavLink(u.laudo,'📄 Laudo')):''}`
     +(pode?`<div style="display:flex;gap:6px;margin-top:6px;align-items:center"><span class="sub" style="font-size:12px;white-space:nowrap">Refeito em</span><input type="date" class="pjrfdt" value="${hoje}" max="${hoje}" min="${u?pavDiaISO(u.em):''}" style="flex:1;min-width:0;font-size:13px;padding:8px"/><button class="btn" data-reatref="${r.id}" style="width:auto;margin:0;padding:8px 12px;white-space:nowrap">Reaterro refeito</button></div>`:'');
-  else if((rb.rea.p||0)<100) x='🔒 Travada até o reaterro chegar a 100% (aí o responsável de obras diz se precisa de ensaio de compactação)';
+  else if((rb.rea.p||0)<100) return '';   // a pergunta do ensaio só aparece com o reaterro em 100%
   else x=pode
-    ? `<b>Reaterro concluído — é necessário ensaio de compactação?</b><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-reatdec="${pavH(rb.rot)}" data-v="1" style="flex:1;margin:0">🧪 Sim — pedir à Qualidade</button><button class="btn ghost" data-reatdec="${pavH(rb.rot)}" data-v="0" style="flex:1;margin:0">Não — liberar a pavimentação</button></div>`
-    : '🔒 Travada até o responsável de obras dizer se o reaterro precisa de ensaio de compactação';
+    ? `<b>Reaterro concluído — é necessário ensaio de compactação?</b><div style="display:flex;gap:8px;margin-top:8px"><button class="btn" data-reatdec="${pavH(rb.rot)}" data-v="1" style="flex:1;margin:0">🧪 Sim — pedir à Qualidade</button><button class="btn ghost" data-reatdec="${pavH(rb.rot)}" data-v="0" style="flex:1;margin:0">Não — dispensar o ensaio</button></div>`
+    : '🧪 Falta o responsável de obras dizer se o reaterro precisa de ensaio de compactação';
   return `<div class="pjreat">${x}${pavReatHistHtml(h)}</div>`; }
 const pjReatAlt=(rot,v,txt)=>`<button type="button" data-reatdec="${pavH(rot)}" data-v="${v}" style="all:unset;cursor:pointer;color:var(--acc);font-size:12px;text-decoration:underline">${txt}</button>`;
 let pjAvancosCur={};   // chave -> [entradas] da intervenção corrente (para o histórico por etapa); chave = etapa de topo (c) + resto do caminho
@@ -4593,7 +4593,7 @@ function pjNodeHtml(node){
   // toggle "No escopo?" em cfg: para toda atividade (grupo) e toda subatividade mensurável (%/m)
   const tog=(cfg&&(isG||t==='%'||t==='m'))
     ? `<span class="pjsw sm ${inact?'':'on'} ${togEdit?'':'dis'}" ${togEdit?`data-toggle="${rid}"`:''} title="${advTog?'Tem lançamento — não pode sair do escopo':'No escopo?'}"></span>${(editar&&advTog)?'<span class="pjfroz" title="Congelado: já tem lançamento">🔒</span>':''}` : '';
-  let right='', trava=false; const rb=(pjMode==='campo'&&!isG&&t==='%'&&!inact)?pjReatBloco(pjCurIv(),node):null;
+  let right=''; const rb=(pjMode==='campo'&&!isG&&t==='%'&&!inact)?pjReatBloco(pjCurIv(),node):null;
   if(t==='reg'){
     right = cfg
       ? `<span class="pjregv mut">${node.v&&node.v!=='—'?node.v:'• campo'}</span>`
@@ -4606,9 +4606,9 @@ function pjNodeHtml(node){
       ? `<select class="pjselc" ${(editar||valaEd)?`data-sel="${rid}"`:'disabled'}><option value=""${node.v?'':' selected'}>— escolher —</option>${opts.map(o=>`<option${o===node.v?' selected':''}>${o}</option>`).join('')}</select>`
       : `<span class="pjregv">${node.v||'(não definido)'}</span>`;
   } else if(p!=null){const over=t==='m'&&(node.exec||0)>(node.meta||0),done=p>=100;
-    if(rb&&!rb.livre) trava=true;   // % limitado a 100; metro acima da meta ganha selo
+    // % limitado a 100; metro acima da meta ganha selo
     right=`<div class="pjnb"><div class="pjbar ${done?'ok':''}"><i style="width:${Math.min(p,100)}%"></i></div></div><div class="pjnp ${done?'dn':''}">${p}%</div>`;
-    if(pjMode==='campo'&&!isG&&(t==='%'||t==='m')&&!inact&&pjExecOk&&!trava) right+=`<button class="pjgo" data-go="${rid}">＋ Lançar</button>`;
+    if(pjMode==='campo'&&!isG&&(t==='%'||t==='m')&&!inact&&pjExecOk) right+=`<button class="pjgo" data-go="${rid}">＋ Lançar</button>`;
   } else right=`<div class="pjnb"></div><div class="pjnp"></div>`;
   if(isG) right+=`<button class="pjgo det" data-detbtn="${rid}">Detalhes</button>`;
   right+=tog;
@@ -4650,7 +4650,7 @@ function pjNodeHtml(node){
     }
     h+=`<div class="pjdetpanel" id="${rid}D" hidden>${ctl}<div class="pjchildren">${node.f.map(pjNodeHtml).join('')}</div></div>`;
   }
-  if(pjMode==='campo'&&!isG&&(t==='%'||t==='m')&&!inact&&pjExecOk&&!trava){
+  if(pjMode==='campo'&&!isG&&(t==='%'||t==='m')&&!inact&&pjExecOk){
     const cur=t==='m'?(node.exec||0):(node.p||0);
     const _iv=pjCurIv(), ents=(_iv?pjAvancosCur[pjNodeKey(_iv,node)]:null)||[], pux=pjIsPux(_iv,node);
     const rows=ents.length
@@ -4739,14 +4739,14 @@ function pjWireTree(d,rerender){
     }catch(e){ toast('Erro ao lançar: '+(e.message||e)); }
     finally{ b.disabled=false; }
   });
-  // "É necessário ensaio de compactação?" — Sim pede o ensaio à Qualidade; Não dispensa e libera a recomposição
+  // "É necessário ensaio de compactação?" — Sim pede o ensaio à Qualidade; Não dispensa (informativo: a recomposição não depende disso)
   d.querySelectorAll('[data-reatdec]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const iv=pjCurIv(); if(!iv) return; const sim=b.dataset.v==='1', rot=b.dataset.reatdec;
-    if(!sim&&!confirm('Dispensar o ensaio de compactação de "'+(rot||'Vala da rede')+'"? A recomposição de pavimento fica liberada.')) return;
+    if(!sim&&!confirm('Dispensar o ensaio de compactação de "'+(rot||'Vala da rede')+'"?')) return;
     b.disabled=true;
     try{ const k=iv.kind+'|'+iv.gid; if(pjSaveT[k]){ clearTimeout(pjSaveT[k]); delete pjSaveT[k]; await pjSaveNow(iv); }   // o servidor confere o reaterro 100% na árvore gravada
       const g=(gps&&gps.acc<=50)?gps:null;
       const {error}=await sb.rpc('app_proj_reaterro_decidir',{p_kind:iv.kind,p_gid:iv.gid,p_bloco_caminho:rot,p_necessita:sim,p_lat:g?g.lat:null,p_lon:g?g.lon:null,p_precisao:g?Math.round(g.acc*10)/10:null});
-      if(error) throw error; toast(sim?'✓ Ensaio pedido à Qualidade':'✓ Ensaio dispensado — recomposição liberada'); const k2=pjSnapOpen(d); await pjReatLoad(iv); rerender(k2); }
+      if(error) throw error; toast(sim?'✓ Ensaio pedido à Qualidade':'✓ Ensaio dispensado'); const k2=pjSnapOpen(d); await pjReatLoad(iv); rerender(k2); }
     catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
   d.querySelectorAll('[data-reatref]').forEach(b=>b.onclick=async e=>{ e.stopPropagation(); const iv=pjCurIv(), dt=((b.parentElement.querySelector('.pjrfdt'))||{}).value; if(!iv) return; if(!dt) return toast('Informe o dia em que o reaterro foi refeito');
     if(!confirm('Reaterro refeito em '+pavFmtDia(dt)+'? O bloco volta para a fila de ensaio da Qualidade.')) return; b.disabled=true;
