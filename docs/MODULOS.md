@@ -2755,7 +2755,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   com a execução em 100%). Tipos do pipeline (`vw_iv.tipo`): linha `HDD`→`hdd`, outras linhas→`vca`, ponto
   `VRP`→`vrp`, `Valvula`/`Registro`→`registro`, `Macromedidor`→`macro`.
   - **Atores:** Engenharia = admin/`proj_sup_acesso` (`proj_eng_pode`) · Qualidade = `pav_qualidade_pode` (a mesma do
-    ensaio de reaterro) · **Obras = admin ou cargo Supervisor de Produção / Coordenador de Serviços / Gestor de Obras**
+    ensaio de reaterro) · **Obras = admin ou cargo Supervisor de Produção / Coordenador de Serviços / Gestor de Obras / Assistente de Engenharia** (este último desde 12/11/2026, sw v373, migração `proj_obras_cargos_assistente_eng`)
     (`proj_obras_pode`, `app_me.proj_obras`). Quem não é ator só consulta.
   - **Tabelas novas (schema 13, RLS deny-all):** `etapa_modelo` (etapas por tipo: fase, ator, natureza
     doc|aprovacao|link|os|avanco|ensaio, `aprova`, `pede_folha`, `padrao_ativo`, **`prazo_aten`/`prazo_atraso`** em
@@ -5099,6 +5099,7 @@ Este é o 1º BI migrado depois do QSMS. O PR-A traz só o banco (função/tabel
 - **⚠ Valor evitado:** a regra do Power BI só protege a *menor proposta* (≤ R$ 10 mi), não o preço médio. A cotação **4862** (Serviços de obra, ZA1004) tem uma proposta com média de **R$ 468 mi** e sozinha responde por R$ 467 mi dos R$ 476,8 mi do cartão; sem ela o valor evitado é ≈ R$ 9 mi. É provável erro de digitação no SIENGE (como a cotação 4676). Regra mantida igual ao BI até a usuária decidir (ver MODULOS §23 PR-A).
 **PR-D (2026-11-19, sw v433, `docs/migracao_sup_estoque.sql`) — Estoque dentro da Gestão de Suprimentos:**
 - **Carga "Posições de Estoque Atual"** (4º campo da tela Cargas): 1 arquivo = 1 obra numa data (a obra e o horário vêm do cabeçalho e do rodapé do relatório; só 430/440). Reaproveita `app_sup_carga_iniciar/_lote/_finalizar/_falha` (agora com o tipo `estoque`; funções recriadas em `migracao_sup_estoque.sql`) + `app_sup_estoque_posicao` (cabeçalho). **Mesma obra no mesmo dia: a exportação nova substitui a anterior** (regra do BI); **dias diferentes ficam de histórico** e os números principais usam a posição **mais recente** de cada obra. Aviso se a soma dos itens difere do "Total da obra" do relatório.
+  - **Relatório bruto por empresa (30/11/2026):** o SIENGE também emite sem a linha "Obra". Nesse caso a obra vem da empresa (11 → 430, 12 → 440) e o total é o "Total da empresa". É recusado: arquivo com mais de uma empresa, empresa diferente de 11/12 ou soma dos itens fora do total (tolerância de R$ 0,05 por item).
 - **Tabelas:** `sup_estoque_posicao`, `sup_estoque_item` (app-only). **Views:** `sup_bi_estoque` (itens + Classe ABC por obra, participação, pendências, "Mais Recente"), `sup_bi_estoque_posicoes`. RPC `app_sup_bi_estoque()`.
 - **Telas:** na Gestão de Suprimentos aparece o seletor **📦 Compras | 🏬 Estoque**. Estoque = 4 páginas do Power BI: Visão Geral (cartões, valor por consórcio, valor por família, matriz consórcio › grupo › família), Concentração e Obras (curva ABC, insumos nas duas obras com diferença de custo médio, valor por família AI × EH, top 10 insumos), Itens (detalhe + Excel) e Qualidade dos Dados (posições carregadas, diferença vs relatório, pendências). Filtros: consórcio, grupo, família, insumo (busca) e data da posição.
 - **Validação (arquivos SIENGE de 26/10/2026, PostgreSQL + as mesmas funções do app):** R$ 352.695,10 · 363 itens (AI 173 / R$ 195.940,11; EH 190 / R$ 156.754,99) · 246 insumos · 117 nas duas obras · classe A 39 + 54 = 93 · diferença vs relatório R$ 0,01 por obra — tudo igual ao Power BI Estoque. Testes: reenviar a mesma obra no mesmo dia substitui; dia novo vira histórico e passa a ser o "mais recente".
@@ -5442,6 +5443,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   o "Mão de Obra" da pessoa. Só muda a classificação: os totais são os mesmos.
 
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
+**Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
 - **Fonte:** `public.perfil`; superior = **Aprovador 1**. Entram os ativos; terceiro e a conta de teste ficam fora. `app_estrutura()` devolve só nome, cargo, área, consórcio e superior.
@@ -5466,10 +5468,76 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Só a carga** (pedido da usuária); as telas do BI de Custos vêm depois. Auxiliar › Carga dos BIs › **Custos (Financeiro)** (`fin_carga`).
 - **6 campos:** Extrato, Consulta de Parcelas, Plano de Contas, Orçamento Consolidado, Orçamento Detalhado e Apropriações Manuais.
+- **Extrato bruto (30/11/2026):** o campo aceita o relatório "Extrato" exportado do SIENGE, sem tratamento (blocos por conta; `FIN_P` monta a mesma tabela da aba `Lancamentos`). Só passa se bater com cada "Total" de conta, cada "Total da empresa" e o "Total do grupo de empresa" (tolerância de meio centavo); arquivo incompleto é recusado antes de qualquer gravação. O `Extrato.xlsx` tratado continua aceito.
 - **Dados crus:** vão só as colunas que o Power Query do Custos 3.0 usa (`FIN_DEF`), sem transformação; linha sem a chave (ex.: total da
   planilha) fica de fora. Tabelas `"20 - financeiro".fin_carga` e `fin_linha` (jsonb, RLS sem policy).
 - **Conferência:** `app_fin_carga_finalizar` compara linhas e somas com o que o aparelho leu; se diferir, nada é trocado.
   Isso garante que o banco é igual ao arquivo; a comparação com as medidas do Custos 3.0 fica para a etapa das telas.
 - **Acesso:** só admin ou `perfil.fin_carga_acesso` (ninguém por padrão; ainda sem tela de ⚙️). **Nenhuma RPC devolve as linhas.**
   Quem vai **ver** o BI (decisão de 18/11: gestores) entra com as telas.
+- Migração **aplicada em produção em 30/11/2026**.
+
+## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
+
+- **Entradas:** módulo Almoxarifado › 📊 Indicadores, e tela BI. **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+- **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
+  Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
+- **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
+- **Acesso (`almox_bi_pode`):** admin; **Almoxarife** (função ou cargo); cargo que começa com Assistente, Supervisor, Coordenador, Engenheir-, Analista, Gestor ou Gerente; cargos de QSMS,
+  Segurança do Trabalho ou Qualidade; e quem é Aprovador 1 ou 2 de alguém. Sem CPF, e-mail, assinatura ou foto no retorno.
+- **Medidas:** quantidade só é somada dentro do mesmo item (unidades diferentes não se somam); nos demais casos conta linhas de entrega ou pedidos.
+- Migração **aplicada em produção em 30/11/2026**.
+
+## 29. Administração › Colaboradores e módulos do terceiro (2026-11-30)
+
+### Terceiro só com Execução e Fiscalização — `docs/migracao_terceiro_modulos.sql`
+- Terceiro = `perfil.modalidade = 'TERCEIRO'`; o `app_me` passa a devolver `terceiro` (a migração só acrescenta a chave na função que já está no banco).
+- **Exceção, por enquanto (30/11/2026):** quem já está com material em posse (saldo > 0 ou termo de equipamento aberto; EPI não conta) mantém só o **Almoxarifado** (`app_me.terceiro_almox`). Devolveu tudo, perde.
+- Vê o bloco **Execução** (com os mesmos gates de antes) e, se já tiver `fisc_acesso`, o bloco **Fiscalização** (que inclui Cadastro técnico e Biblioteca). Suporte, Em desenvolvimento e Administração somem. Admin e Fiscal não são afetados (o Fiscal segue a regra própria).
+- `irPara` e `supGoAct` barram as demais telas (inclusive por notificação). O estado fica no aparelho (`ah_terceiro`) para valer sem internet.
+- É uma trava de **telas**. As RPCs dos outros módulos continuam com as permissões que já tinham.
+
+### Módulo Administração (só admin) — telas `admin` e `admin_colab`
+- Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
+- **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
+- **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
+
+## 30. Gestão de Pessoas › Horas (ponto) — `docs/migracao_pessoas_horas.sql` (2026-11-30, sw v493)
+
+- Quinta aba do BI Gestão de Pessoas, com os dados do ponto que já está no app (não usa arquivo). Mesmas regras da Análise do ponto: ajuste **validado** vale sobre o Kairos, **sem terceiros**, dia parcial fora do percentual. Só recalcula o dia quando há ajuste validado (como a análise em produção; o `migracao_rh_analise_validados.sql` do repositório está desatualizado nesse ponto e leva aviso para não ser rodado).
+- Indicadores: pessoas com ponto, horas trabalhadas, horas extras, dias com mais de 2 h extras (CLT art. 59), **jornada sem marcação** (falta do Kairos ÷ jornada prevista), dias contados como falta, atrasos e DSR descontado; por área, gestor, mês e pessoa, com Excel.
+- Filtros próprios (empresa, área, cargo, gestor, mês) pelo cadastro do app. Sem CPF, PIS, matrícula, marcações ou justificativa. Acesso igual ao do BI Gestão de Pessoas.
+- **Não chamar de absenteísmo:** em 30/11/2026 os 526 dias com falta de novembro eram todos sem marcação e sem justificativa (84 só no feriado de 20/11). A tela avisa.
+- Conferido em produção (só leitura): os 13 totais de novembro iguais aos de `app_rh_analise`.
+- Banco de horas e adicional noturno **não** entram: em 30/11/2026 vinham zerados na base.
+
+## 31. Gestão Financeira — telas do núcleo (2026-11-30, sw v494)
+
+- **Telas** (`fin_bi`, entrada na tela BI): Visão Geral, Fluxo de Caixa, Contas a Pagar e Orçado × Realizado (detalhe do orçado e do realizado na própria página). Filtros: empresa, responsável (coluna **Coordenação** do Plano de Contas), área N3, conta N4 e período. Matrizes e listas com Excel.
+- **Motor** (`docs/migracao_fin_bi_motor.sql`): o Power Query do Custos 3.0 em SQL. **Consultas** (`docs/migracao_fin_bi_telas.sql`): `app_fin_bi`, `app_fin_bi_det`, acesso. Aplicar nesta ordem: `migracao_fin_carga` (já aplicado) → motor → telas.
+- **Mão de Obra** sai do banco somada (sem credor, histórico, título, documento ou descrição). Saída **sem item de orçamento** continua com histórico, como no BI.
+- **Pago** = saídas do extrato nas contas 130085736 e 130086177. Mês de contrato vira no dia 19 (âncora 19/07/2026).
+- **Acesso (01/12/2026, por enquanto):** ver = quem é **Aprovador 2** de alguém ativo **ou responsável** por alguma conta no Plano de Contas carregado (coluna Coordenação; casa pelo primeiro nome + todas as palavras, e só se apontar para uma única conta ativa), além de admin e quem sobe arquivos. Todos veem as telas completas. Os responsáveis só passam a valer depois de reenviar o Plano de Contas. A tela de acesso marca só quem sobe arquivos.
+- **Carga:** o Plano de Contas passa a gravar `Coordenação` — **reenviar o Plano de Contas** depois do merge; até lá o Responsável aparece como "(sem responsável)".
+- **Testes (30/11/2026), com os 6 arquivos do dia:** orçado 100.118.168,40 · pago 6.245.489,95 · a pagar 32.458.465,50; outubro/26: orçado 4.086.031,56 e pago 1.309.977,38 (mesmo pago que o Power BI mostrava em 10/11). Ainda falta comparar tela a tela com o Custos 3.0 atualizado.
+- **Fora desta etapa:** Previsão de Pagamento, Econômico, Verificação de Apropriações, Adiantamentos, Reembolsos e Fora das Contas.
+
 - **A migração precisa ser aplicada** antes do merge.
+
+### QSMS campo — foto da resolução (2026-12-01, `docs/migracao_sst_foto_resolucao.sql`, sw v499)
+
+- Na inspeção, item **Não conforme** marcado **Corrigida na hora** ganha o campo **Foto da resolução** (opcional; câmera ou galeria). Grava em `sst_inspecao_item.trat_foto`.
+- No detalhe da gestão as fotos aparecem legendadas: **Não conformidade** e **Resolução**.
+- Aplicar o SQL **antes** de publicar o app.
+
+### Calendário do Consolidador mais leve (26/11/2026, `docs/migracao_fisc_mes_leve.sql`)
+
+- `app_fisc_mes` calcula o hash direto de `fisc_execucoes` do mês, sem o acumulado de loggers. **Já aplicado em produção** (conferido em 30/11: corpo igual ao arquivo). Se a fórmula de hash de `fisc_linhas` mudar, mudar lá também.
+
+## 32. Projetos — exceção por pessoa na permissão de Obras (`docs/migracao_proj_obras_excecao.sql`, 2026-12-01)
+
+- A permissão de Obras é por cargo. `perfil.proj_obras_acesso` libera uma pessoa **sem mudar o cargo**; é a permissão de Obras completa (VCA e HDD, os dois consórcios). Os avisos de grupo continuam só por cargo.
+- **Já aplicado em produção** em 01/12/2026 (16 → 17 pessoas com acesso). A marca de cada pessoa é feita no banco; não há tela.
+- Se `migracao_proj_pipeline.sql` for rodada de novo, rodar em seguida este arquivo e `migracao_proj_obras_assistente_eng.sql`.
