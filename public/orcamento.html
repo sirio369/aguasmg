@@ -217,7 +217,18 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
   .it > :nth-child(3){grid-column-start:2}
   .it.hd{display:none}
 }
-@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+.overlay.busca{top:10px;left:10px;width:min(330px,calc(100% - 20px));flex-direction:column;align-items:stretch;gap:4px}
+.busca input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;box-shadow:var(--shadow)}
+.busca-l{max-height:min(320px,45vh);overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.busca-l[hidden]{display:none}
+.busca-l button{display:flex;gap:8px;width:100%;text-align:left;padding:7px 10px;border:0;border-radius:0;background:none;align-items:baseline;white-space:normal}
+.busca-l button.on,.busca-l button:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.busca-l .c{font-family:"IBM Plex Mono",monospace;font-size:12px;font-weight:600;color:var(--accent);flex:none}
+.busca-l .d{min-width:0;font-size:12.5px;line-height:1.3}
+.busca-l .z{padding:8px 10px;font-size:12.5px}
+.card.achado{z-index:3;animation:achado .8s ease-in-out 3}
+@keyframes achado{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--sel) 55%,transparent),var(--shadow)}}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}.card.achado{animation:none;outline:6px solid var(--sel)}}
 </style>
 </head>
 <body>
@@ -281,6 +292,10 @@ tr.rgrp td{font-weight:600;background:var(--surface-2);cursor:pointer;border-top
         <svg id="ink" xmlns="http://www.w3.org/2000/svg"></svg>
       </div>
       <div class="overlay hint">Duplo clique na caixa abre a ficha (perguntas da pessoa) · Ctrl+D duplica (Ctrl+C / Ctrl+V também) · clique na linha + Delete desfaz o vínculo · card de área é só visual (duplo clique renomeia) · arraste no fundo para selecionar várias · Ctrl+clique soma à seleção · Shift ao arrastar leva os subordinados · navegar: botão direito ou Espaço + arrastar · roda dá zoom · tudo é salvo na hora</div>
+      <div class="overlay busca" role="search">
+        <input id="buscaCard" type="search" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="buscaLista" aria-autocomplete="list" aria-label="Localizar pessoa no quadro por código, nome ou função" placeholder="Localizar: P-191, nome ou função (Ctrl+F)">
+        <div id="buscaLista" class="busca-l" role="listbox" aria-label="Pessoas encontradas" hidden></div>
+      </div>
       <div class="overlay zoom"><button id="zout" aria-label="Diminuir zoom">−</button><span id="zval">100%</span><button id="zin" aria-label="Aumentar zoom">+</button><button id="fit">Ajustar</button></div>
       <div id="empty" class="empty" hidden><div><h2>Nenhum organograma ainda</h2><p>Crie um organograma e lance as pessoas: cada caixa vira uma linha de Mão de Obra, com veículos, equipamentos e despesas ligados.</p><button id="emptyNew" class="primary">Criar organograma</button></div></div>
       <div id="marquee" hidden></div>
@@ -567,6 +582,39 @@ function fit(){
   view.tx = r.width / 2 - (b.x1 + b.x2) / 2 * view.s; view.ty = r.height / 2 - (b.y1 + b.y2) / 2 * view.s; applyView();
 }
 const centerWorld = () => { const r = board.getBoundingClientRect(); return {x:(r.width / 2 - view.tx) / view.s, y:(r.height / 2 - view.ty) / view.s}; };
+
+/* ================= localizar no quadro =================
+   Código (191, p191, "P 191", P-191), nome ou função, sem acento. Código exato vem primeiro; escolher leva a vista até o card,
+   seleciona e pisca. Só mexe na vista e na seleção: não grava nada. */
+let BUSCA = {l:[], i:0, total:0};
+const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function buscarPessoas(txt){
+  const q = semAc(txt).trim(); if (!q) return [];
+  const m = q.match(/^p?[\s\-.]*0*(\d+)$/), cod = m ? m[1] : null, pal = q.split(/\s+/);
+  return PES.map(p => {
+    const c = p.codigo ? String(p.codigo) : '', t = semAc(codP(p) + ' ' + (p.nome || 'A definir') + ' ' + (p.funcao || ''));
+    return {p, n: cod ? (c === cod ? 0 : c.startsWith(cod) ? 1 : 9) : pal.every(w => t.includes(w)) ? 2 : 9};
+  }).filter(x => x.n < 9).sort((a, b) => a.n - b.n || (a.p.codigo || 0) - (b.p.codigo || 0)).map(x => x.p);
+}
+function irParaCard(id){
+  const p = byId(PES, id); if (!p) return;
+  finishEdit(); if (tool !== 'select') setTool('select');
+  linkFrom = null; setSel([{kind:'node', id}]); render();
+  const r = board.getBoundingClientRect();
+  touched = true; view.s = Math.min(1.5, Math.max(1, view.s));
+  view.tx = r.width / 2 - (p.x + CARD_W / 2) * view.s; view.ty = r.height / 2 - (p.y + nodeH(p) / 2) * view.s; applyView();
+  const el = items.querySelector(`[data-node="${id}"]`); if (el) el.classList.add('achado');
+}
+function pintaBusca(){
+  const v = $('buscaCard').value.trim(), box = $('buscaLista');
+  box.hidden = !v || !Q; $('buscaCard').setAttribute('aria-expanded', box.hidden ? 'false' : 'true');
+  box.innerHTML = box.hidden ? '' : !BUSCA.l.length ? '<div class="z muted">Ninguém encontrado neste organograma</div>' :
+    BUSCA.l.map((p, i) => { const s = p.parent_id && byId(PES, p.parent_id); return `<button type="button" role="option" id="bo${i}" tabindex="-1" data-ir="${p.id}" aria-selected="${i === BUSCA.i}"${i === BUSCA.i ? ' class="on"' : ''}><span class="c">${esc(codP(p) || '—')}</span><span class="d">${esc(p.nome || 'A definir')} · ${esc(p.funcao || 'Cargo a definir')}<br><span class="muted">${esc(zasRot(p.zas))}${s ? ' · ligado a ' + esc(rotP(s)) : ''}</span></span></button>`; }).join('') +
+    (BUSCA.total > BUSCA.l.length ? `<div class="z muted">Mais ${BUSCA.total - BUSCA.l.length}: escreva mais para refinar</div>` : '');
+  if (!box.hidden && BUSCA.l.length) { $('buscaCard').setAttribute('aria-activedescendant', 'bo' + BUSCA.i); $('bo' + BUSCA.i).scrollIntoView({block:'nearest'}); } else $('buscaCard').removeAttribute('aria-activedescendant');
+}
+function refazBusca(){ const l = buscarPessoas($('buscaCard').value); BUSCA = {l:l.slice(0, 40), i:0, total:l.length}; pintaBusca(); }
+function fechaBusca(){ $('buscaLista').hidden = true; $('buscaCard').setAttribute('aria-expanded', 'false'); $('buscaCard').removeAttribute('aria-activedescendant'); }
 
 /* ================= seleção ================= */
 const selItems = () => group.length ? group : (sel ? [sel] : []);
@@ -1142,9 +1190,21 @@ board.addEventListener('wheel', e => {
   if (e.ctrlKey || (Math.abs(e.deltaY) >= Math.abs(e.deltaX) && !e.shiftKey)) zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top);
   else { view.tx -= e.deltaX || e.deltaY; applyView(); }
 }, {passive:false});
+$('buscaCard').addEventListener('input', refazBusca);
+$('buscaCard').addEventListener('focus', () => { $('buscaCard').select(); refazBusca(); });
+$('buscaCard').addEventListener('blur', fechaBusca);
+$('buscaCard').addEventListener('keydown', e => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (BUSCA.l.length) { BUSCA.i = (BUSCA.i + (e.key === 'ArrowDown' ? 1 : -1) + BUSCA.l.length) % BUSCA.l.length; pintaBusca(); } }
+  else if (e.key === 'Enter') { e.preventDefault(); const p = BUSCA.l[BUSCA.i]; if (p) { e.target.blur(); irParaCard(p.id); } }
+  else if (e.key === 'Escape') { e.preventDefault(); e.target.value = ''; refazBusca(); e.target.blur(); }
+});
+$('buscaLista').addEventListener('mousedown', e => e.preventDefault());   // não tira o foco antes do clique
+$('buscaLista').addEventListener('click', e => { const b = e.target.closest('[data-ir]'); if (b) { $('buscaCard').blur(); irParaCard(b.dataset.ir); } });
+$('buscaLista').addEventListener('wheel', e => e.stopPropagation(), {passive:true});   // roda rola a lista, não o zoom
 const dlgAberto = () => !$('dlgP').hidden || !$('dlgE').hidden || !$('dlgR').hidden || !$('dlgG').hidden || !$('dlgA').hidden || !$('dlgU').hidden;
 document.addEventListener('keydown', e => {
   if (dlgAberto()) { if (e.key === 'Escape') { e.preventDefault(); fecharDlgs(); } return; }
+  if (Q && (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'f') { e.preventDefault(); $('buscaCard').focus(); return; }
   if (e.target.isContentEditable || /INPUT|TEXTAREA/.test(e.target.tagName) || (e.target.tagName === 'SELECT' && !(e.ctrlKey || e.metaKey))) return;
   if (e.target.tagName === 'SELECT') e.target.blur();
   if (!Q) return;

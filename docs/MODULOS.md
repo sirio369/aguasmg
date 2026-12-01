@@ -5397,6 +5397,11 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Cuidado:** quem grava `desenho` usa `desenhoAtual()`; gravar só notes/strokes apaga os cards (é o que faz uma página aberta numa
   versão anterior à v491).
 
+### 24.12 Localizar pessoa no quadro (01/12/2026, sw v501)
+
+- Campo no canto do quadro (Ctrl+F): código (`191`, `p191`, `P 191`, `P-191`), nome ou função, sem acento. Código exato vem primeiro;
+  Enter/clique leva a vista até o card (`irParaCard`), seleciona e pisca. Só vista e seleção: não grava nada, sem SQL.
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
