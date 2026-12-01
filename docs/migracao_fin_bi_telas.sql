@@ -1,19 +1,17 @@
 -- Gestão Financeira (Custos), etapa 2b: consultas das telas e acesso (2026-11-30).
 -- Rodar DEPOIS de migracao_fin_carga.sql e migracao_fin_bi_motor.sql.
--- Acesso "ver": só GESTOR (aprovador 1 ou 2 de alguém ativo) que o admin marcar; ninguém por padrão. Quem sobe arquivos
--- (marcado pelo admin) também vê. Admin sempre.
+-- Acesso "ver" (decisão de 01/12/2026, "por enquanto"): quem é APROVADOR 2 de alguém ativo, automaticamente, sem marcar
+-- ninguém. Admin e quem sobe arquivos (marcado pelo admin) também veem.
 -- Mão de Obra (Desc. Nível 4 = 'Mão de Obra' no Plano de Contas) NUNCA sai linha a linha: vem somada, sem credor,
 -- histórico, título ou documento. Pode rodar mais de uma vez.
-alter table public.perfil add column if not exists fin_bi_acesso boolean not null default false;
-
-create or replace function "20 - financeiro".fin_gestor(p_uid uuid) returns boolean
+create or replace function "20 - financeiro".fin_aprovador2(p_uid uuid) returns boolean
 language sql stable security definer set search_path to 'public' as $$
-  select exists (select 1 from public.perfil s where s.ativo and s.id <> p_uid and (s.aprovador_uuid = p_uid or s.aprovador2_uuid = p_uid))
+  select exists (select 1 from public.perfil s where s.ativo and s.id <> p_uid and s.aprovador2_uuid = p_uid)
 $$;
 create or replace function "20 - financeiro".fin_bi_pode(p_uid uuid) returns boolean
 language sql stable security definer set search_path to 'public' as $$
   select exists (select 1 from public.perfil p where p.id = p_uid and p.ativo
-    and (p.funcao = 'admin' or p.fin_carga_acesso or (p.fin_bi_acesso and "20 - financeiro".fin_gestor(p.id))))
+    and (p.funcao = 'admin' or p.fin_carga_acesso or "20 - financeiro".fin_aprovador2(p.id)))
 $$;
 
 create or replace function public.app_fin_acesso()
@@ -28,18 +26,18 @@ returns jsonb language plpgsql stable security definer set search_path to 'publi
 begin
   if not exists (select 1 from public.perfil where id = auth.uid() and ativo and funcao = 'admin') then raise exception 'sem permissão'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', coalesce(p.nome, p.email), 'email', p.email, 'funcao', p.funcao,
-      'cargo', c.nome, 'gestor', "20 - financeiro".fin_gestor(p.id), 'ver', p.fin_bi_acesso, 'carregar', p.fin_carga_acesso, 'admin', p.funcao = 'admin')
-      order by "20 - financeiro".fin_gestor(p.id) desc, lower(coalesce(p.nome, p.email)))
+      'cargo', c.nome, 'ap2', "20 - financeiro".fin_aprovador2(p.id), 'ver', "20 - financeiro".fin_bi_pode(p.id),
+      'carregar', p.fin_carga_acesso, 'admin', p.funcao = 'admin')
+      order by "20 - financeiro".fin_bi_pode(p.id) desc, lower(coalesce(p.nome, p.email)))
     from public.perfil p left join "9 - suprimentos".sup_cargo c on c.id = p.cargo_id where p.ativo), '[]'::jsonb);
 end $$;
 
+-- Aqui o admin só marca quem SOBE arquivos. Quem vê sai da regra, por isso p_ver não é gravado.
 create or replace function public.app_fin_acesso_set(p_uuid uuid, p_ver boolean, p_carregar boolean)
 returns void language plpgsql security definer set search_path to 'public' as $$
 begin
   if not exists (select 1 from public.perfil where id = auth.uid() and ativo and funcao = 'admin') then raise exception 'sem permissão'; end if;
-  if coalesce(p_ver, false) and not coalesce(p_carregar, false) and not "20 - financeiro".fin_gestor(p_uuid) then
-    raise exception 'a Gestão Financeira é só para gestores (aprovador 1 ou 2 de alguém)'; end if;
-  update public.perfil set fin_bi_acesso = coalesce(p_ver, false) or coalesce(p_carregar, false), fin_carga_acesso = coalesce(p_carregar, false) where id = p_uuid;
+  update public.perfil set fin_carga_acesso = coalesce(p_carregar, false) where id = p_uuid;
   if not found then raise exception 'usuário não encontrado'; end if;
 end $$;
 
@@ -116,7 +114,7 @@ begin
   return r;
 end $$;
 
-revoke all on function "20 - financeiro".fin_gestor(uuid), "20 - financeiro".fin_bi_pode(uuid), "20 - financeiro".plano() from public, anon, authenticated;
+revoke all on function "20 - financeiro".fin_aprovador2(uuid), "20 - financeiro".fin_bi_pode(uuid), "20 - financeiro".plano() from public, anon, authenticated;
 revoke all on function public.app_fin_acesso(), public.app_fin_acesso_listar(), public.app_fin_acesso_set(uuid, boolean, boolean),
   public.app_fin_bi(), public.app_fin_bi_det() from public, anon;
 grant execute on function public.app_fin_acesso(), public.app_fin_acesso_listar(), public.app_fin_acesso_set(uuid, boolean, boolean),
