@@ -5402,6 +5402,15 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Campo no canto do quadro (Ctrl+F): código (`191`, `p191`, `P 191`, `P-191`), nome ou função, sem acento. Código exato vem primeiro;
   Enter/clique leva a vista até o card (`irParaCard`), seleciona e pisca. Só vista e seleção: não grava nada, sem SQL.
 
+### 24.13 Formato dos subordinados (01/12/2026, sw v502)
+
+- Botão **Subordinados ▾**: para a(s) pessoa(s)/card(s) de área selecionado(s), Automático · Lado a lado · Empilhado · Colunas por função;
+  para o quadro todo, Empilhar o último nível · Tudo lado a lado · Tudo automático. Gravado em `orc_quadro.desenho.formatos`
+  (`{id: 'lado'|'pilha'|'funcao'}`; ausente = automático). Só visual: não muda `parent_id`, custo nem Excel. Entra no Ctrl+Z e no PNG. Sem SQL.
+- Automático: quem tem equipe e não tem subordinado fica na coluna da equipe, com o nome dela em cima; o resto fica lado a lado.
+- A escolha refaz só o ramo (`arrumaRamo`, card de cima parado) e empurra/aproxima os vizinhos; se sobrar card sobre card, organiza tudo
+  (`tidy`). A linha lateral e o nome da equipe só aparecem quando os cards estão mesmo na mesma coluna (`colunasNoQuadro`).
+
 ## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
 - **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
