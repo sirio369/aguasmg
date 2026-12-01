@@ -2881,8 +2881,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     DN/material, DMC, responsável e consórcio (linhas vazias somem) — e 2 botões — **🧭 Navegar** (Google Maps até o **início do trecho**, ou até o ponto)
     e **Abrir trecho ›** (`E.open`, igual ao clique antigo). O selecionado ganha **destaque** (halo branco com contorno escuro
     por baixo + linha mais grossa; no ponto, anel) até o popup fechar (`popupclose` → `pjMapDesel`; `M.pop` é gravado antes do
-    `openOn` para o fechamento do popup anterior não apagar o destaque novo; o botão é ligado pelo `getElement()` do próprio popup). O sentido é o da
+    `openOn` para o fechamento do popup anterior não apagar o destaque novo; o clique do botão é delegado no `getElement()` do próprio popup, porque `popup.update()` refaz o conteúdo). O sentido é o da
     geometria em `"7 - setorizacao".intervencoes_lineares` (ordem dos vértices do projeto importado).
+    **Mapa alto + tela cheia (2026-12-01, sw v509):** `.pjmapl` = 78vh (mín. 560 px) para o popup completo caber; popup com
+    largura/altura/margens calculadas do tamanho do mapa (`pjPopOpt`; no celular abre abaixo dos botões; rola por dentro se passar). Botão **⛶ / ✕** (`pjMapCheioBtn`, canto superior
+    direito, sob o 🛰️) expande para a janela toda (`.pjmapl.cheio`, fixed, z 1500; não usa a Fullscreen API, que falha no
+    iPhone) e volta; Esc, "Abrir trecho" e `irPara` também recolhem (`pjMapSai`). Vale em Obras e na Engenharia (mesmo `pjRenderMap`).
   - **Etapas (`pjEtapasHtml(iv,ctx)` + `pjWireEtapas`):** fases 1–5 em acordeão (`details.pjfase`, abre a fase atual); cada
     etapa mostra ator, situação (`pjEtapaSit`), relógio/faixa, selo "pendência do legado", info (arquivo + folha, link,
     OS, comentário, justificativa) e histórico (eventos). Ações por permissão + etapa aberta: documento = **folha A0–A4**
