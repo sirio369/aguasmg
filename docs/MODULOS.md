@@ -5672,3 +5672,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Sem rede: lista em `localStorage` (`plt_<uid>`) e lançamentos na fila (`plano-<uuid>`); `p_op` evita duplicar, e um "não realizado" antigo da fila não desfaz o que foi feito ou reprogramado depois. Online, vale a hora do banco.
 - Quem informa: responsáveis de obras, donos de equipe no plano e gestores. Desfaz: quem informou ou o gestor. Histórico em `plano_evento`.
 - As tarefas são carregadas direto no banco (o repositório é público); `loc_prec`: numero, esquina, rua (aproximado), rede (sem endereço), ajustado.
+
+### Terceiro com Suprimentos (2026-12-02, `docs/migracao_terceiro_suprimentos.sql`)
+
+- `perfil.terceiro_suprimentos` liga o Suprimentos para um terceiro mesmo sem material em posse (hoje: as 6 contas da PAVITHA, HDD/ZA1004). `terceiro_com_material` passou a considerar a marca. Sem mudança no front; ainda não há campo na tela Colaboradores (ligar por SQL).
