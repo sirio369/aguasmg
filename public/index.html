@@ -4357,6 +4357,7 @@ function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras();
     <details class="pjmais" data-rmhist><summary>Histórico do ramal</summary><div></div></details>
     ${ed&&!fe.length&&!r.ensaio?'<button type="button" class="pjlk" data-rmdel style="color:var(--bad)">Remover ramal</button>':''}</div>`; }
 // ----- matrícula do ramal (fase 4): ligações do cadastro perto da rede, na ficha e no mapa -----
+// fase 5: o mapa mostra todas as ligações até 80 m (lig.area) e destaca as de provável troca (lig.prov, calculado no banco)
 const rmSitL=v=>RC_SIT[v]||v||'sem situação';
 async function rmLigs(me){ if(me.lig) return me.lig; const {data,error}=await sb.rpc('app_proj_ramal_ligacoes',{p_kind:me.iv.kind,p_gid:me.iv.gid}); if(error) throw error; return me.lig=data; }
 const rmDist=(a,b)=>{ const k=Math.PI/180, x=(b[1]-a[1])*k*Math.cos((a[0]+b[0])/2*k), y=(b[0]-a[0])*k; return Math.sqrt(x*x+y*y)*6371000; };
@@ -4377,9 +4378,9 @@ async function rmPicker(me,r,pk){ try{ await rmLigs(me); }catch(e){ if(pk.isConn
     const L=me.lig.lig.filter(l=>l.m!==r.matricula&&(l.d<=me.raio||t&&l.d<=30)&&(!t||[l.m,l.end,l.hd].join(' ').toLowerCase().includes(t)))
       .sort((a,c)=>(!!rmDono(a.m)-!!rmDono(c.m))||(d(a)-d(c)));
     const el=pk.querySelector('.rmpkl');
-    el.innerHTML=L.length?L.map(l=>{ const o=rmDono(l.m); return `<button type="button" data-m="${l.m}" ${o?'disabled':''}><b>${pjEsc(l.end||'Sem endereço')}</b><small>Matrícula ${l.m} · ${pjEsc(rmSitL(l.sit))}${l.hd?' · HD '+pjEsc(l.hd):''} · ${r.gps?'a '+Math.round(rmDist(r.gps,[l.lat,l.lon]))+' m da foto do ramal':'a '+Math.round(l.d)+' m da rede'}${o?' · já no Ramal '+o.num:(l.outro?' · também em '+pjEsc(l.outro):'')}</small></button>`; }).join(''):'<p class="sub" style="margin:10px 12px">Nenhuma ligação encontrada.</p>';
+    el.innerHTML=L.length?L.map(l=>{ const o=rmDono(l.m); return `<button type="button" data-m="${l.m}" ${o?'disabled':''}><b>${pjEsc(l.end||'Sem endereço')}</b><small>Matrícula ${l.m} · ${pjEsc(rmSitL(l.sit))}${l.hd?' · HD '+pjEsc(l.hd):''} · ${r.gps?'a '+Math.round(rmDist(r.gps,[l.lat,l.lon]))+' m da foto do ramal':'a '+Math.round(l.d)+' m da rede'}${l.prov?' · provável troca':''}${o?' · já no Ramal '+o.num:(l.outro?' · também em '+pjEsc(l.outro):'')}</small></button>`; }).join(''):'<p class="sub" style="margin:10px 12px">Nenhuma ligação encontrada.</p>';
     el.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>pjRmVinc(me,r,+x.dataset.m,false,x)); };
-  q.oninput=lista; sl.onchange=()=>{ me.raio=+sl.value; lista(); if(me.mapOn) pjRmPontos(); };
+  q.oninput=lista; sl.onchange=()=>{ me.raio=+sl.value; lista(); };
   pk.querySelector('[data-manb]').onclick=e=>{ const v=man.value.replace(/\D/g,''); if(!v) return toast('Digite a matrícula'); pjRmVinc(me,r,+v,false,e.currentTarget); };
   lista(); }
 async function pjRmVinc(me,r,m,conf,bt){ if(me.vinc) return; me.vinc=true; if(bt) bt.disabled=true; let de=null;
@@ -4397,14 +4398,19 @@ async function pjRmMapa(){ const me=rm, bx=$('#rmMapBox'), bt=$('#rmMapBt'); if(
   bx.innerHTML='<p class="sub">Carregando o mapa…</p>';
   try{ if(typeof L==='undefined') throw new Error('mapa indisponível sem internet'); await rmLigs(me); }catch(e){ if(rm===me&&me.mapOn&&bx.isConnected) bx.innerHTML='<p class="sub">Não foi possível carregar o mapa: '+pjEsc(e.message||e)+'</p>'; return; }
   if(rm!==me||!me.mapOn||!bx.isConnected) return;
-  bx.innerHTML=`<div id="rmMap"></div><div class="rmleg"><span><i style="background:#16a34a"></i>com ramal</span><span><i style="background:#2563eb"></i>ativa</span><span><i style="background:#ea580c"></i>inativa</span><span><i style="background:#a855f7"></i>factível/potencial</span><span><i style="background:#64748b"></i>em outra rede</span><span><i style="background:#b45309;border-radius:3px"></i>foto do ramal sem matrícula</span></div>`;
+  bx.innerHTML=`<div id="rmMap"></div><div class="rmleg"><span><i style="background:#16a34a"></i>com ramal</span><span><i style="background:#2563eb"></i>ativa</span><span><i style="background:#ea580c"></i>inativa</span><span><i style="background:#a855f7"></i>factível/potencial</span><span><i style="background:#64748b"></i>em outra rede</span><span><i style="background:#b45309;border-radius:3px"></i>foto do ramal sem matrícula</span></div>
+    <div class="rmleg"><span><i style="width:14px;height:14px;background:#2563eb;box-shadow:0 0 0 2px #111"></i>provável troca de ramal (mesma rua e mesmo lado da rede, dentro do trecho)</span><span><i style="width:6px;height:6px;background:#2563eb;opacity:.55"></i>demais ligações até ${me.lig.area||30} m</span>
+      <label style="margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--ink)"><input type="checkbox" id="rmSoProv"${me.soProv?' checked':''}>Só as prováveis</label></div><p class="sub" id="rmProvN" style="margin:-4px 0 10px"></p>`;
+  $('#rmSoProv').onchange=e=>{ me.soProv=e.target.checked; pjRmPontos(); };
   const map=me.map=L.map('rmMap',{maxZoom:21}); mapAddCamadaBase(map,{maxZoom:21,maxNativeZoom:19});
   const ln=L.geoJSON(me.lig.linha,{style:{color:'#0ea5e9',weight:5,opacity:.8}}).addTo(map); me.pts=L.layerGroup().addTo(map);
-  map.fitBounds(ln.getBounds(),{padding:[24,24],maxZoom:19}); pjRmPontos(); }
+  const bb=ln.getBounds(); me.lig.lig.forEach(l=>{ if(l.prov||rmDono(l.m)) bb.extend([l.lat,l.lon]); }); map.fitBounds(bb,{padding:[24,24],maxZoom:19}); pjRmPontos(); }
 function pjRmPontos(){ const me=rm; if(!me||!me.map||!me.lig) return; me.pts.clearLayers();
-  me.lig.lig.forEach(l=>{ const o=rmDono(l.m); if(!o&&l.d>me.raio) return;
+  const nv=me.lig.lig.filter(l=>l.prov).length, nl=$('#rmProvN'); if(nl) nl.textContent=nv+' prováveis trocas · '+me.lig.lig.length+' ligações no mapa · '+me.lista.length+' ramais previstos';
+  // as pequenas primeiro, para as prováveis e as com ramal ficarem por cima
+  [...me.lig.lig].sort((a,c)=>(!!(a.prov||rmDono(a.m))-!!(c.prov||rmDono(c.m)))).forEach(l=>{ const o=rmDono(l.m); if(!o&&!l.prov&&me.soProv) return;
     const c=o?'#16a34a':(l.outro?'#64748b':(l.sit==='R'?'#2563eb':(l.sit==='I'?'#ea580c':'#a855f7')));
-    const mk=L.circleMarker([l.lat,l.lon],{radius:o?9:7,weight:2,color:'#fff',fillColor:c,fillOpacity:.95}).addTo(me.pts);
+    const mk=L.circleMarker([l.lat,l.lon],o?{radius:9,weight:2,color:'#fff',fillColor:c,fillOpacity:.95}:(l.prov?{radius:8,weight:3,color:'#111',fillColor:c,fillOpacity:1}:{radius:4,weight:1,color:'#fff',fillColor:c,fillOpacity:.55})).addTo(me.pts);
     if(o) mk.bindTooltip('R'+o.num,{permanent:true,direction:'right',offset:[6,0],className:'rmtip'});
     mk.on('click',()=>pjRmPop(l)); });
   me.lista.filter(x=>x.gps&&!x.matricula).forEach(x=>L.marker(x.gps,{icon:L.divIcon({className:'rmgps',html:String(x.num),iconSize:[24,20]})}).addTo(me.pts).on('click',()=>pjRmIr(x.id)));
@@ -4412,7 +4418,7 @@ function pjRmPontos(){ const me=rm; if(!me||!me.map||!me.lig) return; me.pts.cle
 function pjRmIr(id){ const me=rm; me.et=''; me.sit=''; const sl=$('#rmSit'); if(sl) sl.value=''; me.ab.add(id); pjRmLista(); const c=document.querySelector('#rmLista [data-rmc="'+id+'"]'); if(c) c.scrollIntoView({block:'start'}); }
 function pjRmPop(l){ const me=rm, o=rmDono(l.m), ed=pjPodeObras(), liv=me.lista.filter(x=>!x.matricula).sort((a,c)=>(a.gps?rmDist(a.gps,[l.lat,l.lon]):1e6+a.num)-(c.gps?rmDist(c.gps,[l.lat,l.lon]):1e6+c.num));
   const d=document.createElement('div'); d.className='rmpop';
-  d.innerHTML=`<b>${pjEsc(l.end||'Sem endereço')}</b><br>Matrícula ${l.m} · ${pjEsc(rmSitL(l.sit))}${l.hd?'<br>HD '+pjEsc(l.hd):''}<br>a ${Math.round(l.d)} m da rede${l.outro?'<br>Também em '+pjEsc(l.outro):''}`
+  d.innerHTML=`<b>${pjEsc(l.end||'Sem endereço')}</b><br>Matrícula ${l.m} · ${pjEsc(rmSitL(l.sit))}${l.hd?'<br>HD '+pjEsc(l.hd):''}<br>a ${Math.round(l.d)} m da rede${l.prov?'<br><b>Provável troca de ramal</b>':''}${l.outro?'<br>Também em '+pjEsc(l.outro):''}`
     +(o?`<br><b>Ramal ${o.num}</b><button type="button" data-ir>Abrir ficha</button>${ed?'<button type="button" data-un>Desvincular</button>':''}`
       :(ed?(liv.length?`<select aria-label="Ramal">${liv.map(x=>`<option value="${x.id}">Ramal ${x.num}${x.gps?' · foto a '+Math.round(rmDist(x.gps,[l.lat,l.lon]))+' m':''}</option>`).join('')}</select><button type="button" class="p" data-vi>Vincular</button>`:'<br><i>Todos os ramais já têm matrícula.</i>'):''));
   const q=x=>d.querySelector(x);

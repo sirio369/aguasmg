@@ -5637,6 +5637,12 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - `app_proj_ramal_matricula(id, matricula|null, confirma)`: só responsáveis de obras; recusa matrícula fora do cadastro ou repetida na rede; pede confirmação (`{"confirma": texto}`) quando já está em outra rede ou a ligação está a mais de 30 m. Preenche o nº do imóvel só se vazio; o hidrômetro do ramal não é preenchido (pode ser novo). Grava em `ramal_evento`.
 - Cuidado: há redes desenhadas em duplicidade (ex.: gid 79/138, 126/139, 199/314) — por isso entre redes é aviso, não trava.
 
+### Fase 5 — mapa numa área maior + provável troca (`docs/migracao_proj_ramais_5.sql`, app v532)
+
+- `app_proj_ramal_ligacoes` passou a devolver as ligações **até 80 m** da rede (`area: 80`) e, em cada uma, **`prov`** = provável troca de ramal: a rua mais próxima da ligação é a mesma do ponto da rede mais perto dela (eixos de `logradouros`, até 60 m), a projeção cai **dentro do trecho** (não antes do I nem depois do F), fica **do mesmo lado da rua** que a rede (a linha ligação → rede não cruza o eixo) e a até 40 m. Conferido contra a quantidade prevista pela Engenharia em 14 redes (ex.: gid 10 → 37/37, gid 16 → 42/42, gid 3 → 29/36).
+- Mapa "🗺️ Mapa e matrículas": mostra **todas** as ligações da área; as prováveis são bolas maiores com contorno escuro, as demais pequenas e apagadas (cor continua sendo a situação); com ramal segue verde com o rótulo R‹nº›. Caixa **Só as prováveis** e contagem prováveis × ligações × ramais previstos. O enquadramento inicial cobre o traçado + prováveis + vinculadas. Popup e lista do Vincular marcam "provável troca".
+- A lista do Vincular na ficha segue pelo raio 15/30 m (não mudou). App antigo (≤ v531) ignora `prov` e continua filtrando por `d`, então o SQL pode entrar antes do front.
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
