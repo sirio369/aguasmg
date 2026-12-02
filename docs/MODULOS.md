@@ -3011,6 +3011,13 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   `SGX_INPUTS`). No banco, `vw_os_vinculo` ganhou o ramo projetos/**"OS da recomposição"** (ref = `kind:gid:rótulo do bloco`, via
   `proj_reat_blocos`; `estado_app='executada'` com recomposição 100%) com divergências próprias, e `app_sigos_os_corrigir` corrige
   dentro da árvore só no bloco do ref (helper `proj_rec_sgos_set`). A regra antiga de divergência de projetos ficou só para a OS da pré-obra.
+- **🔁 Trocar o Projeto Executivo depois de aprovado (2026-12-02, sw v524, `docs/migracao_proj_troca_executivo.sql`):** na configuração
+  (`projeto_cfg`, ctx `cfg`) a Engenharia troca o PDF do **Projeto Executivo** (`chave='executivo'`) a qualquer momento — mesmo aprovado
+  pela Qualidade e com a intervenção já liberada (botão "Trocar projeto executivo" em *Mais opções*; `pjEtapaRow` → `trocaEx`). Se já
+  estava aprovado, o app confirma antes de abrir o seletor. No banco, `app_proj_etapa_enviar` pula para o executivo as travas "fase 1
+  fechada após o Liberar" e "já aprovado"; o envio (`proj_etapa_envio`) devolve a aprovação para `aguardando` (fila `projeto_qual`) e
+  o trigger avisa a Qualidade. Enquanto não for reaprovado, a intervenção volta a contar como **aprovação** no status (`proj_calc.chegou`),
+  sem fechar fases (sem portões). Os demais documentos (ex. Mapeamento de interferências) seguem travados depois de aprovados.
 - **🔓 Ensaio de reaterro não trava mais a recomposição (2026-12-01, sw v511, `docs/migracao_proj_sem_trava_ensaio.sql`):** vale sobre
   o que os itens v320/v322/v375 dizem de trava. O "＋ Lançar" da Recomposição aparece em qualquer estado do ensaio (inclusive reaterro
   < 100%, aguardando e reprovado) e `app_proj_avanco_registrar`/`app_proj_estado_set` não conferem mais `proj_reaterro`. Continuam como
