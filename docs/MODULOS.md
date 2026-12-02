@@ -2524,12 +2524,15 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
     VPBL final*. A linha `contratual` do `linha_base` continua no banco (referência do TR), apenas não é mais exibida.
   - **Coluna de Remuneração por Performance na tabela "Mês a mês" (2026-10-15):** removido o banner vermelho redundante
     "⛔ 05/2025 não entra…" do painel da Linha de base (o selo "não entra" na linha + o aviso no accordion bastam). Nova
-    coluna **Remuneração** na `resTablePanel` com a **fórmula do TR §8.5**: `RP = (IRVP/120) × (1/42) × (54% × Valor do
-    Contrato)`, paga só com **IRVP ≥ gatilho da fase** (≥50% nos 18 meses de implantação, ≥75% nos 42 de apuração, contados
+    coluna **Remuneração** na `resTablePanel` com a **fórmula do TR §8.5**: `RP = (IRVP/120) × (1/42) × (%Perf × Valor do
+    Contrato)` (%Perf = **59% ZA0200 / 54% ZA1004**, ver correção 2026-12-02 abaixo), paga só com **IRVP ≥ gatilho da fase** (≥50% nos 18 meses de implantação, ≥75% nos 42 de apuração, contados
     da **OS 06/2026**; abaixo = R$ 0) e **IRVP limitado a 120%**. Os 46% restantes do VC são a Remuneração Mínima do Ativo
     (por obra executada, fora do IRVP). Helpers `RES_VC`/`resVCtot`/`resGatilho`/`resRemun`; VC assinado ZA0200
     R$ 101.044.138 / ZA1004 R$ 101.248.034. Fica **vazio** (—) nos meses anteriores ao início do contrato (OS 06/2026, `RES_CONTRATO_INI`). Fonte da
     fórmula: `_extracted/TR ZA1004.txt` §8.5 (idem ZA0200). Meta de redução confirmada: **24,5% (ZA0200) / 24,2% (ZA1004)**.
+  - **Correção 2026-12-02 — % de performance por ZA:** o TR da ZA0200 (§8.5, pp. 59–60) usa **59%** do VC (41% de
+    Remuneração Mínima); o da ZA1004 (pp. 60–61) usa **54%** (46%). A coluna aplicava 54% às duas. Agora `RES_PCT_PERF`
+    + `resPctPerf()` (Ambos = média ponderada pelo VC de cada ZA) alimentam `resRemun`.
   - **Fator de correção por macromedidor + toggle com/sem fator (2026-10-15):** multiplicador por macro (aferição) que corrige a
     volumetria. Tabela **`"11 - perdas_nrw".fator_correcao_macro`** (consorcio, cd_no_agua, **competencia_vigencia**, fator) — versionada
     por vigência com **carry-forward** (o fator vale do mês lançado em diante até o próximo lançamento). Função `"11 - perdas_nrw".nrw_fator(cons,cd,comp)`
@@ -3011,7 +3014,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   `SGX_INPUTS`). No banco, `vw_os_vinculo` ganhou o ramo projetos/**"OS da recomposição"** (ref = `kind:gid:rótulo do bloco`, via
   `proj_reat_blocos`; `estado_app='executada'` com recomposição 100%) com divergências próprias, e `app_sigos_os_corrigir` corrige
   dentro da árvore só no bloco do ref (helper `proj_rec_sgos_set`). A regra antiga de divergência de projetos ficou só para a OS da pré-obra.
-- **🔁 Trocar documento depois de aprovado (2026-12-02; executivo no #497 sw v524, todos os PDFs no sw v525 —
+- **🔁 Trocar documento depois de aprovado (2026-12-02; executivo no #497 sw v524, todos os PDFs no sw v527 —
   `docs/migracao_proj_troca_docs.sql`, que substitui `migracao_proj_troca_executivo.sql`):** todo documento de etapa (natureza `doc`,
   qualquer fase — Projeto Executivo, Mapeamento, relatórios do Encerramento, documentos da pré-obra…) pode ser trocado por quem é o
   ator dele a qualquer momento, mesmo aprovado pela Qualidade e com a fase 1 fechada pelo Liberar (`pjEtapaRow` → `trocaDoc`; botão

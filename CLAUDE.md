@@ -564,7 +564,7 @@ por etapa, legado sem portões. **Pré-obra (2026-11-11, sw v367, `docs/migracao
 **OS SIGOS** trava a Execução; os demais itens têm **"Não se aplica"** (Obras, status `nao_aplica`); prefeitura e Transcon
 viraram uma etapa só (`alvara`) com nome pela região — **Liberação TransCon** (ZA1004) / **Liberação Transbetim** (ZA0200).
 **Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`):** todas as fases ficam abertas desde o início (aprovar, pré-obra, lançar avanço e encerramento não esperam a fase anterior); o status só mostra onde o pipeline está (`proj_calc.chegou`); seguem os papéis, os anexos do Liberar e o ensaio de reaterro.
-**Trocar documento depois de aprovado (2026-12-02, sw v525, `docs/migracao_proj_troca_docs.sql`):** qualquer PDF de etapa (executivo, mapeamento, relatórios…) pode ser trocado por quem o envia, mesmo aprovado; a troca devolve o documento à fila de aprovação da Qualidade.
+**Trocar documento depois de aprovado (2026-12-02, sw v527, `docs/migracao_proj_troca_docs.sql`):** qualquer PDF de etapa (executivo, mapeamento, relatórios…) pode ser trocado por quem o envia, mesmo aprovado; a troca devolve o documento à fila de aprovação da Qualidade.
 **Pendências (2026-11-20, sw v440, `docs/migracao_proj_pendencias.sql`):** card 🧭 no bloco Obras → tela `projeto_pend` com, por intervenção, cada etapa das 5 fases ok / em andamento / pendente, filtros por ator e fase e o painel "Onde estão os gaps" (RPC `app_proj_pendencias`; plano B `app_proj_pipeline` uma a uma).
 **Vários PDFs no Encerramento (2026-11-18, sw v424, `docs/migracao_proj_doc_extras.sql`):** os documentos da fase 5 aceitam PDFs a mais
 (➕ Mais PDFs → `intervencao_documento_extra`); cada um reenvia a etapa para a aprovação da Qualidade.
