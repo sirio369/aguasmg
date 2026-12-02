@@ -5615,9 +5615,9 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`)
 
-- Tela `projeto_plano` (Projetos › Obras, prefixo `plt`): tarefas com rede, responsável e data prevista. Não altera etapas nem o % das intervenções.
+- `projeto_plano` (Projetos › Obras, prefixo `plt`) é um menu com dois botões, **Tarefas** e **Cronograma** (v523); os dois abrem `projeto_plano_v` (`pltAbre(tab)`), que guarda o filtro de responsável de cada um (Tarefas no meu nome, Cronograma com todos). Tarefas com rede, responsável e data prevista; não altera etapas nem o % das intervenções.
 - **Tarefas**: abre no nome de quem entrou (`plano_equipe.uid`), por dia (atrasadas, não realizadas, hoje, próximas, sem data). Cada cartão traz mapa com o ponto e o traçado das redes (`pltMapa`), 🧭 Navegar, Realizado e Não realizado (motivo e data sugerida). Os mapas são criados só perto da tela (IntersectionObserver) e destruídos depois; tela cheia usa `pjMapCheio` em `pjMaps.plano`. Toque no mapa expande.
-- **Cronograma** (`pltCrono`): Gantt por dia, agrupado por rede, responsável ou serviço; data anterior tracejada; cartões filtram a situação; Exportar gera CSV. Gestor sem equipe cai direto nele.
+- **Cronograma** (`pltCrono`): Gantt por dia, agrupado por rede, responsável ou serviço; data anterior tracejada; cartões filtram a situação; Exportar gera CSV.
 - **Gestor** (`plano.gestores` + admin): reprograma data/responsável de uma ou várias (`app_plano_reprogramar`; `prevista_orig` não muda depois de definida) e ajusta o ponto no mapa (`app_plano_local`).
 - Sem rede: lista em `localStorage` (`plt_<uid>`) e lançamentos na fila (`plano-<uuid>`); `p_op` evita duplicar, e um "não realizado" antigo da fila não desfaz o que foi feito ou reprogramado depois. Online, vale a hora do banco.
 - Quem informa: responsáveis de obras, donos de equipe no plano e gestores. Desfaz: quem informou ou o gestor. Histórico em `plano_evento`.
