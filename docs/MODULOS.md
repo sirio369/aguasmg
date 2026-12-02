@@ -2977,6 +2977,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   `mapeamento` e a aprovação `aprov_mapeamento` saíram do `etapa_modelo` de VCA, VRP, registro e macromedidor (nenhuma
   intervenção desses tipos tinha usado). Nesses tipos a fase 1 é só o **Projeto Executivo** (Liberar pede só ele) e a fase 2 só
   a aprovação dele; o HDD segue com Executivo + Mapeamento + Plano de furo. O seed do `migracao_proj_pipeline.sql` já está com `{hdd}`.
+- **Relatórios de Furo e de Solda sem aprovação da Qualidade (2026-12-02, `docs/migracao_proj_sem_aprov_rel_hdd.sql`, só banco):**
+  as etapas `aprov_rel_furo` e `aprov_rel_solda` saíram do `etapa_modelo` do HDD. No Encerramento esses dois relatórios contam
+  como feitos assim que a Obra anexa; a Qualidade segue aprovando os demais documentos de Obras e o As built. Os pedidos que
+  aguardavam na fila foram apagados; aprovações antigas e eventos ficam no histórico. O seed do `migracao_proj_pipeline.sql`
+  ainda traz as duas linhas — esta migração vem depois.
 - **🔁 Pipeline — PR 5: tamanho da folha (2026-11-02, sw v321, só front).** **No anexo** (`pjEtapaAnexar`) com folha escolhida,
   `pjFolhaConfere` lê as páginas pelo pdf.js e compara com `PJ_FOLHA_MM` (ISO A0–A4, ±5 mm, qualquer orientação, `pjFolhaDe`);
   se alguma página não bate, pede confirmação (diz o tamanho real e a folha que ele parece ser). Sem pdf.js/PDF ilegível não bloqueia.
