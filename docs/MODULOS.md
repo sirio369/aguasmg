@@ -5018,21 +5018,19 @@ Lista os **dias estranhos** do ponto para o gestor dizer o que aconteceu; a RH f
     ele. Se a origem deixar de ser desligamento, os automáticos dela são apagados.
   - Tudo em `"18 - rh".rh_deslig_sync(funcionário)` (sem grant; chamada por `app_rh_val_tratar`, que devolve `auto` = nº de dias
     preenchidos para o aviso, por `app_rh_val_rh` e pelo gatilho).
-- **⭳ Exportar (Excel)** (sw v529, 2026-12-02, só front, pedido do usuário): botão ao lado da busca abre um painel (`#rhvExp`,
-  `rhvExp*`) com **período próprio** (padrão = o da tela; máx. 3 meses, como a RPC), **categorias em seleção múltipla** — A tratar
-  (inclui os devolvidos) / Aguardando RH / Validados / Todas inconsistências / Todo o período; a planilha leva a **união** das marcadas
-  (`rhvExpNaCat`) — e a opção **"Aplicar os filtros da tela"** (consórcio, gestor, inconsistência, busca; ligada por padrão). Usa a mesma
-  `app_rh_val_lista(p_todos => true)` (reaproveita `rhvDados` quando o período é o da tela), então cada um exporta só a equipe que vê.
-  O .xlsx (ExcelJS via `excelJsLib`, mesmo visual do Relatório consolidado) tem 3 abas:
-  - **Resumo**: ficha (período, categorias, filtros, nº de dias/colaboradores, quem gerou), situação dos dias com o significado,
-    inconsistências por tipo e tabela por colaborador (dias, a tratar, devolvidos, aguardando RH, validados, sem inconsistência).
-  - **Revisão por dia**: 1 linha por dia, ordenada por colaborador e data, com autofiltro e cabeçalho congelado, em 6 blocos coloridos —
-    Colaborador (nome, matrícula, empresa, consórcio, Aprovador 1/2) · Dia (data, dia, **situação colorida**, inconsistências — com o
-    descanso < 11h e "corrigida no Kairos" —, horário previsto) · Ponto no Kairos (batidas em pares, justificativa, H.trab/HE/Falta/
-    Atraso em `[h]:mm`, dia parcial) · Tratativa do gestor (ação, entrada/saída informadas com o almoço, motivo, observação, quem/quando,
-    "segue o desligamento de") · RH (quem validou/devolveu e quando, o que pediu na devolução, "Kairos já reflete?") · Valores com o ajuste
-    validado (só quando a tela mostra os números recalculados).
-  - **Legenda**: situações, tipos de inconsistência, ações do gestor e as colunas menos óbvias.
+- **⭳ Exportar (Excel)** (sw v529, 2026-12-02, só front, pedido do usuário; **popup** desde a sw v530): o botão ao lado da busca abre um
+  **popup** (`#rhvExp` com a classe global `.pltsh` — folha de baixo no celular, centralizado no desktop; fecha no ✕, em Cancelar, clicando
+  fora ou com Esc; funções `rhvExp*`) com **período próprio** (padrão = o da tela; máx. 3 meses, como a RPC), **categorias em seleção
+  múltipla** — A tratar (inclui os devolvidos) / Aguardando RH / Validados / Todas inconsistências / Todo o período; a planilha leva a
+  **união** das marcadas (`rhvExpNaCat`) — e a opção **"Aplicar os filtros da tela"** (consórcio, gestor, inconsistência, busca; ligada por
+  padrão). Usa a mesma `app_rh_val_lista(p_todos => true)` (reaproveita `rhvDados` quando o período é o da tela), então cada um exporta só
+  a equipe que vê. O .xlsx (ExcelJS via `excelJsLib`) tem **uma aba só, "Revisão por dia"** (sw v530: saíram as abas Resumo e Legenda, a
+  pedido do usuário): 1 linha por dia, ordenada por colaborador e data, com autofiltro e cabeçalho congelado, em 6 blocos coloridos —
+  Colaborador (nome, matrícula, empresa, consórcio, Aprovador 1/2) · Dia (data, dia, **situação colorida**, inconsistências — com o
+  descanso < 11h e "corrigida no Kairos" —, horário previsto) · Ponto no Kairos (batidas em pares, justificativa, H.trab/HE/Falta/Atraso
+  em `[h]:mm`, dia parcial) · Tratativa do gestor (ação, entrada/saída informadas com o almoço, motivo, observação, quem/quando, "segue o
+  desligamento de") · RH (quem validou/devolveu e quando, o que pediu na devolução, "Kairos já reflete?") · Valores com o ajuste validado
+  (só quando a tela mostra os números recalculados).
 
 ### 22.3 Análise do ponto — tela `rh_analise` · `// ---------- RH · ANÁLISE DO PONTO`
 `app_rh_analise(ini, fim, consórcio, área, funcionário)` (máx. 1 ano) sobre `ponto_dia` + inconsistências. **Desde 2026-11-17 (sw v410,
