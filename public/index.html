@@ -4891,7 +4891,8 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   const pode=pjPodeAtor(it.ator), na=it.status==='nao_aplica';
   const apsDoc=ehAp?[]:(P.itens||[]).filter(x=>x.natureza==='aprovacao'&&x.aprova===it.chave);
   const apAprov=apsDoc.some(x=>x.status==='aprovado');
-  const ed=!na&&it.ativo&&pode&&it.aberta&&!apAprov;            // quem envia pode mexer
+  const trocaEx=cfg&&it.chave==='executivo';                    // Projeto Executivo: a Engenharia troca a qualquer momento na configuração (aprovado → volta p/ a Qualidade)
+  const ed=!na&&it.ativo&&pode&&((it.aberta&&!apAprov)||trocaEx);   // quem envia pode mexer
   const refaz=it.status==='pendente'||it.status==='correcao';   // a vez é de quem envia → ação à vista; senão vai p/ "Mais opções"
   const main=[], mais=[], notas=[], arqs=[];
   // arquivos: tocar no nome abre
@@ -4910,7 +4911,7 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   // enviar
   if(ed&&it.natureza==='doc'){ const alvo=refaz?main:mais;
     if(it.pede_folha) alvo.push(`<select data-efolha="${it.chave}" aria-label="Tamanho da folha"><option value="">Folha…</option>${PJ_FOLHAS.map(f=>`<option${doc&&doc.folha===f?' selected':''}>${f}</option>`).join('')}</select>`);
-    alvo.push(`<button class="btn ${refaz?'':'ghost '}pjmini" data-eanexar="${it.chave}">${!doc?'Anexar PDF':(it.status==='correcao'?'Enviar corrigido':(extras.length?'Substituir o 1º PDF':'Substituir PDF'))}</button><input type="file" accept="application/pdf" hidden data-efile="${it.chave}">`);
+    alvo.push(`<button class="btn ${refaz?'':'ghost '}pjmini" data-eanexar="${it.chave}">${!doc?'Anexar PDF':(it.status==='correcao'?'Enviar corrigido':(extras.length?'Substituir o 1º PDF':(trocaEx?'Trocar projeto executivo':'Substituir PDF')))}</button><input type="file" accept="application/pdf" hidden data-efile="${it.chave}">`);
     if(doc&&it.fase===5) mais.push(`<button class="btn ghost pjmini" data-exadd="${it.chave}">Adicionar mais PDFs</button><input type="file" accept="application/pdf" multiple hidden data-exfile="${it.chave}">`);
     if(doc&&cfg&&!lib&&pjPodeEng()) mais.push(`<button class="btn ghost pjmini bad" data-eremover="${it.chave}">Remover PDF</button>`); }
   if(ed&&it.natureza==='link') (refaz?main:mais).push(`<input type="url" data-elink="${it.chave}" placeholder="https://… (pasta no SharePoint)" value="${pjEsc(it.valor||'')}"><button class="btn ${refaz?'':'ghost '}pjmini" data-esalvar="${it.chave}">Salvar link</button>`);
@@ -4939,6 +4940,8 @@ function pjWireEtapas(d,iv){
   d.querySelectorAll('[data-eopen]').forEach(b=>b.onclick=e=>{ e.preventDefault(); try{ window.open(SBASE+b.dataset.eopen,'_blank'); }catch(_){} });
   d.querySelectorAll('[data-eanexar]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.eanexar, it=pjPipeItem(ch);
     if(it&&it.pede_folha){ const s=d.querySelector('[data-efolha="'+ch+'"]'); if(!s||!s.value){ toast('Escolha o tamanho da folha (A0 a A4) antes de anexar'); if(s) s.focus(); return; } }
+    const aprov=((pjPipeCur&&pjPipeCur.itens)||[]).some(x=>x.natureza==='aprovacao'&&x.aprova===ch&&x.status==='aprovado');   // trocar o que já foi aprovado reabre a aprovação
+    if(aprov&&!confirm('"'+((it&&it.nome)||ch)+'" já foi aprovado pela Qualidade. Ao trocar o arquivo, ele volta para a fila de aprovação da Qualidade. Continuar?')) return;
     const inp=d.querySelector('[data-efile="'+ch+'"]'); if(inp) inp.click(); });
   d.querySelectorAll('[data-efile]').forEach(inp=>inp.onchange=()=>{ const f=inp.files&&inp.files[0], ch=inp.dataset.efile; if(!f) return; const s=d.querySelector('[data-efolha="'+ch+'"]'); pjEtapaAnexar(iv,ch,f,s?s.value:null); });
   d.querySelectorAll('[data-eremover]').forEach(b=>b.onclick=()=>pjDocRemover(iv,b.dataset.eremover));
