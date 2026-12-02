@@ -5658,3 +5658,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Sem rede: lista em `localStorage` (`plt_<uid>`) e lançamentos na fila (`plano-<uuid>`); `p_op` evita duplicar, e um "não realizado" antigo da fila não desfaz o que foi feito ou reprogramado depois. Online, vale a hora do banco.
 - Quem informa: responsáveis de obras, donos de equipe no plano e gestores. Desfaz: quem informou ou o gestor. Histórico em `plano_evento`.
 - As tarefas são carregadas direto no banco (o repositório é público); `loc_prec`: numero, esquina, rua (aproximado), rede (sem endereço), ajustado.
+
+### Qualidade · Aprovações: filtros (2026-12-02, sw v530)
+
+- Dois filtros no topo da fila: **tipo de documento** (lista os documentos presentes na fila) e **consórcio** (Betim/ZA0200, Contagem/ZA1004). Filtram no aparelho, sem SQL; mostram "x de y".
