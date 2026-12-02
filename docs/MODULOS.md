@@ -2530,6 +2530,9 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
     (por obra executada, fora do IRVP). Helpers `RES_VC`/`resVCtot`/`resGatilho`/`resRemun`; VC assinado ZA0200
     R$ 101.044.138 / ZA1004 R$ 101.248.034. Fica **vazio** (—) nos meses anteriores ao início do contrato (OS 06/2026, `RES_CONTRATO_INI`). Fonte da
     fórmula: `_extracted/TR ZA1004.txt` §8.5 (idem ZA0200). Meta de redução confirmada: **24,5% (ZA0200) / 24,2% (ZA1004)**.
+  - **Correção 2026-12-02 — mês 1 = 07/2026:** as OS foram assinadas em 19/06/2026, mas o **mês 1 do contrato é jul/2026**
+    (ago = mês 2). `RES_CONTRATO_INI` passou a 202607 (jun/26 fica vazio na coluna) e `resGatilho` conta 07/2026 como mês 1:
+    Fase 1 (≥50%) = 07/2026–12/2027; Fase 2 (≥75%) a partir de 01/2028 (antes começava em 12/2027).
   - **Correção 2026-12-02 — % de performance por ZA:** o TR da ZA0200 (§8.5, pp. 59–60) usa **59%** do VC (41% de
     Remuneração Mínima); o da ZA1004 (pp. 60–61) usa **54%** (46%). A coluna aplicava 54% às duas. Agora `RES_PCT_PERF`
     + `resPctPerf()` (Ambos = média ponderada pelo VC de cada ZA) alimentam `resRemun`.
