@@ -1,3 +1,4 @@
+-- ⚠️ SUBSTITUÍDO por migracao_proj_troca_docs.sql (vale para todos os documentos). Não aplicar este.
 -- Projetos · troca do Projeto Executivo depois de aprovado (2026-12-02)
 -- Pedido: na configuração da intervenção, a Engenharia pode trocar o PDF do Projeto Executivo mesmo
 -- depois de aprovado pela Qualidade (e depois do Liberar). A troca reabre a aprovação: proj_etapa_envio

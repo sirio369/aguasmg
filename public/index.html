@@ -4891,15 +4891,15 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   const pode=pjPodeAtor(it.ator), na=it.status==='nao_aplica';
   const apsDoc=ehAp?[]:(P.itens||[]).filter(x=>x.natureza==='aprovacao'&&x.aprova===it.chave);
   const apAprov=apsDoc.some(x=>x.status==='aprovado');
-  const trocaEx=cfg&&it.chave==='executivo';                    // Projeto Executivo: a Engenharia troca a qualquer momento na configuração (aprovado → volta p/ a Qualidade)
-  const ed=!na&&it.ativo&&pode&&((it.aberta&&!apAprov)||trocaEx);   // quem envia pode mexer
+  const trocaDoc=it.natureza==='doc';                           // documento (PDF): quem envia troca a qualquer momento, mesmo aprovado (volta p/ a fila da Qualidade)
+  const ed=!na&&it.ativo&&pode&&((it.aberta&&!apAprov)||trocaDoc);   // quem envia pode mexer
   const refaz=it.status==='pendente'||it.status==='correcao';   // a vez é de quem envia → ação à vista; senão vai p/ "Mais opções"
   const main=[], mais=[], notas=[], arqs=[];
   // arquivos: tocar no nome abre
   const chip=(d,rem)=>`<span class="pjarq"><button type="button" data-eopen="${d.path}" title="Abrir ${pjEsc(d.nome||'documento')}">📄 <span>${pjEsc(d.nome||'documento')}</span>${d.folha?' <b>'+pjEsc(d.folha)+'</b>':''}</button>${rem||''}</span>`;
   if(doc&&!na) arqs.push(chip(doc));
   const podeExtra=it.fase===5&&ed;
-  extras.forEach(x=>arqs.push(chip(x,podeExtra?`<button type="button" class="x" data-exrem="${x.id}" title="Remover este PDF" aria-label="Remover este PDF">✕</button>`:'')));
+  extras.forEach(x=>arqs.push(chip(x,podeExtra?`<button type="button" class="x" data-exrem="${x.id}" data-exch="${it.chave}" title="Remover este PDF" aria-label="Remover este PDF">✕</button>`:'')));
   if(dl&&dl.natureza==='link'&&dl.valor) arqs.push(`<span class="pjarq"><a href="${pjEsc(dl.valor)}" target="_blank" rel="noopener">🔗 <span>Abrir pasta da vistoria</span></a></span>`);
   if(it.natureza==='os'&&it.valor) notas.push(`OS SIGOS <b class="pjmono">${pjEsc(it.valor)}</b>${sgxS(it.valor)}`);
   if(!it.ativo&&it.justificativa) notas.push('Motivo: '+pjEsc(it.justificativa));
@@ -4911,7 +4911,7 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   // enviar
   if(ed&&it.natureza==='doc'){ const alvo=refaz?main:mais;
     if(it.pede_folha) alvo.push(`<select data-efolha="${it.chave}" aria-label="Tamanho da folha"><option value="">Folha…</option>${PJ_FOLHAS.map(f=>`<option${doc&&doc.folha===f?' selected':''}>${f}</option>`).join('')}</select>`);
-    alvo.push(`<button class="btn ${refaz?'':'ghost '}pjmini" data-eanexar="${it.chave}">${!doc?'Anexar PDF':(it.status==='correcao'?'Enviar corrigido':(extras.length?'Substituir o 1º PDF':(trocaEx?'Trocar projeto executivo':'Substituir PDF')))}</button><input type="file" accept="application/pdf" hidden data-efile="${it.chave}">`);
+    alvo.push(`<button class="btn ${refaz?'':'ghost '}pjmini" data-eanexar="${it.chave}">${!doc?'Anexar PDF':(it.status==='correcao'?'Enviar corrigido':(extras.length?'Substituir o 1º PDF':(apAprov?'Trocar PDF':'Substituir PDF')))}</button><input type="file" accept="application/pdf" hidden data-efile="${it.chave}">`);
     if(doc&&it.fase===5) mais.push(`<button class="btn ghost pjmini" data-exadd="${it.chave}">Adicionar mais PDFs</button><input type="file" accept="application/pdf" multiple hidden data-exfile="${it.chave}">`);
     if(doc&&cfg&&!lib&&pjPodeEng()) mais.push(`<button class="btn ghost pjmini bad" data-eremover="${it.chave}">Remover PDF</button>`); }
   if(ed&&it.natureza==='link') (refaz?main:mais).push(`<input type="url" data-elink="${it.chave}" placeholder="https://… (pasta no SharePoint)" value="${pjEsc(it.valor||'')}"><button class="btn ${refaz?'':'ghost '}pjmini" data-esalvar="${it.chave}">Salvar link</button>`);
@@ -4940,16 +4940,16 @@ function pjWireEtapas(d,iv){
   d.querySelectorAll('[data-eopen]').forEach(b=>b.onclick=e=>{ e.preventDefault(); try{ window.open(SBASE+b.dataset.eopen,'_blank'); }catch(_){} });
   d.querySelectorAll('[data-eanexar]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.eanexar, it=pjPipeItem(ch);
     if(it&&it.pede_folha){ const s=d.querySelector('[data-efolha="'+ch+'"]'); if(!s||!s.value){ toast('Escolha o tamanho da folha (A0 a A4) antes de anexar'); if(s) s.focus(); return; } }
-    const aprov=((pjPipeCur&&pjPipeCur.itens)||[]).some(x=>x.natureza==='aprovacao'&&x.aprova===ch&&x.status==='aprovado');   // trocar o que já foi aprovado reabre a aprovação
-    if(aprov&&!confirm('"'+((it&&it.nome)||ch)+'" já foi aprovado pela Qualidade. Ao trocar o arquivo, ele volta para a fila de aprovação da Qualidade. Continuar?')) return;
+    if(pjDocAprovado(ch)&&!confirm('"'+((it&&it.nome)||ch)+'" já foi aprovado pela Qualidade. Ao trocar o arquivo, ele volta para a fila de aprovação da Qualidade. Continuar?')) return;
     const inp=d.querySelector('[data-efile="'+ch+'"]'); if(inp) inp.click(); });
   d.querySelectorAll('[data-efile]').forEach(inp=>inp.onchange=()=>{ const f=inp.files&&inp.files[0], ch=inp.dataset.efile; if(!f) return; const s=d.querySelector('[data-efolha="'+ch+'"]'); pjEtapaAnexar(iv,ch,f,s?s.value:null); });
   d.querySelectorAll('[data-eremover]').forEach(b=>b.onclick=()=>pjDocRemover(iv,b.dataset.eremover));
   d.querySelectorAll('[data-exadd]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.exadd, it=pjPipeItem(ch);
     if(it&&it.pede_folha){ const s=d.querySelector('[data-efolha="'+ch+'"]'); if(!s||!s.value){ toast('Escolha o tamanho da folha (A0 a A4) antes de anexar'); if(s) s.focus(); return; } }
+    if(pjDocAprovado(ch)&&!confirm('"'+((it&&it.nome)||ch)+'" já foi aprovado pela Qualidade. Ao adicionar PDFs, ele volta para a fila de aprovação da Qualidade. Continuar?')) return;
     const inp=d.querySelector('[data-exfile="'+ch+'"]'); if(inp) inp.click(); });
   d.querySelectorAll('[data-exfile]').forEach(inp=>inp.onchange=()=>{ const fs=[...(inp.files||[])], ch=inp.dataset.exfile; if(!fs.length) return; const s=d.querySelector('[data-efolha="'+ch+'"]'); pjDocExtraAdd(iv,ch,fs,s?s.value:null); });
-  d.querySelectorAll('[data-exrem]').forEach(b=>b.onclick=()=>pjDocExtraRemover(iv,b.dataset.exrem));
+  d.querySelectorAll('[data-exrem]').forEach(b=>b.onclick=()=>pjDocExtraRemover(iv,b.dataset.exrem,pjDocAprovado(b.dataset.exch)));
   d.querySelectorAll('[data-eos]').forEach(inp=>inp.oninput=()=>{ const v=inp.value.replace(/\D/g,''); if(v!==inp.value) inp.value=v; });   // só dígitos
   d.querySelectorAll('[data-esalvar]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.esalvar, inp=d.querySelector('[data-elink="'+ch+'"],[data-eos="'+ch+'"]'); pjEtapaValor(iv,ch,inp?inp.value.trim():''); });
   d.querySelectorAll('[data-eaval]').forEach(b=>b.onclick=()=>{ const it=pjPipeItem(b.dataset.eaval); pjAvaliarModal(iv.kind,iv.gid,b.dataset.eaval,(it&&it.nome)||'',b.dataset.ok==='1',()=>pjPipeRefresh(iv)); });
@@ -4987,7 +4987,9 @@ async function pjDocExtraAdd(iv,chave,files,folha){ if(!iv||!files||!files.lengt
   }
   if(ok) toast(ok===1?'PDF anexado':ok+' PDFs anexados'); await pjPipeRefresh(iv);
 }
-async function pjDocExtraRemover(iv,id){ if(!iv||!id||!confirm('Remover este PDF?')) return;
+// trocar/adicionar/remover arquivo de documento já aprovado reabre a aprovação da Qualidade (banco: proj_etapa_envio)
+function pjDocAprovado(ch){ return ((pjPipeCur&&pjPipeCur.itens)||[]).some(x=>x.natureza==='aprovacao'&&x.aprova===ch&&x.status==='aprovado'); }
+async function pjDocExtraRemover(iv,id,aprov){ if(!iv||!id||!confirm(aprov?'Este documento já foi aprovado pela Qualidade. Ao remover o PDF, ele volta para a fila de aprovação. Remover?':'Remover este PDF?')) return;
   try{ const {data:path,error}=await sb.rpc('app_proj_doc_extra_remover',{p_id:id}); if(error) throw error;
     if(path){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} }
     toast('PDF removido'); await pjPipeRefresh(iv);
