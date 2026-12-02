@@ -5622,3 +5622,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Sem rede: lista em `localStorage` (`plt_<uid>`) e lançamentos na fila (`plano-<uuid>`); `p_op` evita duplicar, e um "não realizado" antigo da fila não desfaz o que foi feito ou reprogramado depois. Online, vale a hora do banco.
 - Quem informa: responsáveis de obras, donos de equipe no plano e gestores. Desfaz: quem informou ou o gestor. Histórico em `plano_evento`.
 - As tarefas são carregadas direto no banco (o repositório é público); `loc_prec`: numero, esquina, rua (aproximado), rede (sem endereço), ajustado.
+
+### Administração compacta (2026-12-02, sw v524)
+
+- O menu tem **4 cartões**: Colaboradores, Acessos, Avisos e Telemetria. **Usuários e cargos** saiu do menu (o formulário de Colaboradores já edita acesso, cargo, aprovadores e consórcio) e a engrenagem ⚙️ do início abre Colaboradores. A tela antiga continua no código e abre pelo Almoxarifado.
+- **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
