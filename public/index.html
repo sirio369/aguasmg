@@ -321,6 +321,7 @@ body.pjcheio{overflow:hidden}
 #rmMap{height:60vh;min-height:320px;border-radius:12px;isolation:isolate;margin:8px 0 4px} .rmleg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut);margin:0 0 10px} .rmleg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px} .rmtip{background:#166534;border:0;color:#fff;font-weight:700;font-size:11px;padding:1px 5px;box-shadow:none} .rmtip::before{display:none} .rmgps{background:#b45309;color:#fff;font:700 11px/20px system-ui;text-align:center;border-radius:5px}
 /* ramais fase 6: cadastro do imóvel (3 fotos) e módulo Ramal de intervenções */
 .rmcf{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0} .rmcfi{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;text-align:center} .rmcfi img,.rmcf0{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line);display:block} .rmcf0{display:flex;align-items:center;justify-content:center;font-size:24px;background:var(--card);border-style:dashed} .rmcfi .pjlk{position:relative;overflow:hidden} .rmcfi .pjlk.busy{opacity:.6;pointer-events:none}
+.rmok{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:6px 0 0;padding:8px 11px;border-radius:10px;background:var(--ok-bg);color:var(--ok);font-size:13px} .rmok .pjlk{flex:none}
 .rmcad{width:100%;margin:6px 0 0;text-align:left;border:1px dashed var(--warn);background:var(--warn-bg);color:var(--ink);border-radius:10px;padding:9px 11px;font:inherit;font-size:13px;cursor:pointer}
 .rxc{display:flex;gap:10px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin:0 0 10px} .rxph{display:flex;gap:6px;flex:none} .rxph a,.rxph span{width:74px;height:74px;border-radius:10px;overflow:hidden;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--mut);text-align:center} .rxph img{width:100%;height:100%;object-fit:cover} .rxt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px} .rxt b{overflow-wrap:anywhere} .rxt small{color:var(--mut);font-size:12.5px} .rxb{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px} .rxb .btn{margin:0;padding:7px 12px;width:auto} #rxMap{height:55vh;min-height:300px;border-radius:12px;isolation:isolate;margin:0 0 10px}
 @media (max-width:420px){ .rxc{flex-direction:column} .rxph a,.rxph span{width:96px;height:96px} }
@@ -4293,13 +4294,13 @@ function pjRamaisRender(){ const b=$('#rmOut'); if(!b) return; const F=rmF, q=F.
   b.querySelectorAll('[data-rmiv]').forEach(x=>{ x.onclick=()=>pjRmOpen(x.dataset.rmiv,'lista'); x.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); x.onclick(); } }; }); }
 // uma rede
 let rm=null;   // {iv,lista,volta,et (etapa da sequência),sit,ab (fichas abertas),busy ('id|etapa' salvando),pular}
-async function pjRmOpen(id,volta,so){ const iv=PJ_IVS.find(i=>i.id===id); if(!iv) return;
+async function pjRmOpen(id,volta,so,de){   // de: volta da tela de vinculação quando a execução foi aberta de lá const iv=PJ_IVS.find(i=>i.id===id); if(!iv) return;
   if(rm&&rm.map) pjRmMapaFora();
-  const me=rm={iv,lista:null,volta,so:so||null,lig:null,raio:15,pk:null,mapOn:false,map:null,et:'',sit:'',ab:new Set(so?[so]:[]),busy:new Set(),pular:new Set()};
-  const bk=$('#pjRmBack'); bk.textContent=volta==='det'?'‹ Intervenção':(volta==='exec'?'‹ Ramal de intervenções':'‹ Ramais'); bk.onclick=()=>{ if(volta==='det') pjOpen(iv.id,pjDetVolta); else irPara(volta==='exec'?'ramal_exec':'projeto_ramais'); };
+  const me=rm={iv,lista:null,volta,exec:volta==='exec',so:so||null,lig:null,raio:15,pk:null,mapOn:false,map:null,et:'',sit:'',ab:new Set(so?[so]:[]),busy:new Set(),pular:new Set()};
+  const bk=$('#pjRmBack'); bk.textContent=de?'‹ Ramais da rede':(volta==='det'?'‹ Intervenção':(volta==='exec'?'‹ Ramal de intervenções':'‹ Ramais')); bk.onclick=()=>{ if(de) pjRmOpen(iv.id,de); else if(volta==='det') pjOpen(iv.id,pjDetVolta); else irPara(volta==='exec'?'ramal_exec':'projeto_ramais'); };
   irPara('projeto_ramal'); window.scrollTo(0,0); $('#pjRm').innerHTML='<p class="sub">Carregando…</p>';
   const ok=await pjRmCarrega(me); if(rm!==me) return;
-  if(!ok){ $('#pjRm').innerHTML='<p class="sub">Não foi possível carregar os ramais. Verifique a conexão e tente de novo.</p><button class="btn ghost" id="rmTenta">Tentar de novo</button>'; $('#rmTenta').onclick=()=>pjRmOpen(id,volta,so); return; }
+  if(!ok){ $('#pjRm').innerHTML='<p class="sub">Não foi possível carregar os ramais. Verifique a conexão e tente de novo.</p><button class="btn ghost" id="rmTenta">Tentar de novo</button>'; $('#rmTenta').onclick=()=>pjRmOpen(id,volta,so,de); return; }
   pjRmRender(); }
 async function pjRmCarrega(me){ try{ const {data,error}=await sb.rpc('app_proj_ramais_listar',{p_kind:me.iv.kind,p_gid:me.iv.gid}); if(error||!Array.isArray(data)) return false; me.lista=data; return true; }catch(_){ return false; } }
 const rmPode=()=>!!(rm&&pjAberta(rm.iv,4)&&pjPodeObras());
@@ -4327,7 +4328,7 @@ function pjRmRender(){ const el=$('#pjRm'); if(!el||!rm||!rm.lista) return; cons
     ${x.total?'<button class="btn ghost pjmini" id="rmMapBt" aria-expanded="false" style="margin:0 0 10px">🗺️ Mapa e matrículas</button><div id="rmMapBox"></div>':''}
     ${pode?'':`<div class="pjbanner warn"><span>${pjAberta(iv,4)?'Você pode consultar, mas não lançar. O registro é dos responsáveis de obras.':'Execução fechada: atualize a tela para carregar o pipeline.'}</span></div>`}
     ${rm.so?'<p class="pjhint" style="margin:0 0 8px">Mostrando só o ramal escolhido.</p>':''}
-    ${pode&&x.total&&!rm.so?'<div class="pjhint" style="margin:8px 0 4px">Registrar em sequência</div><div class="rmseq" id="rmSeq"></div>':''}
+    ${pode&&x.total&&!rm.so&&rm.exec?'<div class="pjhint" style="margin:8px 0 4px">Registrar em sequência</div><div class="rmseq" id="rmSeq"></div>':''}
     ${x.total&&!rm.so?`<div class="pjfilt" id="rmFl"><select id="rmSit" aria-label="Filtrar ramais"><option value="">Todos os ramais</option>${Object.entries(RM_SIT).map(([k,v])=>`<option value="${k}"${rm.sit===k?' selected':''}>${v[0]}</option>`).join('')}</select></div>`:''}
     <div id="rmLista"></div>
     ${pode&&!rm.so?'<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="rmAddN" type="number" inputmode="numeric" min="1" max="50" value="1" aria-label="Quantos ramais adicionar" style="width:76px;margin:0;text-align:center"><button class="btn ghost" id="rmAdd" style="flex:1;margin:0">+ Adicionar ramal</button></div>':''}`;
@@ -4367,14 +4368,16 @@ function pjRmCard(r){ const n=rmN(r), pode=rmPode(), ab=rm.ab.has(r.id);
     const in_=`${e?'<span class="pjxi ok">✓</span>':'<span class="pjxi"></span>'}<b>${nm}</b><small>${e?pjDDMM(e.em):(bz?'Salvando…':(en||(pode?'📷 Foto':'A fazer')))}</small>`;
     return (e||!pode)?`<button type="button" class="rmst ${e?'f':''}" data-rmab="${r.id}" aria-label="${nm}: ${e?'feita':'a fazer'}. Ver ficha">${in_}</button>`
       :`<label class="rmst ${en?'at':''} ${bz?'busy':''}">${in_}<input class="rmin" type="file" accept="image/*" capture="environment" data-rmft="${r.id}|${k}" aria-label="Foto: ${nm} do Ramal ${r.num}"></label>`; }).join('');
-  const cad=rmCad(r), rms=cad?`<div class="rms">${st}</div>`:`<button type="button" class="rmcad" data-rmab="${r.id}">📋 Cadastro do imóvel pendente — falta ${pjEsc(r.cad_falta)}. As etapas liberam com o cadastro completo.</button>`;
+  // vinculação (fora do módulo Ramal de intervenções): sem etapas, só o cadastro do imóvel e as OS
+  const cad=rmCad(r), rms=!cad?`<button type="button" class="rmcad" data-rmab="${r.id}">📋 Cadastro do imóvel pendente — falta ${pjEsc(r.cad_falta)}.${rm.exec?' As etapas liberam com o cadastro completo.':''}</button>`
+    :(rm.exec?`<div class="rms">${st}</div>`:`<div class="rmok"><span>✓ Cadastro completo · ${n?n+' de 5 etapas':'habilitado para execução'}</span><button type="button" class="pjlk" data-rmexec="${r.id}">Abrir na execução ›</button></div>`);
   return `<div class="rmc ${rmFim(r)?'dn':''}" data-rmc="${r.id}"><div class="rmh"><b>Ramal ${r.num}</b><span class="os">${pjEsc(rmOsTxt(r))}</span><span class="pjhint" style="margin:0">${rmSt(r)}</span><button type="button" class="pjxb m" data-rmab="${r.id}" aria-expanded="${ab}">${ab?'Fechar':'Ficha'}</button></div>
     ${rms}${ab?pjRmFicha(r):''}</div>`; }
 function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras();
   const c=(k,l,o={})=>`<label class="${o.w?'w':''}">${l}${o.os?`<span data-rmsel="${k}">${sgxS(r[k])}</span>`:''}${ed?(o.ta?`<textarea rows="2" maxlength="500" data-rmd="${k}">${pjEsc(r[k]||'')}</textarea>`:`<input data-rmd="${k}" class="${o.os?'rmos':''}" maxlength="60" ${o.os?'inputmode="numeric"':''} value="${pjEsc(r[k]||'')}">`):`<span class="ro">${pjEsc(r[k]||'—')}</span>`}</label>`;
   const fe=RM_ET.filter(([k])=>r.etapas[k]), fa=RM_ET.filter(([k])=>!r.etapas[k]);
   pjExecOk=pode; const ens=pjReatBox({rot:'r'+r.id,rea:{p:r.etapas.reaterro?100:0},rec:{p:r.etapas.recomposicao?100:0},req:r.ensaio});
-  const cad=rmCad(r), loc=rmLoc(r);
+  const cad=rmCad(r), loc=rmLoc(r), ex=rm.exec;   // ex: tela de execução (as-built, etapas e ensaio só aqui)
   const cf=RM_CF.map(([k,n])=>{ const p=r['foto_'+k], bz=rm.busy.has(r.id+'|c'+k);
     return `<div class="rmcfi">${p?`<a href="${SBASE+pjEsc(p)}" target="_blank" rel="noopener"><img src="${SBASE+pjEsc(p)}" alt="Foto: ${n}" loading="lazy"></a>`:'<div class="rmcf0" aria-hidden="true">📷</div>'}<b>${n}</b>${ed?`<label class="pjlk ${bz?'busy':''}">${bz?'Salvando…':(p?'Trocar foto':'Tirar foto')}<input class="rmin" type="file" accept="image/*" capture="environment" data-rmcf="${k}" aria-label="Foto: ${n} do Ramal ${r.num}"></label>`:(p?'':'<small class="sub">Sem foto</small>')}</div>`; }).join('');
   return `<div class="rmf" data-rmf="${r.id}">
@@ -4385,14 +4388,15 @@ function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras();
     <div class="rmg">${c('hidrometro','Nº do HD')}${c('num_imovel','Nº do imóvel')}</div>
     ${r.lig&&r.lig.hd&&(r.lig.hd||'').replace(/\s/g,'')!==(r.hidrometro||'').replace(/\s/g,'')?`<p class="pjhint" style="margin:4px 0 0">HD no cadastro comercial: <b>${pjEsc(r.lig.hd)}</b>${r.hidrometro?' (diferente do informado)':''}</p>`:''}
     ${loc?`<a class="btn ghost pjmini" href="${pjNavUrl(loc)}" target="_blank" rel="noopener" style="margin:8px 0 0">🧭 Navegar até o imóvel</a>`:''}
-    <h4>2 · Execução da substituição</h4>
-    ${cad?'':'<p class="sub" style="margin:0 0 6px">Libera quando o cadastro do imóvel estiver completo. As OS já podem ser informadas.</p>'}
-    <div class="rmg">${c('os_sigos','OS SIGOS da substituição',{os:1,w:1})}${c('os_recomp','OS SIGOS da recomposição',{os:1,w:1})}${c('a1','A1 (as-built)')}${c('a2','A2 (as-built)')}${c('a3','A3 (as-built)')}${c('p1','P1 (as-built)')}${c('obs','Observação',{ta:1,w:1})}</div>
+    <h4>2 · ${ex?'Execução da substituição':'OS SIGOS'}</h4>
+    ${ex&&!cad?'<p class="sub" style="margin:0 0 6px">Libera quando o cadastro do imóvel estiver completo. As OS já podem ser informadas.</p>':''}
+    <div class="rmg">${c('os_sigos','OS SIGOS da substituição',{os:1,w:1})}${c('os_recomp','OS SIGOS da recomposição',{os:1,w:1})}${ex?c('a1','A1 (as-built)')+c('a2','A2 (as-built)')+c('a3','A3 (as-built)')+c('p1','P1 (as-built)'):''}${c('obs','Observação',{ta:1,w:1})}</div>
     <p class="pjhint" style="margin:6px 0 0">${rmFim(r)?'<b style="color:var(--ok)">✓ Finalizado</b>: as duas OS constam executadas no SIGOS.':'Fica <b>finalizado</b> quando as duas OS (substituição e recomposição) constarem executadas no SIGOS.'}</p>
     ${ed?'<div class="pjhint" style="margin:6px 0 0" data-rmsv aria-live="polite">A ficha salva sozinha ao sair de cada campo.</div>':''}
-    ${ens?`<h4>Ensaio de compactação</h4>${ens}`:''}
-    ${fe.length?`<h4>Etapas feitas</h4>${fe.map(([k,nm])=>{ const e=r.etapas[k]; return `<div class="rmet"><div class="t"><b>${nm}</b><small>${rmDH(e.em)} · ${pjEsc(e.por||'—')}${e.ret?' · lançado em '+rmDH(e.reg):''}</small>${e.obs?`<div style="font-size:12.5px">“${pjEsc(e.obs)}”</div>`:''}<div class="rmph">${(e.fotos||[]).map(rmFoto).join('')}</div></div>${ed?`<button type="button" class="pjlk" data-rmund="${k}">Desfazer</button>`:''}</div>`; }).join('')}`:''}
-    ${pode&&cad&&fa.length?`<details class="pjmais"><summary>Registrar com data, observação ou foto da galeria</summary><div class="rmg" style="margin-top:8px"><label>Etapa<select data-rmx="et">${fa.map(([k,nm])=>`<option value="${k}">${nm}</option>`).join('')}</select></label><label>Quando foi feito<input type="datetime-local" data-rmx="dt" step="300"></label><label class="w">Fotos (até 5)<input type="file" accept="image/*" multiple data-rmx="ft"></label><label class="w">Observação<textarea rows="2" maxlength="300" data-rmx="ob"></textarea></label></div><p class="pjlerr" role="alert"></p><button class="btn" data-rmxsv style="margin:0">Salvar etapa</button></details>`:''}
+    ${ex&&ens?`<h4>Ensaio de compactação</h4>${ens}`:''}
+    ${!ex&&cad?`<p class="pjhint" style="margin:8px 0 0">Etapas, as-built e ensaio ficam na execução (Home › 🚰 Ramal de intervenções).</p><button type="button" class="btn ghost pjmini" data-rmexec="${r.id}" style="margin:6px 0 0">Abrir na execução ›</button>`:''}
+    ${ex&&fe.length?`<h4>Etapas feitas</h4>${fe.map(([k,nm])=>{ const e=r.etapas[k]; return `<div class="rmet"><div class="t"><b>${nm}</b><small>${rmDH(e.em)} · ${pjEsc(e.por||'—')}${e.ret?' · lançado em '+rmDH(e.reg):''}</small>${e.obs?`<div style="font-size:12.5px">“${pjEsc(e.obs)}”</div>`:''}<div class="rmph">${(e.fotos||[]).map(rmFoto).join('')}</div></div>${ed?`<button type="button" class="pjlk" data-rmund="${k}">Desfazer</button>`:''}</div>`; }).join('')}`:''}
+    ${ex&&pode&&cad&&fa.length?`<details class="pjmais"><summary>Registrar com data, observação ou foto da galeria</summary><div class="rmg" style="margin-top:8px"><label>Etapa<select data-rmx="et">${fa.map(([k,nm])=>`<option value="${k}">${nm}</option>`).join('')}</select></label><label>Quando foi feito<input type="datetime-local" data-rmx="dt" step="300"></label><label class="w">Fotos (até 5)<input type="file" accept="image/*" multiple data-rmx="ft"></label><label class="w">Observação<textarea rows="2" maxlength="300" data-rmx="ob"></textarea></label></div><p class="pjlerr" role="alert"></p><button class="btn" data-rmxsv style="margin:0">Salvar etapa</button></details>`:''}
     <details class="pjmais" data-rmhist><summary>Histórico do ramal</summary><div></div></details>
     ${ed&&!fe.length&&!r.ensaio?'<button type="button" class="pjlk" data-rmdel style="color:var(--bad)">Remover ramal</button>':''}</div>`; }
 // ----- matrícula do ramal (fase 4): ligações do cadastro perto da rede, na ficha e no mapa -----
@@ -4491,6 +4495,7 @@ async function pjRmCadFoto(me,r,k,f0){ const chv=r.id+'|c'+k, nm=(RM_CF.find(x=>
   me.busy.delete(chv); pinta(); }
 function pjRmWire(b){ const me=rm, acha=id=>me.lista.find(x=>x.id===+id);
   b.querySelectorAll('[data-rmft]').forEach(i=>i.onchange=()=>{ const fs=[...(i.files||[])]; if(!fs.length) return; const [id,k]=i.dataset.rmft.split('|'); pjRmSalva(me,acha(id),k,fs.slice(0,5)); });
+  b.querySelectorAll('[data-rmexec]').forEach(x=>x.onclick=()=>pjRmOpen(me.iv.id,'exec',+x.dataset.rmexec,me.volta));
   b.querySelectorAll('[data-pula]').forEach(x=>x.onclick=()=>{ me.pular.delete(+x.dataset.pula); me.pular.add(+x.dataset.pula); pjRmLista(); });
   b.querySelectorAll('[data-rmab]').forEach(x=>x.onclick=()=>{ const id=+x.dataset.rmab, tem=me.ab.has(id); if(tem&&!x.classList.contains('pjxb')){ if(x.classList.contains('rmcad')){ const f=document.querySelector('#rmLista [data-rmf="'+id+'"]'); if(f) f.scrollIntoView({block:'start',behavior:'smooth'}); } return; } tem?me.ab.delete(id):me.ab.add(id); pjRmCardAtual(id); });
   b.querySelectorAll('[data-rmf]').forEach(f=>{ const r=acha(f.dataset.rmf), q=s=>f.querySelector(s), erro=e=>toast('Erro: '+(e.message||e));
