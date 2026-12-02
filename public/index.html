@@ -2298,8 +2298,9 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     <div class="rh-fl"><span class="rh-dt"><input id="rhvIni" type="date"/><span>a</span><input id="rhvFim" type="date"/></span>
       <div id="rhvCons" class="rhv-chips"></div><div id="rhvSt" class="rhv-chips"></div></div>
     <div class="rhv-per"><select id="rhvGestor"><option value="">Todos os gestores</option></select><select id="rhvTipo"><option value="">Todas as inconsistências</option></select>
-      <input id="rhvBusca" placeholder="Buscar colaborador…" autocomplete="off"/></div>
-    <div id="rhvLista" style="margin-top:8px"><p class="sub">Carregando…</p></div>
+      <input id="rhvBusca" placeholder="Buscar colaborador…" autocomplete="off"/><button id="rhvExpBtn" class="rhv-xb" title="Baixar a revisão em Excel">⭳ Exportar</button></div>
+    <div id="rhvExp" class="hidden"></div>
+    <div id="rhvLista"style="margin-top:8px"><p class="sub">Carregando…</p></div>
   </main>
 
   <main id="rh_analise" class="hidden">
@@ -21580,7 +21581,17 @@ function rhvCss(){
 .rhv-par input{flex:1;min-width:0;font-size:14px;padding:7px}
 .rhv-par button{all:unset;cursor:pointer;padding:4px 8px;color:var(--bad);font-size:16px}
 .rhv-form textarea,.rhv-form select{width:100%;box-sizing:border-box;margin-top:8px;font-size:13px;padding:8px}
-.rhv-lk{all:unset;cursor:pointer;color:var(--acc);font-size:12.5px;margin-top:6px;display:inline-block}`;
+.rhv-lk{all:unset;cursor:pointer;color:var(--acc);font-size:12.5px;margin-top:6px;display:inline-block}
+.rhv-xb{all:unset;cursor:pointer;flex:0 0 auto;padding:7px 12px;border-radius:8px;font-size:13px;background:var(--card);border:1px solid var(--line);color:var(--acc);white-space:nowrap}
+.rhv-xb.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.rhv-exp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:2px 0 8px;max-width:720px}
+.rhv-exp h3{margin:0 0 8px;font-size:14px}
+.rhv-exp .lb{font-size:12px;color:var(--mut);margin:10px 0 4px}
+.rhv-exp .rh-dt{display:inline-flex;gap:6px;align-items:center}
+.rhv-exp .rhv-chips{flex-wrap:wrap;overflow:visible}
+.rhv-exp .ck{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin-top:10px;cursor:pointer}
+.rhv-exp .ck input{margin-top:2px}
+.rhv-exp .dic{font-size:11.5px;color:var(--mut);margin-top:4px}`;
   document.head.appendChild(st);
 }
 function rhvInit(){
@@ -21596,7 +21607,10 @@ function rhvInit(){
     lst.addEventListener('click',rhvClique);
     lst.addEventListener('change',e=>{ if(e.target.id==='rhvEnt'||e.target.id==='rhvSai'){ rhvSync(); rhvRender(); } });   // atualiza o almoço automático
     lst.addEventListener('input',e=>{ if(e.target.closest('.rhv-form')) rhvSync(); });
+    $('#rhvExpBtn').addEventListener('click',rhvExpAbrir);
+    $('#rhvExp').addEventListener('click',rhvExpClique);
   }
+  rhvX=null; rhvExpRender();
   rhvCarregar();
 }
 async function rhvCarregar(){
@@ -21767,6 +21781,198 @@ async function rhvSalvar(it,b){
     const na=(data&&data.auto)||0;
     toast(na?`✓ Desligamento salvo — também aplicado a ${na} dia${na===1?'':'s'} seguinte${na===1?'':'s'} com inconsistência`:'✓ Tratativa salva — vai para a RH'); rhvCarregar(); }
   catch(err){ toast('⚠ '+(err.message||err)); b.disabled=false; }
+}
+
+// ---------- RH · VALIDAÇÃO › EXPORTAR (Excel) ----------
+// Botão ⭳ Exportar da `rh_val` (2026-12-02): painel com período próprio (máx. 3 meses, como a RPC), categorias em seleção
+// múltipla (as mesmas abas da tela; a planilha leva a UNIÃO das marcadas) e opção de aplicar os filtros da tela
+// (consórcio, gestor, inconsistência, busca). Lê a mesma app_rh_val_lista (p_todos) — sem RPC nova — e monta, com ExcelJS
+// (excelJsLib), 3 abas: Resumo (ficha + situação + tipos + por colaborador), Revisão por dia (1 linha por dia com tudo o que
+// a tela mostra: Kairos, tratativa do gestor, RH e valores recalculados do ajuste validado) e Legenda.
+const RHVX_CATS=[['pend','A tratar','Inconsistências sem tratativa ou devolvidas pela RH'],['trat','Aguardando RH','Tratadas pelo gestor, esperando a RH'],
+  ['val','Validados','Validadas pela RH'],['todos','Todas inconsistências','Todos os dias com inconsistência, em qualquer situação'],['tudo','Todo o período','Todos os dias de ponto, com ou sem inconsistência']];
+let rhvX=null;
+function rhvExpAbrir(){
+  rhvX=rhvX?null:{ini:$('#rhvIni').value,fim:$('#rhvFim').value,cats:new Set([rhvF.st]),filtros:true,gerando:false};
+  rhvExpRender(); if(rhvX) $('#rhvExp').scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function rhvExpFiltrosTxt(){
+  const f=[]; if(rhvF.cons) f.push(rhvF.cons==='ZA1004'?'Contagem · AI':'Betim · EH');
+  if(rhvF.gestor) f.push('gestor: '+(rhvF.gestor==='__sem'?'sem gestor no app':rhvF.gestor));
+  if(rhvF.tipo) f.push('inconsistência: '+(RH_TIPOS[rhvF.tipo]||[rhvF.tipo])[0]); if(rhvF.q.trim()) f.push('busca: “'+rhvF.q.trim()+'”');
+  return f;
+}
+function rhvExpRender(){
+  const box=$('#rhvExp'), bt=$('#rhvExpBtn'); if(!box) return;
+  if(!rhvX){ box.classList.add('hidden'); box.innerHTML=''; if(bt) bt.classList.remove('on'); return; }
+  bt.classList.add('on'); box.classList.remove('hidden');
+  const X=rhvX, ft=rhvExpFiltrosTxt();
+  box.innerHTML=`<div class="rhv-exp"><h3>⭳ Exportar revisão (Excel)</h3>
+    <div class="lb">Período (até 3 meses)</div>
+    <span class="rh-dt"><input type="date" id="rhvXIni" value="${vEsc(X.ini)}"/><span>a</span><input type="date" id="rhvXFim" value="${vEsc(X.fim)}"/></span>
+    <div class="lb">O que baixar <span style="font-size:11px">(pode marcar mais de um)</span></div>
+    <div class="rhv-chips">${RHVX_CATS.map(([v,l,d])=>`<button data-xc="${v}" class="${X.cats.has(v)?'on':''}" title="${vEsc(d)}">${X.cats.has(v)?'✓ ':''}${l}</button>`).join('')}</div>
+    <div class="dic">${X.cats.has('tudo')?'“Todo o período” já inclui todos os dias, com e sem inconsistência.':(X.cats.has('todos')?'“Todas inconsistências” já inclui A tratar, Aguardando RH e Validados.':'Os devolvidos pela RH entram em “A tratar”.')}</div>
+    <label class="ck"><input type="checkbox" id="rhvXFil"${X.filtros?' checked':''}/><span>Aplicar os filtros da tela<div class="dic">${ft.length?vEsc(ft.join(' · ')):'Nenhum filtro na tela agora (vai todo mundo que você vê).'}</div></span></label>
+    <div class="rhv-bt"><button class="btn" data-xa="baixar"${X.gerando?' disabled':''}>${X.gerando?'Gerando…':'⭳ Baixar Excel'}</button><button class="btn sec" data-xa="fechar">Cancelar</button></div></div>`;
+}
+function rhvExpClique(e){
+  const X=rhvX; if(!X) return;
+  const sy=()=>{ X.ini=$('#rhvXIni').value; X.fim=$('#rhvXFim').value; X.filtros=$('#rhvXFil').checked; };
+  const c=e.target.closest('[data-xc]'); if(c){ sy(); const v=c.dataset.xc; X.cats.has(v)?X.cats.delete(v):X.cats.add(v); return rhvExpRender(); }
+  const a=e.target.closest('[data-xa]'); if(!a) return;
+  if(a.dataset.xa==='fechar'){ rhvX=null; return rhvExpRender(); }
+  sy(); rhvExpBaixar();
+}
+// categoria(s) do dia: mesma regra das abas da tela (devolvido conta como "a tratar")
+function rhvExpNaCat(it,cats){
+  const inc=it.inc!==false, s=rhStatus(it);
+  return cats.has('tudo')||(inc&&(cats.has('todos')||(cats.has('pend')&&(s==='pend'||s==='dev'))||(cats.has('trat')&&s==='trat')||(cats.has('val')&&s==='val')));
+}
+function rhvExpFiltroTela(it){
+  const q=rhNorm(rhvF.q.trim());
+  return (!rhvF.cons||it.consorcio===rhvF.cons)&&(!rhvF.gestor||(rhvF.gestor==='__sem'?!it.gestor:it.gestor===rhvF.gestor))
+    &&(!rhvF.tipo||(it.tipos||[]).includes(rhvF.tipo))&&(!q||rhNorm(it.nome+' '+(it.matricula||'')).includes(q));
+}
+async function rhvExpBaixar(){
+  const X=rhvX;
+  if(!X.ini||!X.fim) return toast('Informe o período');
+  if(X.fim<X.ini) return toast('A data final precisa ser depois da inicial');
+  if((new Date(X.fim+'T12:00:00')-new Date(X.ini+'T12:00:00'))/864e5>92) return toast('Período máximo de 3 meses');
+  if(!X.cats.size) return toast('Marque pelo menos uma categoria');
+  X.gerando=true; rhvExpRender();
+  try{
+    let D=rhvDados;
+    if(!D||X.ini!==$('#rhvIni').value||X.fim!==$('#rhvFim').value){   // período diferente do da tela: busca de novo
+      const {data,error}=await sb.rpc('app_rh_val_lista',{p_ini:X.ini,p_fim:X.fim,p_todos:true}); if(error) throw error; D=data||{itens:[]}; }
+    const its=(D.itens||[]).filter(it=>rhvExpNaCat(it,X.cats)&&(!X.filtros||rhvExpFiltroTela(it)));
+    if(!its.length){ toast('Nada para exportar com essas opções'); X.gerando=false; return rhvExpRender(); }
+    const ExcelJS=await excelJsLib(); const buf=await rhvExpXlsx(ExcelJS,its,X);
+    const blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), a=document.createElement('a');
+    const cats=X.cats.has('tudo')?'todo_periodo':RHVX_CATS.filter(([v])=>X.cats.has(v)).map(([v])=>({pend:'a_tratar',trat:'aguardando_rh',val:'validados',todos:'inconsistencias'})[v]).join('_');
+    a.href=URL.createObjectURL(blob); a.download='validacao_ponto_'+X.ini+'_a_'+X.fim+'_'+cats+'.xlsx';
+    document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+    toast('✓ Excel gerado — '+its.length+' dia'+(its.length===1?'':'s'));
+  }catch(e){ toast('Erro ao gerar o Excel: '+(e.message||e)); }
+  if(rhvX){ rhvX.gerando=false; rhvExpRender(); }
+}
+async function rhvExpXlsx(ExcelJS,its,X){
+  const NAVY='FF1F3864', TEAL='FF0E7490', BLOCO='FFDCE6F1', ZEBRA='FFF7F9FC', CINZA='FF64748B', BRANCO='FFFFFFFF';
+  const ST_COR={pend:['FFFEF3C7','FF92400E'],dev:['FFFEE2E2','FFB91C1C'],trat:['FFDBEAFE','FF1D4ED8'],val:['FFDCFCE7','FF15803D'],sem:['FFF1F5F9','FF475569']};
+  const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}), fonte=o=>Object.assign({name:'Calibri',size:10},o||{});
+  const linha={bottom:{style:'hair',color:{argb:'FFCBD5E1'}}};
+  const dt=s=>{ if(!s) return null; const [y,m,d]=String(s).slice(0,10).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+  const dh=s=>{ if(!s) return null; const d=new Date(s); return new Date(d.getTime()-d.getTimezoneOffset()*60000); };   // hora de Brasília (ExcelJS grava UTC)
+  const hm=v=>v==null||v===''||+v===0?null:Math.round(+v)/1440;   // duração em [h]:mm (soma no Excel)
+  const mk=m=>(m||[]).length?rhPares(m).map(p=>p[1]?p[0]+'–'+p[1]:p[0]+'–?').join('   '):'';
+  const TIT='Validação do ponto — revisão do gestor e da RH';
+  const catTxt=X.cats.has('tudo')?'Todo o período (todos os dias)':RHVX_CATS.filter(([v])=>X.cats.has(v)).map(([,l])=>l).join(' + ');
+  const subt='Período '+fmtData(X.ini)+' a '+fmtData(X.fim)+'   |   '+catTxt;
+  const wb=new ExcelJS.Workbook(); wb.creator='AcquaHub'; wb.created=new Date(); wb.title=TIT;
+  const folha=(nome,orient,extra)=>wb.addWorksheet(nome,Object.assign({
+    pageSetup:{paperSize:9,orientation:orient,fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.4,right:0.4,top:0.6,bottom:0.6,header:0.25,footer:0.25}},
+    headerFooter:{oddHeader:'&L&8&K64748BAcquaHub · '+TIT+'&R&8&K64748B'+fmtData(X.ini)+' a '+fmtData(X.fim),oddFooter:'&L&8&K64748B'+nome+'&R&8&K64748BPágina &P de &N'}},extra||{}));
+  const banner=(ws,t,nc)=>{ ws.mergeCells(1,1,1,nc); const c=ws.getCell(1,1); c.value=t; c.font=fonte({bold:true,size:16,color:{argb:BRANCO}}); c.alignment={vertical:'middle',indent:1};
+    ws.mergeCells(2,1,2,nc); const s=ws.getCell(2,1); s.value=subt; s.font=fonte({size:9,color:{argb:'FFD6E0F0'}}); s.alignment={vertical:'middle',indent:1};
+    for(let i=1;i<=nc;i++){ ws.getCell(1,i).fill=fill(NAVY); ws.getCell(2,i).fill=fill(NAVY); ws.getCell(3,i).fill=fill(TEAL); }
+    ws.getRow(1).height=30; ws.getRow(2).height=18; ws.getRow(3).height=4; };
+  const cab=(row,c0,c1,cor)=>{ for(let i=c0;i<=c1;i++){ const c=row.getCell(i); c.font=fonte({bold:true,color:{argb:BRANCO}}); c.fill=fill(cor||NAVY);
+    c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; c.border={left:{style:'thin',color:{argb:'FF3B5A8F'}},right:{style:'thin',color:{argb:'FF3B5A8F'}}}; } };
+  const secao=(ws,r,t,nc)=>{ const c=ws.getCell(r,1); c.value=t; c.font=fonte({bold:true,size:12,color:{argb:NAVY}});
+    for(let i=1;i<=nc;i++) ws.getCell(r,i).border={bottom:{style:'medium',color:{argb:TEAL}}}; ws.getRow(r).height=20; };
+  const corpo=(row,c0,c1,zebra)=>{ for(let i=c0;i<=c1;i++){ const c=row.getCell(i); c.font=fonte(); c.border=linha; if(zebra) c.fill=fill(ZEBRA); c.alignment={vertical:'middle'}; } };
+  const stCel=(c,s)=>{ c.value=RH_ST[s][0]; c.fill=fill(ST_COR[s][0]); c.font=fonte({bold:true,color:{argb:ST_COR[s][1]}}); c.alignment={horizontal:'center',vertical:'middle'}; };
+
+  // ================= Resumo =================
+  const R=folha('Resumo','portrait',{views:[{showGridLines:false}]}); const NC=9;
+  R.columns=[{width:36},{width:12},{width:26},{width:10},{width:11},{width:12},{width:13},{width:11},{width:13}];
+  banner(R,TIT,NC); let r=5;
+  const ft=X.filtros?rhvExpFiltrosTxt():[];
+  [['Período',fmtData(X.ini)+' a '+fmtData(X.fim)],['Categorias exportadas',catTxt],['Filtros',ft.length?ft.join(' · '):'Nenhum (todos os colaboradores visíveis para quem gerou)'],
+   ['Dias na planilha',its.length+' dia(s) · '+new Set(its.map(it=>it.fid)).size+' colaborador(es)'],
+   ['Gerado em',new Date().toLocaleString('pt-BR')+((ME&&(ME.nome||ME.email))?' por '+(ME.nome||ME.email):'')]].forEach(([k,v])=>{
+    const a=R.getCell(r,1); a.value=k; a.font=fonte({bold:true,color:{argb:NAVY}}); a.fill=fill(BLOCO); a.alignment={vertical:'middle',indent:1};
+    R.mergeCells(r,2,r,NC); const b=R.getCell(r,2); b.value=v; b.font=fonte(); b.alignment={wrapText:true,vertical:'middle',indent:1};
+    for(let i=1;i<=NC;i++) R.getCell(r,i).border={bottom:{style:'thin',color:{argb:BRANCO}}}; R.getRow(r).height=18; r++; });
+  r++;
+  const ORD=['pend','dev','trat','val','sem'], DESC={pend:'Inconsistência sem tratativa do gestor',dev:'A RH devolveu: o gestor precisa rever',trat:'Gestor tratou; a RH corrige no Kairos e valida',val:'RH validou (dia travado)',sem:'Dia sem inconsistência (só em “Todo o período”)'};
+  const cnt={}; its.forEach(it=>{ const s=rhStatus(it); cnt[s]=(cnt[s]||0)+1; });
+  secao(R,r,'Situação dos dias',NC); r++;
+  let h=R.getRow(r); h.values=['Situação','Dias','O que significa']; R.mergeCells(r,3,r,NC); cab(h,1,NC); r++;
+  ORD.filter(s=>cnt[s]).forEach((s,ix)=>{ const row=R.getRow(r); corpo(row,1,NC,ix%2===1); stCel(row.getCell(1),s); row.getCell(2).value=cnt[s]; row.getCell(2).alignment={horizontal:'center',vertical:'middle'};
+    R.mergeCells(r,3,r,NC); row.getCell(3).value=DESC[s]; row.getCell(3).font=fonte({color:{argb:CINZA}}); r++; });
+  const tr=R.getRow(r); tr.getCell(1).value='Total'; tr.getCell(2).value=its.length; [1,2].forEach(i=>{ tr.getCell(i).font=fonte({bold:true}); tr.getCell(i).border={top:{style:'thin',color:{argb:NAVY}}}; });
+  tr.getCell(2).alignment={horizontal:'center'}; r+=2;
+  const tc={}; its.forEach(it=>(it.tipos||[]).forEach(t=>tc[t]=(tc[t]||0)+1));
+  if(Object.keys(tc).length){
+    secao(R,r,'Inconsistências por tipo',NC); r++;
+    h=R.getRow(r); h.values=['Tipo','Dias','O que é']; R.mergeCells(r,3,r,NC); cab(h,1,NC); r++;
+    Object.keys(tc).sort((a,b)=>tc[b]-tc[a]).forEach((t,ix)=>{ const L=RH_TIPOS[t]||[t,'']; const row=R.getRow(r); row.values=[L[0],tc[t],L[1]]; corpo(row,1,NC,ix%2===1);
+      R.mergeCells(r,3,r,NC); row.getCell(2).alignment={horizontal:'center',vertical:'middle'}; row.getCell(3).font=fonte({color:{argb:CINZA}}); r++; });
+    r++;
+  }
+  secao(R,r,'Por colaborador',NC); r++;
+  h=R.getRow(r); h.values=['Colaborador','Matrícula','Gestor','Dias','A tratar','Devolvidos','Aguardando RH','Validados','Sem inconsist.']; cab(h,1,NC); h.height=30; r++;
+  const pc={}; its.forEach(it=>{ const P=pc[it.fid]=pc[it.fid]||{nome:it.nome,mat:it.matricula,sig:it.sigla,g:it.gestor,n:0}; P.n++; const s=rhStatus(it); P[s]=(P[s]||0)+1; });
+  Object.values(pc).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).forEach((P,ix)=>{ const row=R.getRow(r);
+    row.values=[P.nome+(P.sig?' ('+P.sig+')':''),P.mat||'',P.g||'sem gestor no app',P.n,P.pend||null,P.dev||null,P.trat||null,P.val||null,P.sem||null];
+    corpo(row,1,NC,ix%2===1); for(let i=4;i<=NC;i++) row.getCell(i).alignment={horizontal:'center',vertical:'middle'};
+    row.getCell(4).font=fonte({bold:true}); if(P.pend) row.getCell(5).font=fonte({bold:true,color:{argb:ST_COR.pend[1]}}); if(P.dev) row.getCell(6).font=fonte({bold:true,color:{argb:ST_COR.dev[1]}}); r++; });
+
+  // ================= Revisão por dia =================
+  const G=[['Colaborador',['Colaborador',30],['Matrícula',11],['Empresa',9],['Consórcio',10],['Gestor (Aprovador 1)',24],['Aprovador 2',22]],
+    ['Dia',['Data',11],['Dia',6],['Situação',20],['Inconsistências',30],['Horário previsto',26]],
+    ['Ponto no Kairos',['Batidas',30],['Justificativa no Kairos',22],['H. trab.',8],['HE',7],['Falta',7],['Atraso',7],['Dia parcial',8]],
+    ['Tratativa do gestor',['O que aconteceu',24],['Entrada/saída informadas (com almoço)',30],['Motivo',22],['Observação do gestor',30],['Tratado por',22],['Tratado em',15],['Segue o desligamento de',12]],
+    ['RH',['Validado / devolvido por',22],['Em',15],['O que a RH pediu (devolução)',30],['Kairos já reflete?',22]],
+    ['Valores com o ajuste validado',['H. trab.',8],['HE',7],['Falta',7],['Atraso',7]]];
+  const cols=G.flatMap(g=>g.slice(1)), NV=cols.length;
+  const V=folha('Revisão por dia','landscape',{views:[{state:'frozen',xSplit:1,ySplit:6,showGridLines:false}]});
+  V.columns=cols.map(([,w])=>({width:w})); banner(V,TIT,NV);
+  const COR_G=['FF1F3864','FF2F5496','FF0E7490','FF7C3AED','FF15803D','FF9A3412'];
+  let c0=1; G.forEach((g,gi)=>{ const n=g.length-1; if(n>1) V.mergeCells(5,c0,5,c0+n-1); V.getCell(5,c0).value=g[0]; cab(V.getRow(5),c0,c0+n-1,COR_G[gi]); c0+=n; });
+  V.getRow(5).height=18; const hv=V.getRow(6); hv.values=cols.map(([l])=>l); c0=1; G.forEach((g,gi)=>{ const n=g.length-1; cab(hv,c0,c0+n-1,COR_G[gi]); c0+=n; }); hv.height=32;
+  V.autoFilter={from:{row:6,column:1},to:{row:6,column:NV}};
+  const dur=[14,15,16,17,30,31,32,33];
+  r=7; let ant=null, zb=false;
+  [...its].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')||String(a.data).localeCompare(String(b.data))).forEach(it=>{
+    if(it.fid!==ant){ zb=!zb; ant=it.fid; }
+    const s=rhStatus(it), t=it.trat, aj=!!(t&&t.acao==='ajustar'&&s==='val'&&(t.marcacoes||[]).length), cv=aj&&!t.kairos_bate&&t.calc?t.calc:null;
+    const tps=(it.tipos||[]).map(tp=>(RH_TIPOS[tp]||[tp])[0]+(tp==='interjornada'&&it.interjornada_min!=null?' ('+rhHM(it.interjornada_min)+')':'')).join(', ')
+      +(it.corrigido?' — corrigida no Kairos':'');
+    const kb=t&&(s==='trat'||s==='val')&&t.kairos_bate!=null?(t.kairos_bate?'Sim':(t.kairos_atualizado?'Não — a carga nova não reflete':'Aguardando carga do Kairos')):'';
+    const row=V.getRow(r);
+    row.values=[it.nome,it.matricula||'',it.sigla||'',it.consorcio||'',it.gestor||(it.sem_usuario?'sem usuário no app':'sem gestor no app'),it.gestor2||'',
+      dt(it.data),rhDia(it.data),'',tps,it.horario||'',
+      (it.marcacoes||[]).length?mk(it.marcacoes):'sem batidas',it.justificativa||'',hm(it.htrab),hm(it.he),hm(it.falta),hm(it.atraso),it.parcial?'Sim':'',
+      t?(RH_ACOES[t.acao]||t.acao).replace(/^\S+\s/,''):'',t&&t.acao==='ajustar'?mk(t.marcacoes):'',t&&t.motivo||'',t&&t.obs||'',t&&t.gestor||'',t?dh(t.gestor_em):null,t&&t.auto_de?dt(t.auto_de):null,
+      t&&t.rh_em?(t.rh||'RH'):'',t?dh(t.rh_em):null,t&&s==='dev'?t.rh_obs||'':'',kb,
+      cv?hm(cv.htrab):null,cv?hm(cv.he):null,cv?hm(cv.falta):null,cv?hm(cv.atraso):null];
+    corpo(row,1,NV,zb); stCel(row.getCell(9),s);
+    row.getCell(1).font=fonte({bold:true}); row.getCell(7).numFmt='dd/mm/yyyy'; row.getCell(25).numFmt='dd/mm/yyyy';
+    [24,27].forEach(i=>row.getCell(i).numFmt='dd/mm/yyyy hh:mm');
+    dur.forEach(i=>{ row.getCell(i).numFmt='[h]:mm'; row.getCell(i).alignment={horizontal:'right',vertical:'middle'}; });
+    [2,3,4,7,8,18,24,25,27].forEach(i=>row.getCell(i).alignment={horizontal:'center',vertical:'middle'});
+    [10,12,13,20,21,22,28].forEach(i=>row.getCell(i).alignment={vertical:'middle',wrapText:true});
+    if(s==='dev') row.getCell(28).font=fonte({bold:true,color:{argb:ST_COR.dev[1]}});
+    if(kb&&kb!=='Sim') row.getCell(29).font=fonte({color:{argb:ST_COR.pend[1]}});
+    if(cv) [30,31,32,33].forEach(i=>row.getCell(i).font=fonte({bold:true,color:{argb:ST_COR.val[1]}}));
+    r++; });
+
+  // ================= Legenda =================
+  const L=folha('Legenda','portrait',{views:[{showGridLines:false}]}); L.columns=[{width:30},{width:90}]; banner(L,'Como ler esta planilha',2); r=5;
+  const bloco=(t,linhas,fn)=>{ secao(L,r,t,2); r++; linhas.forEach(([a,b],ix)=>{ const row=L.getRow(r); row.values=[a,b]; corpo(row,1,2,ix%2===1); row.getCell(2).alignment={wrapText:true,vertical:'middle'};
+    row.getCell(1).font=fonte({bold:true}); if(fn) fn(row,ix); r++; }); r++; };
+  bloco('Situação do dia',ORD.map(s=>[RH_ST[s][0],DESC[s]]),(row,ix)=>stCel(row.getCell(1),ORD[ix]));
+  bloco('Tipos de inconsistência',Object.values(RH_TIPOS).map(([a,b])=>[a,b]));
+  bloco('O que o gestor pode informar',[['Ajustar entrada/saída','O gestor informa a entrada e a saída corretas; o almoço do horário previsto entra sozinho.'],
+    ['Faltou / não trabalhou','Confirma a falta do dia.'],['Teve um problema (justificar)','Motivo da lista + observação (ex.: atestado, serviço externo, desligado da empresa).'],
+    ['Está correto','O ponto do dia está certo como veio do Kairos.']]);
+  bloco('Colunas',[['Ponto no Kairos','Como o dia veio na última carga do relatório de ponto (Kairos). Horas em h:mm.'],
+    ['Segue o desligamento de','Dia preenchido automaticamente porque o gestor informou “Desligado da empresa” na data indicada.'],
+    ['Kairos já reflete?','Se a carga mais nova do Kairos já mostra a correção que o gestor pediu.'],
+    ['Valores com o ajuste validado','H. trab./HE/Falta/Atraso recalculados com as batidas do gestor, só quando a RH validou um ajuste e o Kairos ainda não refletiu.']]);
+  return wb.xlsx.writeBuffer();
 }
 
 // ---------- RH · ANÁLISE DO PONTO ----------
