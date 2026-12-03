@@ -773,6 +773,8 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       #piloto_mon .rtmapbt{position:absolute;top:10px;right:10px;z-index:500;display:flex;flex-direction:column;gap:6px}
       #piloto_mon .rtmapbt button{font:inherit;font-size:13px;padding:7px 11px;border-radius:10px;border:1px solid rgba(0,0,0,.12);background:#fff;color:#15181d;box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap}
       #piloto_mon .rtmapbt button.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+      .rtarw{pointer-events:none;filter:drop-shadow(0 0 1px rgba(0,0,0,.35))}
+      .rtarw svg{display:block}
       #piloto_mon .rtlh{font-size:12.5px;color:var(--mut);margin:12px 2px 6px}
     </style>
     <div class="bar"><button class="bk" data-back>‹ Início</button></div>
@@ -23062,7 +23064,7 @@ async function supGoAct(act){
 // >15 min sem nada = rastreamento desligado, GPS/internet desligados ou app encerrado. Aviso no topo da tela (#rtAlerta) + toast
 // quando alguém entra em "sem sinal" com a tela aberta.
 // (estado em var: irPara pode rodar antes desta parte do módulo ser avaliada)
-var rtMap=null, rtMk={}, rtLn={}, rtDados=null, rtTimer=null, rtTraj=false, rtSel=null, rtFst='', rtAtivo=false, rtEnquadrou=false;
+var rtMap=null, rtMk={}, rtLn={}, rtPopKey=null, rtDados=null, rtTimer=null, rtTraj=false, rtSel=null, rtFst='', rtAtivo=false, rtEnquadrou=false;
 var rvAp=null, rvPe=null, rvPessoas=[], rdAp=null, rtSemAnt=null;
 const rtGestTxt=a=>[a.gestor,a.gestor2].filter(Boolean).map(rtEsc).join(' / ')||'sem gestor no cadastro';
 const RT_SEM_SINAL_MIN=15;
@@ -23130,7 +23132,9 @@ function rtChips(){
   $('#rtFN').textContent=at.length||'';
   $('#rtChips').innerHTML=at.map(([id,rot])=>{ const sel=$(id), o=sel.options&&sel.options[sel.selectedIndex];
     return `<button type="button" class="rtchip" data-f="${id}" title="Tirar este filtro"><span>${rot}: ${rtEsc(o?o.text:sel.value)}</span><em>✕</em></button>`; }).join('');
-  $('#rtChips').querySelectorAll('.rtchip').forEach(b=>b.onclick=()=>{ $(b.dataset.f).value=''; rtEnquadrou=false; rtDesenhar(); });
+  const sa=rtSel&&rtDados&&(rtDados.aparelhos||[]).find(x=>x.id===rtSel);
+  if(sa) $('#rtChips').insertAdjacentHTML('afterbegin',`<button type="button" class="rtchip rtchipsel" title="Voltar a ver todas as pessoas"><span>👤 Só ${rtEsc(sa.nome)}</span><em>✕</em></button>`);
+  $('#rtChips').querySelectorAll('.rtchip').forEach(b=>b.onclick=()=>{ if(b.classList.contains('rtchipsel')) rtSel=null; else $(b.dataset.f).value=''; rtEnquadrou=false; rtDesenhar(); });
 }
 function rtVis(a){ return rtVinc(a) && a.ult && rtFiltra(a); }
 function rtPopup(a){ const s=rtSt(a), u=a.ult||{};
@@ -23142,7 +23146,10 @@ function rtPopup(a){ const s=rtSt(a), u=a.ult||{};
   <a href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener">Navegar até a pessoa</a></div>`; }
 function rtDesenhar(){
   if(!rtDados) return;
-  const aps=rtDados.aparelhos||[], vis=aps.filter(rtVis), filt=rtFiltrosAtivos(); rtChips();
+  const aps=rtDados.aparelhos||[], vis=aps.filter(rtVis), filt=rtFiltrosAtivos();
+  // pessoa selecionada (toque na lista, no pino ou no aviso): só ela fica no mapa e na lista, com o trajeto do dia
+  if(rtSel&&!vis.some(a=>a.id===rtSel)) rtSel=null;
+  const foco=rtSel?vis.filter(a=>a.id===rtSel):null; rtChips();
   const cont={ok:0,warn:0,bad:0,off:0}; vis.forEach(a=>cont[rtSt(a)]++);
   const RT_DICA={ok:'até 10 min',warn:'10 a 15 min',bad:'mais de 15 min',off:'mais de 12 h'};
   $('#rtKpi').innerHTML=['ok','warn','bad','off'].map(s=>`<button type="button" data-s="${s}" aria-pressed="${rtFst===s}" title="${RT_ROT[s]}: última posição há ${RT_DICA[s]} — toque para filtrar" class="${rtFst===s?'sel':''} ${cont[s]?'':'zero'}" style="${rtFst===s?`background:${RT_COR[s]}1f;color:${RT_COR[s]}`:''}"><i style="background:${RT_COR[s]}"></i><b>${cont[s]}</b><span>${RT_ROT[s]}</span></button>`).join('');
@@ -23152,9 +23159,9 @@ function rtDesenhar(){
     ${sem.map(a=>`<button type="button" class="rtsn" data-id="${rtEsc(a.id)}">${rtEsc(a.nome)} · ${rtIdade(a)}${a.ult.bateria!=null&&a.ult.bateria<=15?' · 🪫 '+Math.round(a.ult.bateria)+'%':''}</button>`).join('')}</div>`:'';
   $('#rtAlerta').querySelectorAll('.rtsn').forEach(b=>b.onclick=()=>rtFoco(b.dataset.id));
   const ord={bad:0,warn:1,ok:2,off:3};
-  const lst=vis.filter(a=>!rtFst||rtSt(a)===rtFst).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||String(a.nome).localeCompare(String(b.nome)));
+  const lst=(foco||vis.filter(a=>!rtFst||rtSt(a)===rtFst)).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||String(a.nome).localeCompare(String(b.nome)));
   const semPos=aps.filter(a=>rtVinc(a)&&!a.ult&&rtFiltra(a)).length, novos=aps.filter(a=>!rtVinc(a)).length;
-  $('#rtLCount').textContent=lst.length?(lst.length+(lst.length===1?' pessoa':' pessoas')+(rtFst?' · '+RT_ROT[rtFst].toLowerCase():'')+(filt?' · com filtros':'')):'';
+  $('#rtLCount').textContent=foco?'Mostrando só '+foco[0].nome+' — toque no ✕ do filtro ou em ⤢ Ver todas para voltar':lst.length?(lst.length+(lst.length===1?' pessoa':' pessoas')+(rtFst?' · '+RT_ROT[rtFst].toLowerCase():'')+(filt?' · com filtros':'')):'';
   $('#rtLista').innerHTML=(lst.map(a=>{ const s=rtSt(a), u=a.ult;
     return `<div class="rti ${rtSel===a.id?'act':''}" data-id="${rtEsc(a.id)}"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
       <b>${rtEsc(a.nome)}</b> <span class="chip" style="background:${RT_COR[s]}22;color:${RT_COR[s]}">${rtIdade(a)}</span>
@@ -23165,19 +23172,21 @@ function rtDesenhar(){
   $('#rtLista').querySelectorAll('.rti').forEach(el=>el.onclick=()=>rtFoco(el.dataset.id));
   const av=$('#rtNovosAv'); if(av) av.onclick=()=>irPara('piloto_ger');
   if(!rtMap) return;
-  const ids=new Set(vis.map(a=>a.id));
+  const mapa=foco||vis, ids=new Set(mapa.map(a=>a.id));
   Object.keys(rtMk).forEach(id=>{ if(!ids.has(id)){ rtMk[id].remove(); delete rtMk[id]; } });
+  const popKeep=rtPopKey;  // ponto do trajeto com popup aberto: reabre depois de redesenhar (a tela recarrega a cada minuto)
   Object.keys(rtLn).forEach(id=>{ rtLn[id].remove(); delete rtLn[id]; });
-  vis.forEach(a=>{ const s=rtSt(a), ll=[a.ult.lat,a.ult.lon];
+  mapa.forEach(a=>{ const s=rtSt(a), ll=[a.ult.lat,a.ult.lon];
     const ic=L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]};${rtSel===a.id?'outline:3px solid var(--acc);':''}">${rtEsc(rtSigla(a.nome))}</div>`});
-    if(!rtMk[a.id]){ rtMk[a.id]=L.marker(ll,{icon:ic}).bindPopup('').addTo(rtMap); rtMk[a.id].on('click',()=>{ rtSel=a.id; rtDesenhar(); }); }
+    if(!rtMk[a.id]){ rtMk[a.id]=L.marker(ll,{icon:ic}).bindPopup('').addTo(rtMap); rtMk[a.id].on('click',()=>{ if(rtSel!==a.id){ rtSel=a.id; rtEnquadrou=false; rtDesenhar(); rtMk[a.id]&&rtMk[a.id].openPopup(); } }); }
     rtMk[a.id].setLatLng(ll).setIcon(ic); rtMk[a.id].getPopup().setContent(rtPopup(a));
-    rtMk[a.id].setOpacity(!rtFst||s===rtFst?1:.25);
-    const tr=(a.traj||[]).map(p=>[p[0],p[1]]);
-    if(tr.length>1 && (rtTraj||rtSel===a.id)) rtLn[a.id]=L.polyline(tr,{color:RT_COR[s],weight:rtSel===a.id?4:2.5,opacity:rtSel===a.id?.9:.5,dashArray:rtSel===a.id?null:'5 5'}).addTo(rtMap);
+    rtMk[a.id].setOpacity(foco||!rtFst||s===rtFst?1:.25);
+    if((a.traj||[]).length>1 && (rtTraj||rtSel===a.id)){ const g=rtTrajCamada(a,RT_COR[s],rtSel===a.id,popKeep); if(g) rtLn[a.id]=g; }
   });
-  if(!rtEnquadrou && vis.length){ rtEnquadrou=true;
-    if(vis.length===1) rtMap.setView([vis[0].ult.lat,vis[0].ult.lon],15); else rtMap.fitBounds(vis.map(a=>[a.ult.lat,a.ult.lon]),{padding:[30,30],maxZoom:15}); }
+  if(!rtEnquadrou && mapa.length){ rtEnquadrou=true;
+    if(mapa.length===1){ const a=mapa[0], b=[[a.ult.lat,a.ult.lon]].concat((a.traj||[]).map(p=>[p[0],p[1]]));
+      if(b.length>1) rtMap.fitBounds(b,{padding:[30,30],maxZoom:17}); else rtMap.setView(b[0],16); }
+    else rtMap.fitBounds(mapa.map(a=>[a.ult.lat,a.ult.lon]),{padding:[30,30],maxZoom:15}); }
 }
 // Toast quando alguém PASSA a ficar sem sinal com a tela aberta (na 1ª carga só guarda quem já estava).
 function rtAvisarNovos(){
@@ -23186,8 +23195,43 @@ function rtAvisarNovos(){
     if(nv.length) toast('⚠️ Sem sinal há mais de '+RT_SEM_SINAL_MIN+' min: '+nv.map(a=>a.nome).join(', ')); }
   rtSemAnt=agora;
 }
-function rtFoco(id){ const a=(rtDados.aparelhos||[]).find(x=>x.id===id); if(!a||!a.ult||!rtMap) return; rtSel=id; rtDesenhar();
-  rtMap.setView([a.ult.lat,a.ult.lon],15); if(rtMk[id]) rtMk[id].openPopup(); $('#rtMap').scrollIntoView({behavior:'smooth',block:'center'}); }
+// Trajeto do dia de uma pessoa: linha ligando os pontos + pontos clicáveis com a hora + setas com o sentido do percurso.
+// Pontos seguidos a menos de 50 m (do centro) viram um só ("Parado das 14:30 às 14:45"). Setas espaçadas pela distância do percurso
+// (~12 por trajeto, no mínimo a cada 150 m), giradas pelo ângulo do trecho na tela (Mercator conserva ângulos em qualquer zoom).
+function rtHm(h){ const m=/^(\d\d):(\d\d)/.exec(h||''); return m?(+m[1])*60+(+m[2]):null; }
+function rtTrajCamada(a,cor,foco,popKeep){
+  const pts=(a.traj||[]).filter(p=>p&&p[0]!=null&&p[1]!=null); if(pts.length<2) return null;
+  const ll=pts.map(p=>L.latLng(p[0],p[1])), g=L.layerGroup().addTo(rtMap);
+  L.polyline(ll,{color:cor,weight:foco?4:3,opacity:foco?.9:.6,interactive:false}).addTo(g);
+  // setas
+  const cum=[0]; for(let i=1;i<ll.length;i++) cum.push(cum[i-1]+rtMap.distance(ll[i-1],ll[i]));
+  const tot=cum[cum.length-1];
+  if(tot>40){ const passo=Math.max(150,tot/12); let k=1;
+    for(let d=passo/2; d<tot; d+=passo){ while(k<ll.length-1&&cum[k]<d) k++;
+      const seg=cum[k]-cum[k-1]; if(seg<=0) continue; const t=(d-cum[k-1])/seg;
+      const pos=L.latLng(ll[k-1].lat+(ll[k].lat-ll[k-1].lat)*t, ll[k-1].lng+(ll[k].lng-ll[k-1].lng)*t);
+      const p0=rtMap.project(ll[k-1],18), p1=rtMap.project(ll[k],18), ang=Math.atan2(p1.y-p0.y,p1.x-p0.x)*180/Math.PI;
+      L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-100,icon:L.divIcon({className:'rtarw',iconSize:[20,20],iconAnchor:[10,10],
+        html:`<svg width="20" height="20" viewBox="-10 -10 20 20" style="transform:rotate(${ang.toFixed(1)}deg)"><path d="M-6,-7 L8,0 L-6,7 L-2.5,0 Z" fill="${cor}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`})}).addTo(g); } }
+  // pontos (paradas agrupadas)
+  // paradas: ponto a menos de 50 m do centro do grupo atual entra nele (o GPS parado oscila 20–40 m)
+  const grp=[]; pts.forEach((p,i)=>{ const u=grp[grp.length-1];
+    if(u&&rtMap.distance(L.latLng(u.la/u.n,u.lo/u.n),ll[i])<50){ u.i1=i; u.n++; u.la+=ll[i].lat; u.lo+=ll[i].lng; } else grp.push({i0:i,i1:i,n:1,la:ll[i].lat,lo:ll[i].lng}); });
+  grp.forEach((gp,n)=>{ const h0=pts[gp.i0][2]||'—', h1=pts[gp.i1][2]||'—', ini=n===0, fim=n===grp.length-1, key=a.id+':'+gp.i0;
+    const m0=rtHm(h0), m1=rtHm(h1), dur=m0!=null&&m1!=null?m1-m0:0;
+    const txt=gp.i0===gp.i1||h0===h1?h0:h0+'–'+h1;
+    const quando=gp.i0===gp.i1||h0===h1?`Passou às <b>${rtEsc(h0)}</b>`:`Parado das <b>${rtEsc(h0)}</b> às <b>${rtEsc(h1)}</b>${dur>0?' ('+(dur>=60?Math.floor(dur/60)+'h'+String(dur%60).padStart(2,'0'):dur+' min')+')':''}`;
+    const mk=L.circleMarker(gp.n>1?L.latLng(gp.la/gp.n,gp.lo/gp.n):ll[gp.i0],{radius:ini?(foco?7:5.5):(gp.i0===gp.i1?(foco?3.5:3):(foco?5.5:4.5)),color:'#fff',weight:1.5,fillColor:ini?'#15181d':cor,fillOpacity:1}).addTo(g);
+    mk.bindTooltip(rtEsc(txt),{direction:'top',offset:[0,-5]});
+    mk.bindPopup(`<div style="min-width:170px"><b>${rtEsc(a.nome)}</b>${ini?' <span class="chip" style="background:#15181d1a">início do dia</span>':''}${fim&&!ini?' <span class="chip" style="background:'+cor+'22;color:'+cor+'">último ponto</span>':''}<br>${quando}<br>
+      <a href="https://www.google.com/maps/search/?api=1&query=${pts[gp.i0][0]},${pts[gp.i0][1]}" target="_blank" rel="noopener">Ver no Google Maps</a></div>`);
+    mk.on('popupopen',()=>{ rtPopKey=key; }); mk.on('popupclose',()=>{ if(rtPopKey===key) rtPopKey=null; });
+    if(popKeep===key) setTimeout(()=>mk.openPopup(),0);
+  });
+  return g;
+}
+function rtFoco(id){ const a=(rtDados.aparelhos||[]).find(x=>x.id===id); if(!a||!a.ult||!rtMap) return; rtSel=id; rtEnquadrou=false; rtDesenhar();
+  if(rtMk[id]) rtMk[id].openPopup(); $('#rtMap').scrollIntoView({behavior:'smooth',block:'center'}); }
 
 // --- Vincular aparelho (tela piloto_vinc): 1) aparelho sem pessoa → 2) pessoa ativa sem aparelho → confirmar
 async function rvInit(){
