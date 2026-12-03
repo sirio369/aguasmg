@@ -234,3 +234,175 @@ on conflict (kind, gid) do nothing;
 delete from "13 - projetos_obra".ramal r
  where r.kind = 'linha' and r.matricula is null and not "13 - projetos_obra".ramal_tem_dado(r);
 select gid, "13 - projetos_obra".proj_ramais_sync(gid) from "13 - projetos_obra".iv_troca_ramal where ativo order by gid;
+
+-- 5) campo × painel (2026-12-03) -------------------------------------------------------------------------------------
+-- O cadastro do imóvel (fotos, nº do HD) passa a ser feito no Ramal de intervenções (campo), que lista TODOS os ramais
+-- ativos das redes com troca ligada (cadastro pendente incluído). Projetos › Ramais vira painel: acompanha, liga/desliga
+-- a troca (Engenharia) e desativa/reativa um ramal com motivo obrigatório (Engenharia e Obras).
+
+-- 5a) nome do cliente — tabela RESTRITA (LGPD): só o 1º e o 2º nome, gravados pelo script de carga
+--     (scripts/atualizacao_cadastro/15_carga_nomes.py, a partir do NO_CLIENTE do cliente.dbf da COPASA; o nome completo
+--     não sai da máquina). Sem acesso direto de ninguém (RLS sem política, sem grant); o app só vê o nome do imóvel de
+--     um ramal de rede com troca ligada, e só para Obras/Engenharia (ramal_json).
+create table if not exists "13 - projetos_obra".cliente_nome (
+  matricula bigint primary key,
+  nome text not null check (length(nome) between 1 and 60),
+  fonte date not null,                     -- data do arquivo da COPASA de onde veio
+  carregado_em timestamptz not null default now()
+);
+alter table "13 - projetos_obra".cliente_nome enable row level security;
+revoke all on "13 - projetos_obra".cliente_nome from public, anon, authenticated;
+do $$ declare g text; begin
+  for g in select rolname from pg_roles where rolname like 'gis\_%' loop
+    execute format('revoke all on "13 - projetos_obra".cliente_nome from %I', g); end loop; end $$;
+
+-- carga (só service_role): p_rows = [{"m": matrícula, "n": "Primeiro Segundo"}]. Arquivo mais antigo não sobrescreve o mais novo.
+create or replace function public.app_cliente_nome_carga(p_rows jsonb, p_fonte date) returns jsonb
+ language plpgsql security definer set search_path to 'public' as $f$
+declare v_ins int; v_upd int;
+begin
+  if p_fonte is null or p_fonte > current_date then raise exception 'data do arquivo inválida'; end if;
+  drop table if exists _cn;
+  create temp table _cn on commit drop as
+  select distinct on ((x->>'m')::bigint) (x->>'m')::bigint matricula, left(nullif(btrim(x->>'n'), ''), 60) nome
+    from jsonb_array_elements(p_rows) x where (x->>'m') ~ '^\d{1,12}$';
+  delete from _cn where nome is null;
+  update "13 - projetos_obra".cliente_nome c set nome = t.nome, fonte = p_fonte, carregado_em = now()
+    from _cn t where t.matricula = c.matricula and c.fonte <= p_fonte and c.nome is distinct from t.nome;
+  get diagnostics v_upd = row_count;
+  insert into "13 - projetos_obra".cliente_nome (matricula, nome, fonte)
+  select matricula, nome, p_fonte from _cn on conflict (matricula) do nothing;
+  get diagnostics v_ins = row_count;
+  return jsonb_build_object('inseridos', v_ins, 'atualizados', v_upd);
+end $f$;
+revoke all on function public.app_cliente_nome_carga(jsonb, date) from public, anon, authenticated;
+grant execute on function public.app_cliente_nome_carga(jsonb, date) to service_role;
+
+-- 5b) ramal ativo / desativado (com motivo). Desativado não aparece no campo nem conta no resumo; a sincronização não o
+--     recria (a matrícula continua na lista, só desativada). Só sem etapa nem ensaio.
+alter table "13 - projetos_obra".ramal add column if not exists ativo boolean not null default true,
+  add column if not exists desat_motivo text, add column if not exists desat_em timestamptz, add column if not exists desat_por uuid;
+alter table "13 - projetos_obra".ramal_evento drop constraint if exists ramal_evento_acao_check;
+alter table "13 - projetos_obra".ramal_evento add constraint ramal_evento_acao_check
+  check (acao = any (array['criado', 'removido', 'dados', 'etapa', 'desfeita', 'desativado', 'reativado']));
+
+create or replace function public.app_proj_ramal_ativo(p_id bigint, p_ativo boolean, p_motivo text) returns jsonb
+ language plpgsql security definer set search_path to 'public' as $f$
+declare v_id uuid := auth.uid(); r "13 - projetos_obra".ramal; n "13 - projetos_obra".ramal; v_m text := btrim(coalesce(p_motivo, ''));
+begin
+  if v_id is null then raise exception 'nao autenticado'; end if;
+  if not ("13 - projetos_obra".proj_obras_pode(v_id) or "13 - projetos_obra".proj_eng_pode(v_id)) then raise exception 'sem permissão (Projetos · Engenharia ou Obras)'; end if;
+  if p_ativo is null then raise exception 'informe se ativa ou desativa'; end if;
+  if length(v_m) < 5 then raise exception 'informe o motivo'; end if;
+  if length(v_m) > 300 then raise exception 'motivo longo demais'; end if;
+  select * into r from "13 - projetos_obra".ramal where id = p_id for update;
+  if not found then raise exception 'ramal não encontrado — atualize a tela'; end if;
+  if r.ativo = p_ativo then return "13 - projetos_obra".ramal_json(r); end if;
+  if not p_ativo then
+    if exists (select 1 from "13 - projetos_obra".ramal_etapa where ramal_id = p_id) then raise exception 'o Ramal % já tem etapa executada e não pode ser desativado', r.num; end if;
+    if exists (select 1 from "13 - projetos_obra".proj_reaterro q where q.kind = r.kind and q.gid = r.gid and q.bloco = 'av_ramais › Ramal ' || r.num) then
+      raise exception 'o Ramal % já tem ensaio e não pode ser desativado', r.num; end if;
+  end if;
+  update "13 - projetos_obra".ramal set ativo = p_ativo,
+         desat_motivo = case when p_ativo then null else v_m end, desat_em = case when p_ativo then null else now() end,
+         desat_por = case when p_ativo then null else v_id end, atualizado_em = now(), atualizado_por = v_id
+   where id = p_id returning * into n;
+  perform "13 - projetos_obra".ramal_log(n, case when p_ativo then 'reativado' else 'desativado' end, jsonb_build_object('motivo', v_m));
+  return "13 - projetos_obra".ramal_json(n);
+end $f$;
+revoke all on function public.app_proj_ramal_ativo(bigint, boolean, text) from public, anon;
+grant execute on function public.app_proj_ramal_ativo(bigint, boolean, text) to authenticated;
+
+-- desativado não recebe lançamento (cadastro, OS, etapas)
+create or replace function "13 - projetos_obra".ramal_abre(p_id bigint, p_exec boolean) returns "13 - projetos_obra".ramal
+ language plpgsql security definer set search_path to 'public' as $f$
+declare v_id uuid := auth.uid(); r "13 - projetos_obra".ramal; c jsonb;
+begin
+  if v_id is null then raise exception 'nao autenticado'; end if;
+  if not "13 - projetos_obra".proj_obras_pode(v_id) then raise exception 'sem permissão (Projetos · responsáveis de obras)'; end if;
+  select * into r from "13 - projetos_obra".ramal where id = p_id for update;
+  if not found then raise exception 'ramal não encontrado — atualize a tela'; end if;
+  if not r.ativo then raise exception 'o Ramal % está desativado (%) — reative em Projetos › Ramais', r.num, r.desat_motivo; end if;
+  if p_exec then
+    c := "13 - projetos_obra".proj_calc(r.kind, r.gid);
+    if c is null then raise exception 'intervenção não encontrada'; end if;
+    if not coalesce((c->'aberta'->>'4')::boolean, false) then raise exception 'a execução desta intervenção ainda não foi liberada'; end if;
+  end if;
+  return r;
+end $f$;
+
+-- 5c) ficha do ramal: + ativo/desativado e nome do cliente (só Obras/Engenharia; tabela restrita)
+create or replace function "13 - projetos_obra".ramal_json(p_r "13 - projetos_obra".ramal) returns jsonb
+ language sql stable security definer set search_path to 'public' as $f$
+  select jsonb_build_object('id', r.id, 'kind', r.kind, 'gid', r.gid, 'num', r.num, 'os_sigos', r.os_sigos, 'hidrometro', r.hidrometro,
+      'num_imovel', r.num_imovel, 'matricula', r.matricula, 'a1', r.a1, 'a2', r.a2, 'a3', r.a3, 'p1', r.p1,
+      'os_recomp', r.os_recomp, 'os_recomp_em', r.os_recomp_em, 'obs', r.obs,
+      'foto_fachada', r.foto_fachada, 'foto_cavalete', r.foto_cavalete, 'foto_hd', r.foto_hd,
+      'ativo', r.ativo,
+      'desat', case when not r.ativo then jsonb_build_object('motivo', r.desat_motivo, 'em', r.desat_em,
+                 'por', (select coalesce(p.nome, p.email) from public.perfil p where p.id = r.desat_por)) end,
+      'cli', case when r.matricula is not null and ("13 - projetos_obra".proj_obras_pode(auth.uid()) or "13 - projetos_obra".proj_eng_pode(auth.uid()))
+                  then (select jsonb_build_object('nome', n.nome, 'fonte', n.fonte) from "13 - projetos_obra".cliente_nome n where n.matricula = r.matricula) end,
+      'cad_gps', case when r.cad_lat is not null then jsonb_build_array(r.cad_lat, r.cad_lon) end,
+      'cad_em', r.cad_em, 'cad_nome', (select coalesce(p.nome, p.email) from public.perfil p where p.id = r.cad_por),
+      'cad_falta', "13 - projetos_obra".ramal_cad_falta(p_r),
+      'sg', jsonb_build_object('os', "13 - projetos_obra".ramal_sg(r.os_sigos), 'rec', "13 - projetos_obra".ramal_sg(r.os_recomp)),
+      'lig', (select jsonb_build_object('m', c.matricula, 'end', c.endereco, 'sit', c.situacao, 'bairro', c.bairro, 'comp', nullif(btrim(c.complemento), ''),
+                       'lat', st_y(st_transform(c.geom, 4326)), 'lon', st_x(st_transform(c.geom, 4326)),
+                       'hd', (select nullif(btrim(h.num_hidr), '') from "11 - perdas_nrw".hd_cadastro h where h.matricula = c.matricula limit 1))
+                from "0 - vitrine_gis".vw_gis_cadastro_comercial c where c.matricula = r.matricula limit 1),
+      'gps', (select jsonb_build_array(e.lat, e.lon) from "13 - projetos_obra".ramal_etapa e
+               where e.ramal_id = r.id and e.lat is not null and e.lon is not null order by e.gps_precisao nulls last, e.feito_em desc limit 1),
+      'etapas', coalesce((select jsonb_object_agg(e.etapa, jsonb_build_object('em', e.feito_em, 'fotos', to_jsonb(e.fotos), 'obs', e.obs,
+                   'ret', e.retroativo, 'reg', e.registrado_em, 'por', e.autor_nome, 'meu', e.autor = auth.uid()))
+                   from "13 - projetos_obra".ramal_etapa e where e.ramal_id = r.id), '{}'::jsonb),
+      'ensaio', (select jsonb_build_object('id', q.id, 'rotulo', q.rotulo, 'status', q.status, 'status_em', q.status_em, 'pedido_nome', q.pedido_nome,
+                   'hist', "13 - projetos_obra".proj_reat_hist(q.id))
+                   from "13 - projetos_obra".proj_reaterro q where q.kind = r.kind and q.gid = r.gid and q.bloco = 'av_ramais › Ramal ' || r.num))
+  from (select p_r.*) r;
+$f$;
+
+-- 5d) campo: todos os ramais ATIVOS das redes com troca ligada (cadastro pendente incluído). Antes: só os de cadastro completo.
+create or replace function public.app_proj_ramais_exec() returns jsonb
+ language plpgsql stable security definer set search_path to 'public' as $f$
+begin
+  if auth.uid() is null then raise exception 'nao autenticado'; end if;
+  return coalesce((select jsonb_agg("13 - projetos_obra".ramal_json(r) || jsonb_build_object('iv', v.id, 'cons', v.consorcio, 'tipo', v.tipo)
+                                    order by v.id, r.num)
+                     from "13 - projetos_obra".ramal r
+                     join "13 - projetos_obra".iv_troca_ramal t on t.kind = r.kind and t.gid = r.gid and t.ativo
+                     left join "13 - projetos_obra".vw_iv v on v.kind = r.kind and v.gid = r.gid
+                    where r.ativo), '[]'::jsonb);
+end $f$;
+
+-- 5e) resumo por rede: só ramais ativos (+ quantos desativados)
+create or replace function public.app_proj_ramais_resumo() returns jsonb
+ language plpgsql stable security definer set search_path to 'public' as $f$
+begin
+  if auth.uid() is null then raise exception 'nao autenticado'; end if;
+  return coalesce((select jsonb_agg(to_jsonb(t)) from (
+    select z.kind, z.gid, count(*) filter (where z.ativo)::int total, count(*) filter (where z.ativo and z.n = 5)::int feitos,
+           count(*) filter (where z.ativo and z.n between 1 and 4)::int andamento, coalesce(round(avg(z.n) filter (where z.ativo) * 20), 0)::int pct,
+           count(*) filter (where z.ativo and z.os)::int com_os,
+           count(*) filter (where z.ativo and z.cad)::int habil,
+           count(*) filter (where z.ativo and z.fim)::int final,
+           count(*) filter (where not z.ativo)::int desativados,
+           jsonb_build_object('escavacao', coalesce(sum(z.e1) filter (where z.ativo), 0)::int, 'assentamento', coalesce(sum(z.e2) filter (where z.ativo), 0)::int,
+                              'ligacao', coalesce(sum(z.e3) filter (where z.ativo), 0)::int, 'reaterro', coalesce(sum(z.e4) filter (where z.ativo), 0)::int,
+                              'recomposicao', coalesce(sum(z.e5) filter (where z.ativo), 0)::int) etapas,
+           count(*) filter (where z.ativo and z.e4 = 1 and z.e5 = 0 and z.st is null)::int ens_definir,
+           count(*) filter (where z.ativo and z.st = 'aguardando')::int ens_aguardando,
+           count(*) filter (where z.ativo and z.st = 'reprovado')::int ens_reprovado
+      from (select r.kind, r.gid, r.ativo, coalesce(btrim(r.os_sigos), '') <> '' os, r.cad_em is not null cad,
+                   coalesce(("13 - projetos_obra".ramal_sg(r.os_sigos)->>'sit') = 'executada'
+                        and ("13 - projetos_obra".ramal_sg(r.os_recomp)->>'sit') = 'executada', false) fim,
+                   q.status st, e.*
+              from "13 - projetos_obra".ramal r
+              left join "13 - projetos_obra".proj_reaterro q on q.kind = r.kind and q.gid = r.gid and q.bloco = 'av_ramais › Ramal ' || r.num
+              cross join lateral (
+                select count(*) n, count(*) filter (where x.etapa = 'escavacao') e1, count(*) filter (where x.etapa = 'assentamento') e2,
+                       count(*) filter (where x.etapa = 'ligacao') e3, count(*) filter (where x.etapa = 'reaterro') e4,
+                       count(*) filter (where x.etapa = 'recomposicao') e5
+                  from "13 - projetos_obra".ramal_etapa x where x.ramal_id = r.id) e) z
+     group by 1, 2) t), '[]'::jsonb);
+end $f$;
