@@ -57,7 +57,7 @@ select aparelho,
 ```
 
 Depois de corrigir, uma posição nova chega em até ~1 min (e as guardadas offline chegam juntas, com `ts` antigo e
-`recebido_em` novo). Parado com "Envio de localização em repouso = 300", o normal é 1 envio a cada ~5 min.
+`recebido_em` novo). Com Intervalo e "Envio de localização em repouso" = 60, o normal é 1 envio por minuto, parado ou andando.
 
 ## 4. Configuração esperada no Traccar (conferir na tela do app; o adb não lê, o app não é debuggable)
 
@@ -65,7 +65,7 @@ Depois de corrigir, uma posição nova chega em até ~1 min (e as guardadas offl
 | --- | --- |
 | URL do servidor | `https://lwttadkctfznidzvmury.supabase.co/functions/v1/rastreio-ingest` |
 | Precisão | Máxima |
-| Distância / Intervalo / Envio em repouso | 300 / 300 / 300 |
+| Distância / Intervalo / Envio em repouso | 0 (desativada) / 60 / 60 |
 | Armazenamento offline, Manter processador ativo, Detecção de parada | ligados |
 | Usar localização do sistema | desligado |
 | Senha | definida |
