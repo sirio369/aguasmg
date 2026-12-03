@@ -719,10 +719,17 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       #piloto_mon .rtk button.sel{border-color:currentColor;font-weight:600}
       #piloto_mon .rtk button.sel span{color:inherit}
       #piloto_mon .rtk button.zero{opacity:.55}
-      #rtAlerta .banner{display:block;cursor:default;font-size:13.5px;line-height:1.45}
-      #rtAlerta .rtsn{all:unset;cursor:pointer;display:inline-block;margin:4px 6px 0 0;padding:3px 9px;border-radius:999px;background:var(--card);color:var(--bad);border:1px solid var(--bad);font-size:12.5px}
       #rtMap{height:58vh;min-height:320px;border-radius:12px;isolation:isolate;border:1px solid var(--line)}
-      #piloto_mon .rtl{margin-top:10px}
+      #piloto_mon .rtl{margin-top:6px;display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:6px}
+      #piloto_mon .rtl>p,#piloto_mon .rtl>.banner{grid-column:1/-1;margin:2px 0}
+      #piloto_mon .rti{margin:0;padding:6px 10px;gap:8px;align-items:center;border-radius:10px}
+      #piloto_mon .rti .rtdot{margin-top:0;width:10px;height:10px}
+      #piloto_mon .rti .l1{display:flex;align-items:baseline;gap:6px;min-width:0}
+      #piloto_mon .rti .l1 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+      #piloto_mon .rti .l1 em{font-style:normal;font-size:12px;white-space:nowrap;flex:none}
+      #piloto_mon .rti .l1 i{font-style:normal;font-size:12px;color:var(--mut);white-space:nowrap;flex:none;margin-left:auto}
+      #piloto_mon .rti .l1 i.low{color:var(--bad);font-weight:600}
+      #piloto_mon .rti small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       .rti{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:6px}
       #piloto_mon .rti{cursor:pointer}
       .rti.act{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
@@ -802,7 +809,6 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     </div>
     <div class="rtchips" id="rtChips"></div>
     <div class="rtk" id="rtKpi" role="group" aria-label="Situação do sinal"></div>
-    <div id="rtAlerta"></div>
     <div class="rtmapw">
       <div id="rtMap"></div>
       <div class="rtmapbt"><button id="rtTraj" type="button" title="Mostrar o trajeto de hoje de todos">〰 Trajeto do dia</button><button id="rtFit" type="button" title="Enquadrar todo mundo">⤢ Ver todas</button></div>
@@ -23061,7 +23067,7 @@ async function supGoAct(act){
 // têm telas próprias; o mapa (piloto) só mostra aparelhos vinculados. Posições guardadas por 48 h (job diário no banco).
 // Cor pela idade da última posição: verde ≤10 min · amarelo ≤15 min · vermelho = SEM SINAL (>15 min, até 12 h) · cinza = desligado
 // (>12 h ou nunca). Com o "Envio de localização em repouso" do Traccar em 60 s, quem está parado continua mandando sinal; então
-// >15 min sem nada = rastreamento desligado, GPS/internet desligados ou app encerrado. Aviso no topo da tela (#rtAlerta) + toast
+// >15 min sem nada = rastreamento desligado, GPS/internet desligados ou app encerrado. Contagem no botão "Sem sinal" + toast
 // quando alguém entra em "sem sinal" com a tela aberta.
 // (estado em var: irPara pode rodar antes desta parte do módulo ser avaliada)
 var rtMap=null, rtMk={}, rtLn={}, rtPopKey=null, rtDados=null, rtTimer=null, rtTraj=false, rtSel=null, rtFst='', rtAtivo=false, rtEnquadrou=false;
@@ -23154,18 +23160,16 @@ function rtDesenhar(){
   const RT_DICA={ok:'até 10 min',warn:'10 a 15 min',bad:'mais de 15 min',off:'mais de 12 h'};
   $('#rtKpi').innerHTML=['ok','warn','bad','off'].map(s=>`<button type="button" data-s="${s}" aria-pressed="${rtFst===s}" title="${RT_ROT[s]}: última posição há ${RT_DICA[s]} — toque para filtrar" class="${rtFst===s?'sel':''} ${cont[s]?'':'zero'}" style="${rtFst===s?`background:${RT_COR[s]}1f;color:${RT_COR[s]}`:''}"><i style="background:${RT_COR[s]}"></i><b>${cont[s]}</b><span>${RT_ROT[s]}</span></button>`).join('');
   $('#rtKpi').querySelectorAll('button').forEach(b=>b.onclick=()=>{ rtFst=rtFst===b.dataset.s?'':b.dataset.s; rtDesenhar(); });
-  const sem=vis.filter(a=>rtSt(a)==='bad').sort((a,b)=>rtMin(b)-rtMin(a));
-  $('#rtAlerta').innerHTML=sem.length?`<div class="banner bad">⚠️ <b>${sem.length} pessoa(s) sem sinal há mais de ${RT_SEM_SINAL_MIN} min</b> — rastreamento, GPS ou internet desligados, ou o app foi encerrado.<br>
-    ${sem.map(a=>`<button type="button" class="rtsn" data-id="${rtEsc(a.id)}">${rtEsc(a.nome)} · ${rtIdade(a)}${a.ult.bateria!=null&&a.ult.bateria<=15?' · 🪫 '+Math.round(a.ult.bateria)+'%':''}</button>`).join('')}</div>`:'';
-  $('#rtAlerta').querySelectorAll('.rtsn').forEach(b=>b.onclick=()=>rtFoco(b.dataset.id));
   const ord={bad:0,warn:1,ok:2,off:3};
   const lst=(foco||vis.filter(a=>!rtFst||rtSt(a)===rtFst)).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||String(a.nome).localeCompare(String(b.nome)));
   const semPos=aps.filter(a=>rtVinc(a)&&!a.ult&&rtFiltra(a)).length, novos=aps.filter(a=>!rtVinc(a)).length;
   $('#rtLCount').textContent=foco?'Mostrando só '+foco[0].nome+' — toque no ✕ do filtro ou em ⤢ Ver todas para voltar':lst.length?(lst.length+(lst.length===1?' pessoa':' pessoas')+(rtFst?' · '+RT_ROT[rtFst].toLowerCase():'')+(filt?' · com filtros':'')):'';
   $('#rtLista').innerHTML=(lst.map(a=>{ const s=rtSt(a), u=a.ult;
-    return `<div class="rti ${rtSel===a.id?'act':''}" data-id="${rtEsc(a.id)}"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
-      <b>${rtEsc(a.nome)}</b> <span class="chip" style="background:${RT_COR[s]}22;color:${RT_COR[s]}">${rtIdade(a)}</span>
-      <small>Gestor: ${rtGestTxt(a)}</small><small>${rtAreaTxt(a)}</small><small>${u.vel_kmh!=null&&u.vel_kmh>=3?'em deslocamento':'parada'}${u.bateria!=null?' · bateria '+Math.round(u.bateria)+'%':''}</small></div></div>`; }).join('')
+    // cartão compacto (2 linhas): nome + idade da posição + bateria · gestor · área · movimento. Detalhes completos no popup do pino.
+    const bat=u.bateria!=null?`<i class="${u.bateria<=15?'low':''}">${u.bateria<=15?'🪫 ':''}${Math.round(u.bateria)}%</i>`:'';
+    const det=[rtGestTxt(a),rtAreaTxt(a),u.vel_kmh!=null&&u.vel_kmh>=3?'em deslocamento':'parada'].join(' · ');
+    return `<div class="rti ${rtSel===a.id?'act':''}" data-id="${rtEsc(a.id)}" title="${det.replace(/"/g,'&quot;')}"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
+      <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em>${bat}</div><small>${det}</small></div></div>`; }).join('')
     ||'<p class="sub">Nenhuma pessoa com aparelho vinculado e posição'+(rtFst||filt?' nesses filtros':'')+'.</p>')
     +(semPos?`<p class="sub">${semPos} pessoa(s) com aparelho vinculado ainda sem posição.</p>`:'')
     +(novos?`<div class="banner" style="background:var(--warn-bg);color:var(--warn);cursor:pointer" id="rtNovosAv">📱 ${novos} aparelho(s) enviando posição sem pessoa vinculada — vincular em ⚙️ Gerenciar</div>`:'');
