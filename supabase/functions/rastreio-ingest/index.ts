@@ -8,6 +8,9 @@
 //    speed (nós), bearing, altitude, accuracy, batt (%), charge.
 //  • JSON do Traccar Client novo: { device_id, location: { timestamp, coords:{latitude,longitude,accuracy,speed(m/s),
 //    heading,altitude}, is_moving, event, battery:{level 0–1, is_charging} } } — location pode vir em lista.
+// App próprio "AcquaHub Rastreio" (android/rastreio/, 2026-12-04): manda o JSON acima em lote (fila offline) com o
+// header x-rastreio-app; só para ele a resposta é JSON com a configuração vinda do AcquaHub ({ok, gravadas, intervalo_s}).
+// O Traccar continua recebendo o "ok" em texto.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -89,8 +92,12 @@ Deno.serve(async (req) => {
     }
     pos = pos.filter((p) => p.aparelho && p.lat !== null && p.lon !== null).slice(0, 500);
     if (!pos.length) return new Response("sem posição válida", { status: 400 });
-    const { error } = await sb.rpc("rastreio_ingest", { p: pos });
+    const { data: n, error } = await sb.rpc("rastreio_ingest", { p: pos });
     if (error) { console.error(error); return new Response("erro ao gravar", { status: 500 }); }
+    if (req.headers.get("x-rastreio-app")) {
+      const { data: cfg } = await sb.rpc("rastreio_config");
+      return Response.json({ ok: true, gravadas: n ?? 0, ...(cfg ?? {}) });
+    }
     return new Response("ok", { status: 200 });
   } catch (e) {
     console.error(e);
