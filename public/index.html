@@ -819,6 +819,10 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       .rtvd details summary{cursor:pointer;font-weight:600;padding:8px 0}
       .rtvd details li{margin:4px 0}
       .rtvd code{overflow-wrap:anywhere;background:var(--bg);padding:1px 5px;border-radius:6px}
+      .rtvd .rgcfg{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+      .rtvd .rgcfg select{margin:0;width:auto;min-width:120px;font-size:16px;padding:9px 10px}
+      .rtvd .rgcfg .btn{width:auto;margin:0;padding:9px 18px}
+      .rtvd .rgcfg small{color:var(--mut)}
       #piloto_mon .rthead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
       #piloto_mon .rthead h1{margin:0}
       #piloto_mon .rtlive{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--mut);white-space:nowrap}
@@ -890,6 +894,16 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <button class="btn" type="button" data-go="piloto_vinc">🔗 Vincular aparelho</button>
       <button class="btn" type="button" data-go="piloto_desv" style="background:var(--card);color:var(--ink);border:1px solid var(--line)">✂️ Desvincular aparelho</button>
     </div>
+    <h2>Tempo entre pulsos</h2>
+    <div class="rgcfg">
+      <select id="rgInt" aria-label="Tempo entre pulsos">
+        <option value="15">15 s</option><option value="30">30 s</option><option value="60">1 min</option><option value="120">2 min</option>
+        <option value="300">5 min</option><option value="600">10 min</option><option value="900">15 min</option><option value="1800">30 min</option><option value="3600">1 h</option>
+      </select>
+      <button class="btn" type="button" id="rgIntSalvar">Salvar</button>
+      <small id="rgIntInfo"></small>
+    </div>
+    <p class="sub">Vale para todos os celulares com o app <b>AcquaHub Rastreio</b>: cada um passa a usar o novo tempo no envio seguinte. Quem ainda usa o Traccar Client segue o intervalo configurado nele.</p>
     <h2>Aparelhos vinculados</h2>
     <input type="search" id="rgBusca" placeholder="Buscar pessoa, gestor, área, apropriação ou identificador…" autocomplete="off"/>
     <div id="rgLista"><p class="sub">Carregando…</p></div>
@@ -23821,8 +23835,26 @@ async function rgInit(){
   $('#rgUrl').textContent=RT_URL;
   $('#rgUrlCp').onclick=()=>{ navigator.clipboard.writeText(RT_URL).then(()=>toast('✓ URL copiada')).catch(()=>toast('Copie a URL manualmente')); };
   $('#rgLista').innerHTML=$('#rgNovos').innerHTML='<p class="sub">Carregando…</p>';
+  rgCfgCarregar();
   try{ await rtBuscar(); } catch(e){ $('#rgLista').innerHTML='<div class="banner bad">Não foi possível carregar: '+rtEsc(e.message||e)+'</div>'; $('#rgNovos').innerHTML=''; return; }
   rgRender();
+}
+// Tempo entre pulsos do app AcquaHub Rastreio (1 valor para todos; o app recebe na resposta de cada envio)
+async function rgCfgCarregar(){
+  const sel=$('#rgInt'), info=$('#rgIntInfo'), bt=$('#rgIntSalvar');
+  info.textContent='Carregando…'; bt.disabled=true;
+  const {data,error}=await sb.rpc('app_rastreio_config');
+  if(error||!data){ info.textContent='Não foi possível carregar.'; return; }
+  const v=String(data.intervalo_s);
+  if(![...sel.options].some(o=>o.value===v)) sel.insertAdjacentHTML('beforeend',`<option value="${v}">${v} s</option>`);
+  sel.value=v; bt.disabled=false;
+  info.textContent=data.alterado_em?`Alterado por ${data.alterado_por||'—'} em ${new Date(data.alterado_em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}`:'';
+  bt.onclick=async()=>{
+    bt.disabled=true;
+    const {error:e}=await sb.rpc('app_rastreio_config_salvar',{p_intervalo_s:+sel.value});
+    if(e){ toast('Não foi possível salvar: '+(e.message||e)); bt.disabled=false; return; }
+    toast('✓ Tempo entre pulsos salvo'); rgCfgCarregar();
+  };
 }
 function rgRender(){
   const q=$('#rgBusca').value.trim().toLowerCase(), aps=rtDados.aparelhos||[];
