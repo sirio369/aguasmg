@@ -4811,6 +4811,16 @@ baixar — `excelJsLib()`; o SheetJS do app não formata célula).
   no lugar de "VRP" — vale no Consolidador, relatório e validação. A migração passou as validações `atv:VRP` em dia para as
   chaves novas e refez hash/snapshot dos dias validados em dia (mesmo autor/data); backups `_bkp_fisc_*_vrp_20261113`.
   O front ainda entende "VRP" (dados antigos).
+- **Substituição e Instalação de VRP como atividades próprias (2026-12-04, sw v553, `docs/migracao_fisc_vrp_subst_inst.sql`):**
+  antes toda OS de VRP caía em "Manutenção de VRP" (a substituição SIGOS 163 80 00 aparecia como manutenção). Agora
+  `fisc_execucoes` separa pela **origem da OS do app** (`vrp_os.origem`) ou, para OS SIGOS sem app, pelo **código**:
+  **Manutenção de VRP** = preventiva/corretiva + 163 79 00 (ordem 31) · **Substituição de VRP** = `substituicao` + 163 80 00
+  (ordem 32) · **Instalação de VRP** = `instalacao` + 163 82 00 (ordem 33; a VRP nova é cadastrada antes pela gestão — a
+  origem `instalacao` ainda não existe na tela da OS, o banco já a separa). Rótulos `FSC_UN` = OS de substituição / OS de
+  instalação; no relatório (`frlGrupo`) as duas ficam no bloco **VRP**. Validação (APLICADA 04/12): dias validados afetados = 20/10 e 26/10 ZA0200; em 20/10
+  (VRP-OS-2026-0012) — linha passou para `atv:Substituição de VRP` e o snapshot/hash foram refeitos, mesmo autor/data
+  (regra do 13/11). Migração em 3 etapas (cada `fisc_dia_dados` ~5 s; tudo junto estoura ~1 min do MCP); backups
+  `_bkp_funcdef_20261204`, `_bkp_fisc_*_vrpsub_20261204`. RDO/Vitrine não mudam.
 - **Regras:** 1 execução = 1 registro na data do campo (feed `fisc_execucoes`); traçado de pesquisa "Aguardando SIGOS" fica
   na base em cinza e **não conta**; obra **sem avanço no dia não entra**; quantidade da obra = metros de rede instalada
   (`fscEhMetroRede`: pullback no HDD / assentamento na VCA). O saldo "em campo" dos loggers temporários não entra (só
