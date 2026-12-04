@@ -7,7 +7,7 @@
 --   Histórico append-only em intervencao_programacao_evento.
 -- Mobilização social (entre a Programação e a Pré-obra): janela automática = os 2 dias úteis antes do
 --   início da Pré-obra (sáb/dom e feriados de "13 - projetos_obra".feriado não contam). Matrículas do cadastro
---   comercial num buffer em volta do traçado ou do ponto (raio da intervenção, padrão 35 m — era 80 até 04/12/2026) e, por matrícula,
+--   comercial num buffer em volta do traçado ou do ponto (raio fixo de 35 m desde 04/12/2026 — era 80 e editável; ver migracao_mobsoc_raio_35.sql) e, por matrícula,
 --   a OS SIGOS de mobilização social (código 7327900) mais recente, com a situação.
 -- Não mexe no proj_calc: o status do pipeline continua o mesmo.
 
@@ -124,14 +124,13 @@ begin
   p_datas := coalesce(p_datas, '{}'::jsonb);
 
   select * into a from "13 - projetos_obra".intervencao_programacao x where x.kind = p_kind and x.gid = p_gid for update;
-  n := a; n.kind := p_kind; n.gid := p_gid; n.mob_raio := coalesce(n.mob_raio, 35);
+  n := a; n.kind := p_kind; n.gid := p_gid; n.mob_raio := 35;  -- raio fixo (não é alterável)
   if p_datas ? 'pre_ini'  then n.pre_ini  := nullif(p_datas->>'pre_ini', '')::date; end if;
   if p_datas ? 'pre_fim'  then n.pre_fim  := nullif(p_datas->>'pre_fim', '')::date; end if;
   if p_datas ? 'exec_ini' then n.exec_ini := nullif(p_datas->>'exec_ini', '')::date; end if;
   if p_datas ? 'exec_fim' then n.exec_fim := nullif(p_datas->>'exec_fim', '')::date; end if;
   if p_datas ? 'enc_ini'  then n.enc_ini  := nullif(p_datas->>'enc_ini', '')::date; end if;
   if p_datas ? 'enc_fim'  then n.enc_fim  := nullif(p_datas->>'enc_fim', '')::date; end if;
-  if p_datas ? 'mob_raio' then n.mob_raio := coalesce(nullif(p_datas->>'mob_raio', '')::int, 35); end if;
 
   -- cada etapa: as duas datas ou nenhuma; início ≤ fim
   if (n.pre_ini is null) <> (n.pre_fim is null) then raise exception 'Pré-obra: informe o início e o fim'; end if;
@@ -144,7 +143,6 @@ begin
   if n.exec_ini < n.pre_ini then raise exception 'A Execução não pode começar antes da Pré-obra'; end if;
   if n.enc_ini < n.exec_ini then raise exception 'O Encerramento não pode começar antes da Execução'; end if;
   if n.enc_fim < n.exec_fim then raise exception 'O Encerramento não pode terminar antes da Execução'; end if;
-  if n.mob_raio < 10 or n.mob_raio > 300 then raise exception 'Raio da mobilização social: de 10 a 300 m'; end if;
 
   aj := case when a.kind is null then null else to_jsonb(a) - 'atualizado_em' - 'atualizado_por' - 'kind' - 'gid' end;
   nj := to_jsonb(n) - 'atualizado_em' - 'atualizado_por' - 'kind' - 'gid';
@@ -197,7 +195,7 @@ begin
   else raise exception 'tipo de intervenção inválido'; end if;
   if g is null then raise exception 'a intervenção não tem geometria no mapa'; end if;
   select * into p from "13 - projetos_obra".intervencao_programacao x where x.kind = p_kind and x.gid = p_gid;
-  r := least(greatest(coalesce(p_raio, p.mob_raio, 35), 10), 300);
+  r := 35;  -- raio fixo; p_raio fica na assinatura só por compatibilidade e é ignorado
   return jsonb_build_object(
     'geom', st_asgeojson(st_transform(g, 4326), 6)::jsonb,
     'buffer', st_asgeojson(st_transform(st_buffer(g, r, 'quad_segs=8'), 4326), 6)::jsonb,
