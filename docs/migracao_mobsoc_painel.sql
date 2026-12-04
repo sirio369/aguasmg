@@ -4,8 +4,7 @@
 --
 -- Para o time de mobilização social se organizar:
 --   * todas as OS SIGOS de mobilização social (código 7327900) com a situação;
---   * as intervenções programadas (com data, ainda não concluídas) e as em andamento (execução entre 0 e 100%),
---     com as datas da programação, a janela da mobilização e, no raio de cada uma, quantas matrículas têm OS
+--   * as intervenções que já têm programação (alguma data gravada) e ainda não foram concluídas, com as datas da programação, a janela da mobilização e, no raio de cada uma, quantas matrículas têm OS
 --     executada / em aberto / não executada / nenhuma OS;
 --   * as matrículas no raio dessas intervenções que ainda não tiveram OS de mobilização aberta.
 -- Acesso: o mesmo das telas do SIGOS no Auxiliar (sigos_pode_ver).
@@ -29,7 +28,7 @@ returns table (numero text, consorcio text, matricula bigint, status text, situa
    where public.sigos_os_base(o.numero) is not null
    order by public.sigos_os_base(o.numero), o.prio $f$;
 
--- intervenções que interessam à mobilização: programadas e não concluídas, ou com execução em andamento
+-- intervenções que interessam à mobilização: só as que já têm programação e ainda não foram concluídas
 create or replace function "13 - projetos_obra".mobsoc_ivs()
 returns table (kind text, gid bigint, raio int, geom geometry)
  language sql stable set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$
@@ -37,10 +36,10 @@ returns table (kind text, gid bigint, raio int, geom geometry)
          case when v.kind = 'linha' then (select l.geom from "7 - setorizacao".intervencoes_lineares l where l.gid = v.gid)
               else (select t.geom from "7 - setorizacao".intervencoes_pontuais t where t.gid = v.gid) end
     from "13 - projetos_obra".vw_iv v
-    left join "13 - projetos_obra".intervencao_programacao p on p.kind = v.kind and p.gid = v.gid
+    join "13 - projetos_obra".intervencao_programacao p on p.kind = v.kind and p.gid = v.gid
     left join "13 - projetos_obra".intervencao_estado e on e.kind = v.kind and e.gid = v.gid
    where e.concluida_em is null
-     and (coalesce(p.pre_ini, p.exec_ini, p.enc_ini) is not null or coalesce(e.exec_pct, 0) > 0 and coalesce(e.exec_pct, 0) < 100) $f$;
+     and coalesce(p.pre_ini, p.exec_ini, p.enc_ini) is not null $f$;
 
 create or replace function public.app_mobsoc_painel() returns jsonb
  language plpgsql stable security definer set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$

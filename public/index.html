@@ -1499,7 +1499,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <button class="mod" id="apFraudePri"><div class="ic">🕵️</div><div class="nm">Fiscalização de irregularidades</div></button>
       <button class="mod" id="apSitImoveis"><div class="ic">🏘️</div><div class="nm">Situação dos Imóveis</div></button>
       <button class="mod" data-go="recad_prog"><div class="ic">📝</div><div class="nm">Programação do recadastramento</div></button>
-      <button class="mod" data-go="mobsoc" title="OS de mobilização social, intervenções programadas e em andamento e matrículas sem OS"><div class="ic">🤝</div><div class="nm">Mobilização social</div></button>
+      <button class="mod" data-go="mobsoc" title="OS de mobilização social, intervenções programadas e matrículas sem OS"><div class="ic">🤝</div><div class="nm">Mobilização social</div></button>
       <button class="mod" data-go="hd_caixas"><div class="ic">📦</div><div class="nm">Logística reversa de HD</div></button>
     </div>
 
@@ -4667,14 +4667,14 @@ const msO=(v,l,c)=>`<option value="${pjEsc(v)}"${String(v)===String(c)?' selecte
 // ----- intervenções -----
 function msJan(x,h){ const p=x.prog; if(!p||!p.mob_ini) return 'sem';
   return h<p.mob_ini?(pjNDias(h,p.mob_ini)-1<=7?'prox7':'futura'):(h<=p.mob_fim?'hoje':'passou'); }
-const MS_JAN={hoje:['Mobilização em andamento','wait'],prox7:['Mobilização nos próximos 7 dias','ok'],futura:['Mobilização programada',''],passou:['Mobilização já passou',''],sem:['Sem programação (em andamento)','bad']};
+const MS_JAN={hoje:['Mobilização em andamento','wait'],prox7:['Mobilização nos próximos 7 dias','ok'],futura:['Mobilização programada',''],passou:['Mobilização já passou',''],sem:['Sem data de pré-obra','bad']};
 function msIvs(){ const b=$('#msBody'), h=pjHojeIso(), F=ms.f, q=pjNorm(F.q);
   const all=(ms.d.ivs||[]).map(x=>({...x,iv:msIvDe(x.kind,x.gid)})).filter(x=>x.iv);
   const ivs=all.filter(x=>(!F.cons||x.iv.cons===F.cons)&&(!F.jan||msJan(x,h)===F.jan)&&(!q||pjNorm([x.iv.cod,x.iv.local,x.iv.dmc,x.iv.end,x.iv.ref].join(' ')).includes(q)));
   const ordJ={hoje:0,prox7:1,futura:2,passou:3,sem:4}, ini=x=>(x.prog&&x.prog.mob_ini)||'9';
   ivs.sort((a,c)=>ordJ[msJan(a,h)]-ordJ[msJan(c,h)]||(msJan(a,h)==='passou'?ini(c).localeCompare(ini(a)):ini(a).localeCompare(ini(c)))||String(a.iv.cod).localeCompare(String(c.iv.cod),'pt-BR',{numeric:true}));
   const cj=k=>all.filter(x=>msJan(x,h)===k).length, sem=all.reduce((s,x)=>s+x.n_sem,0);
-  const K=[['','Intervenções',all.length,''],['hoje','Mobilização hoje',cj('hoje'),'wait'],['prox7','Próximos 7 dias',cj('prox7'),'ok'],['futura','Mais adiante',cj('futura'),''],['passou','Já passou',cj('passou'),''],['sem','Em andamento sem programação',cj('sem'),'pend']];
+  const K=[['','Intervenções',all.length,''],['hoje','Mobilização hoje',cj('hoje'),'wait'],['prox7','Próximos 7 dias',cj('prox7'),'ok'],['futura','Mais adiante',cj('futura'),''],['passou','Já passou',cj('passou'),''],['sem','Sem data de pré-obra',cj('sem'),'pend']];
   const un=[...new Set(all.map(x=>x.iv.cons).filter(Boolean))].sort();
   const dt=(a,b2)=>a?`${pjDSem(a)} → ${pjDSem(b2)}`:'—';
   const card=x=>{ const iv=x.iv, p=x.prog||{}, j=msJan(x,h), [sl,sc]=PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao, n=x.n||0, w=k=>n?(x[k]/n*100).toFixed(1):0;
@@ -4689,7 +4689,7 @@ function msIvs(){ const b=$('#msBody'), h=pjHojeIso(), F=ms.f, q=pjNorm(F.q);
   b.innerHTML=`<div class="pdkpi pltk">${K.map(([k,l,v,c])=>`<div class="${c}${F.jan===k&&k?' sel':''}" role="button" tabindex="0" data-msk="${k}"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     <div class="pjfilt msf"><input type="search" id="msQ" placeholder="Buscar folha, nome, DMC, rua…" value="${pjEsc(F.q)}"><select id="msCons" aria-label="Consórcio">${msO('','Todos os consórcios',F.cons)}${un.map(c=>msO(c,c,F.cons)).join('')}</select><button class="btn ghost" id="msIvX">⭳ Baixar .xlsx</button></div>
     <p class="pjhint">${sem} matrículas sem OS de mobilização no raio destas intervenções. Janela da mobilização = os 2 dias úteis antes do início da pré-obra (programada em Projetos › intervenção › Etapas › 📅 Programação).</p>
-    ${ivs.length?ivs.map(card).join(''):'<p class="sub">Nenhuma intervenção com esse filtro.</p>'}`;
+    ${ivs.length?ivs.map(card).join(''):(all.length?'<p class="sub">Nenhuma intervenção com esse filtro.</p>':'<p class="sub">Nenhuma intervenção programada ainda. A programação é feita em Projetos › intervenção › Etapas › 📅 Programação.</p>')}`;
   b.querySelectorAll('[data-msk]').forEach(x=>msTec(x,()=>{ F.jan=F.jan===x.dataset.msk?'':x.dataset.msk; msIvs(); }));
   $('#msQ').oninput=e=>{ F.q=e.target.value; clearTimeout(ms.t); ms.t=setTimeout(()=>{ msIvs(); const i=$('#msQ'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },250); };
   $('#msCons').onchange=e=>{ F.cons=e.target.value; msIvs(); };
