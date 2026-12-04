@@ -61,6 +61,7 @@ begin
   ivm as (select m.matricula, jsonb_agg(distinct jsonb_build_array(m.kind, m.gid)) ivs from m group by m.matricula)
   select jsonb_build_object(
     'ivs', coalesce((select jsonb_agg(jsonb_build_object('kind', iv.kind, 'gid', iv.gid, 'raio', iv.raio,
+              'buf', st_asgeojson(st_transform(st_simplify(st_buffer(iv.geom, iv.raio, 4), 2), 4326), 6)::jsonb,
               'prog', "13 - projetos_obra".proj_prog_json(p), 'exec_pct', round(coalesce(e.exec_pct, 0)::numeric, 1),
               'av_ini', (select min(x.ts)::date from "13 - projetos_obra".intervencao_avanco x where x.kind = iv.kind and x.gid = iv.gid),
               'n', coalesce(c.n, 0), 'n_exec', coalesce(c.n_exec, 0), 'n_pend', coalesce(c.n_pend, 0), 'n_nexe', coalesce(c.n_nexe, 0), 'n_sem', coalesce(c.n_sem, 0)))
@@ -77,14 +78,15 @@ begin
   return r;
 end $f$;
 
--- matrículas no raio das intervenções da mobilização que nunca tiveram OS de mobilização social
+-- matrículas no raio das intervenções da mobilização que nunca tiveram OS de mobilização social (com a coordenada, para o mapa)
 create or replace function public.app_mobsoc_sem_os() returns jsonb
  language plpgsql stable security definer set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$
 begin
   if not public.sigos_pode_ver(auth.uid()) then raise exception 'sem permissão'; end if;
   return coalesce((
     select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('k', left(iv.kind, 1), 'g', iv.gid, 'm', c.matricula, 'end', c.endereco, 'comp', nullif(btrim(c.complemento), ''),
-             'b', c.bairro, 'sit', c.situacao, 'd', round(st_distance(c.geom, iv.geom)::numeric)))
+             'b', c.bairro, 'sit', c.situacao, 'd', round(st_distance(c.geom, iv.geom)::numeric),
+             'lat', round(st_y(st_transform(c.geom, 4326))::numeric, 6), 'lon', round(st_x(st_transform(c.geom, 4326))::numeric, 6)))
              order by iv.kind, iv.gid, c.endereco, c.numero)
       from "13 - projetos_obra".mobsoc_ivs() iv
       join "0 - vitrine_gis".vw_gis_cadastro_comercial c on iv.geom is not null and st_dwithin(c.geom, iv.geom, iv.raio)
