@@ -4540,9 +4540,9 @@ async function pjProgLoad(iv){ pjProg=null; pjPgEdit=false; if(!pjMob||!iv||pjMo
   try{ const {data,error}=await sb.rpc('app_proj_programacao',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error; pjProg={key:pjIvKey(iv),...(data||{})}; }catch(_){ pjProg=null; }
   if(!pjMob) pjMobLoad(iv); }
 // matrículas: não segura a abertura da intervenção; quando chega, redesenha só o corpo da seção
-async function pjMobLoad(iv,raio){ const key=pjIvKey(iv), me=pjMob&&pjMob.key===key?pjMob:(pjMob={key,data:null,err:null,f:{s:'',q:''},map:null});
+async function pjMobLoad(iv){ const key=pjIvKey(iv), me=pjMob&&pjMob.key===key?pjMob:(pjMob={key,data:null,err:null,f:{s:'',q:''},map:null});
   me.data=null; me.err=null; pjMobCorpo(iv);
-  try{ const {data,error}=await sb.rpc('app_proj_mobsocial',{p_kind:iv.kind,p_gid:iv.gid,p_raio:raio||null}); if(error) throw error; if(pjMob!==me) return; me.data=data; }
+  try{ const {data,error}=await sb.rpc('app_proj_mobsocial',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error; if(pjMob!==me) return; me.data=data; }
   catch(e){ if(pjMob!==me) return; me.err=e.message||String(e); }
   pjMobCorpo(iv); if(irAtual()==='projeto_mob') pjMobTela(); }
 // tela visível (os ids das Etapas se repetem em projeto_det e projeto_cfg)
@@ -4563,7 +4563,7 @@ function pjProgSecHtml(iv,ctx){ const P=pjProg&&pjProg.key===pjIvKey(iv)?pjProg:
   return `<details class="pjfase" data-fk="${fk}" ${abre?'open':''}><summary>📅 Programação <span class="cnt ${n===3?'ok':''}">${n===3?'✓ ':''}${n?n+' de 3 programadas':'não programada'}</span><i class="pjfbar"><i style="width:${Math.round(n/3*100)}%"></i></i></summary>${corpo}</details>`; }
 function pjPgHist(h){ const a=h.antes||{}, d=h.depois||{}, ch=[];
   PJ_PG.forEach(([k,nm])=>{ const x=[a[k+'_ini'],a[k+'_fim']].join(), y=[d[k+'_ini'],d[k+'_fim']].join(); if(x!==y) ch.push(`${nm}: ${a[k+'_ini']?pjDMA(a[k+'_ini']).slice(0,5)+'–'+pjDMA(a[k+'_fim']).slice(0,5):'—'} → ${d[k+'_ini']?pjDMA(d[k+'_ini']).slice(0,5)+'–'+pjDMA(d[k+'_fim']).slice(0,5):'—'}`); });
-  if((a.mob_raio||80)!==(d.mob_raio||80)&&h.antes) ch.push('Raio da mobilização: '+(a.mob_raio||80)+' → '+d.mob_raio+' m');
+  if((a.mob_raio||35)!==(d.mob_raio||35)&&h.antes) ch.push('Raio da mobilização: '+(a.mob_raio||35)+' → '+d.mob_raio+' m');
   return `<div class="pjpg-hl"><small>${pjFmtDH(h.em)}${h.por?' · '+pjEsc(h.por):''}</small><div>${h.antes?ch.map(pjEsc).join('<br>')||'Sem mudança de data':'Primeira programação'}</div>${h.motivo?`<div><i>Motivo: ${pjEsc(h.motivo)}</i></div>`:''}</div>`; }
 function pjPgForm(p){ p=p||{};
   return `<div class="pjpg pjpgf">${PJ_PG.map(([k,nm,c])=>`<fieldset><legend><i style="background:${c}"></i>${nm}</legend>
@@ -4602,10 +4602,11 @@ function pjMobJanela(p){ if(!p||!p.mob_ini) return '<b>Sem data</b> — programe
   return `<b>${pjDSem(p.mob_ini)} e ${pjDSem(p.mob_fim)}</b> · ${q}<br><small>2 dias úteis antes da pré-obra (${pjDSem(p.pre_ini)})</small>`; }
 function pjMobKpis(ls,sel,clic){ const c=s=>ls.filter(l=>pjMobSit(l)===s).length;
   return `<div class="pdkpi pjmbk${clic?' pltk':''}">${[['','Matrículas',ls.length,'']].concat(Object.keys(PJ_MOBS).map(s=>[s,PJ_MOBS[s][0],c(s),PJ_MOBS[s][1]])).map(([k,l,v,cl])=>`<div class="${cl}${clic&&sel===k?' sel':''}" ${clic?`role="button" tabindex="0" data-mbs="${k}"`:''}><b>${v}</b><span>${l}</span></div>`).join('')}</div>`; }
-function pjMobCorpoHtml(iv){ const me=pjMob&&pjMob.key===pjIvKey(iv)?pjMob:null, p=(pjProg&&pjProg.key===pjIvKey(iv)&&pjProg.prog)||(me&&me.data&&me.data.prog)||null, pode=!!(pjProg&&pjProg.pode);
-  const raio=(me&&me.data&&me.data.raio)||(p&&p.mob_raio)||80, alvo=iv.kind==='ponto'?'do ponto':'do traçado';
-  const raioH=pode&&p?`<select data-mbraio aria-label="Raio">${[30,50,80,100,150,200].concat([raio]).filter((x,i,a)=>a.indexOf(x)===i).sort((a,b)=>a-b).map(x=>`<option value="${x}"${x===raio?' selected':''}>${x} m</option>`).join('')}</select>`:`<b>${raio} m</b>`;
-  const top=`<p class="pjmb-j">📆 ${pjMobJanela(p)}</p><p class="pjmb-r">Matrículas até ${raioH} ${alvo}${pode&&!p?' <small>(o raio pode ser trocado depois de programar)</small>':''}</p>`;
+// raio fixo de 35 m (04/12/2026: o usuário pediu que não fosse alterável; o banco também ignora qualquer outro valor)
+const PJ_MOB_RAIO=35;
+function pjMobCorpoHtml(iv){ const me=pjMob&&pjMob.key===pjIvKey(iv)?pjMob:null, p=(pjProg&&pjProg.key===pjIvKey(iv)&&pjProg.prog)||(me&&me.data&&me.data.prog)||null;
+  const alvo=iv.kind==='ponto'?'do ponto':'do traçado';
+  const top=`<p class="pjmb-j">📆 ${pjMobJanela(p)}</p><p class="pjmb-r">Matrículas até <b>${PJ_MOB_RAIO} m</b> ${alvo}</p>`;
   if(!me||(!me.data&&!me.err)) return top+'<p class="sub">Carregando as matrículas…</p>';
   if(me.err) return top+`<p class="sub">Não foi possível carregar as matrículas: ${pjEsc(me.err)}</p><button class="btn ghost pjmini" data-mbretry>Tentar de novo</button>`;
   const ls=me.data.lig||[];
@@ -4619,9 +4620,7 @@ function pjMobWire(d,iv){
   d.querySelectorAll('[data-mbopen]').forEach(b=>b.onclick=()=>pjMobAbre(iv));
   d.querySelectorAll('[data-mbxls]').forEach(b=>b.onclick=()=>pjMobXlsx(iv));
   d.querySelectorAll('[data-mbretry]').forEach(b=>b.onclick=()=>pjMobLoad(iv));
-  d.querySelectorAll('[data-mbraio]').forEach(s=>s.onchange=async()=>{ const r=+s.value; s.disabled=true;
-    try{ const {error}=await sb.rpc('app_proj_programacao_set',{p_kind:iv.kind,p_gid:iv.gid,p_datas:{mob_raio:r},p_motivo:null}); if(error) throw error; toast('Raio da mobilização: '+r+' m'); await pjProgLoad(iv); pjMobLoad(iv); }
-    catch(e){ toast('Não salvou: '+(e.message||e)); s.disabled=false; } }); }
+}
 // ----- tela da mobilização social: mapa + lista + .xlsx -----
 var pjMobIv=null, pjMobDe='projeto_det';
 function pjMobFora(){ if(pjMob&&pjMob.map){ try{ pjMob.map.remove(); }catch(_){} pjMob.map=null; } }

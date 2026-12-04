@@ -33,7 +33,7 @@ returns table (numero text, consorcio text, matricula bigint, status text, situa
 create or replace function "13 - projetos_obra".mobsoc_ivs()
 returns table (kind text, gid bigint, raio int, geom geometry)
  language sql stable set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$
-  select v.kind, v.gid, coalesce(p.mob_raio, 80),
+  select v.kind, v.gid, 35,
          case when v.kind = 'linha' then (select l.geom from "7 - setorizacao".intervencoes_lineares l where l.gid = v.gid)
               else (select t.geom from "7 - setorizacao".intervencoes_pontuais t where t.gid = v.gid) end
     from "13 - projetos_obra".vw_iv v

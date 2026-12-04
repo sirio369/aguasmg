@@ -1,4 +1,4 @@
-const CACHE = 'coleta-v548';
+const CACHE = 'coleta-v549';
 const ASSETS = ['./', './index.html', './perdas.html', './orcamento.html', './manifest.webmanifest', './icon.png', './logo.png', './logo-aguas-integradas.png', './logo-eficiencia-hidrica.png'];
 
 self.addEventListener('install', e => {
