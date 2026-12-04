@@ -52,13 +52,15 @@ for S in $SERIAIS; do
       sh_ pm list packages | grep -qx "package:$q" && "$ADB" -s "$S" uninstall $q >/dev/null && echo "  [ ok ] $q desinstalado"
     done
   fi
+  # ID do aparelho = número de série (Configurações › Sobre o telefone › Detalhes do dispositivo › toque em Modelo)
+  NS="$(sh_ getprop ro.serialno)"; [ -z "$NS" ] && NS="$S"
   "$ADB" -s "$S" logcat -c
-  sh_ am start -n $P/.IniciarActivity >/dev/null
+  sh_ am start -n $P/.IniciarActivity --es id "$NS" >/dev/null
   echo "  … aguardando o 1º envio (até 40 s)"
   ID=""; OK=""
   for i in $(seq 1 20); do
     L="$("$ADB" -s "$S" logcat -d -s AcquaHubRastreio 2>/dev/null | tr -d '\r')"
-    ID="$(echo "$L" | grep -o 'id=ah-[0-9a-f]*' | head -1 | cut -d= -f2)"
+    ID="$(echo "$L" | grep -o 'id=[A-Za-z0-9_-]*' | tail -1 | cut -d= -f2)"
     echo "$L" | grep -q 'enviadas' && { OK=1; break; }
     sleep 2
   done

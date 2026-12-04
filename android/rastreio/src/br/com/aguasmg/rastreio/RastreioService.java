@@ -80,6 +80,10 @@ public class RastreioService extends Service implements LocationListener {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         primeiroPlano();
+        if (prefs != null) { // o script pode ter trocado o ID com o serviço rodando
+            String novo = prefs.getString("id", id);
+            if (!novo.equals(id)) { Log.i(TAG, "ID trocado: " + id + " → id=" + novo); id = novo; }
+        }
         if (thread == null) {
             String origem = intent != null ? intent.getStringExtra("origem") : "reinício do sistema";
             preparar();
@@ -104,6 +108,8 @@ public class RastreioService extends Service implements LocationListener {
         Context dp = createDeviceProtectedStorageContext();
         prefs = dp.getSharedPreferences("cfg", MODE_PRIVATE);
         fila = new Fila(dp);
+        // ID = número de série (Configurações › Sobre o telefone), gravado pelo script de instalação;
+        // sem ele (app ligado sem o script), "ah-" + ANDROID_ID
         id = prefs.getString("id", null);
         if (id == null) {
             String a = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
