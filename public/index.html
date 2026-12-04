@@ -18844,6 +18844,13 @@ function sstMapaTxt(){ const t=document.getElementById('sstMapaTxt'); if(!t) ret
 const sstSel=(id,opts,val,ph)=>`<select id="${id}">${ph!=null?`<option value="">${ph}</option>`:''}${opts.map(o=>`<option${o===val?' selected':''}>${segH(o)}</option>`).join('')}</select>`;
 const sstChips=(campo,opts,val)=>`<div class="segyn" data-sch="${campo}">${opts.map(o=>`<button type="button" data-v="${segH(o)}" class="${o===val?'on':''}">${segH(o)}</button>`).join('')}</div>`;
 const sstFotoOpc=(k,rot)=>segFotoHtml(k,rot).replace(rot+' *',rot);
+// fotos extras dos 3 checklists: chaves foto_extra_N (o banco já guarda em `fotos` todo anexo foto_*)
+const SST_EXTRA_MAX=20;
+const sstExtras=d=>Object.keys((d&&d.fotos)||{}).filter(k=>k.startsWith('foto_extra_')&&d.fotos[k]).sort((a,b)=>a.slice(11)-b.slice(11));
+function sstExtrasHtml(){ const ks=sstExtras(sstD), inp=extra=>`<input type="file" accept="image/*" ${extra} data-sextra/>`;
+  return `<label>Fotos extras (${ks.length}/${SST_EXTRA_MAX})</label>`
+    +ks.map((k,i)=>`<div style="margin-bottom:8px"><img data-sprev="${k}" class="hidden" style="width:100%;border-radius:8px"/><button type="button" class="btn ghost" data-sdel="${k}" style="width:auto;margin-top:4px;padding:6px 11px">🗑️ Remover foto ${i+1}</button></div>`).join('')
+    +(ks.length<SST_EXTRA_MAX?`<div class="photo" style="padding:10px"><div class="pick"><label class="pickb">📷 Adicionar pela câmera${inp('capture="environment"')}</label><label class="pickb">🖼️ Adicionar da galeria${inp('multiple')}</label></div></div>`:''); }
 const sstDataHtml=()=>`<label>Data *</label><input type="date" id="sstData" max="${sstHoje()}" value="${segH(sstD.data||'')}"/>`;
 // --- inspeção ---
 function sstResumoInsp(){ const it=sstD.itens||[], n=v=>it.filter(x=>x.resultado===v).length; const sem=it.length-n('C')-n('NC')-n('NA');
@@ -18870,7 +18877,8 @@ function sstInspHtml(){ const d=sstD, grupos=[];
     +segBlk(3,'Checklist',(d.itens.length?grupos.map(g=>`<div class="sstgr">${segH(g.g)}</div>`+g.l.join('')).join('')
         +`<div class="sub" id="sstResumo" style="font-size:12.5px;margin-top:10px">${sstResumoInsp()}</div>`
       :'<p class="sub">O checklist ainda não está neste aparelho — abra o QSMS campo uma vez com conexão.</p>'))
-    +segBlk(4,'Observações',`<textarea id="sstObs" rows="3" placeholder="Opcional">${segH(d.observacoes||'')}</textarea>`); }
+    +segBlk(4,'Fotos (opcional)',sstExtrasHtml())
+    +segBlk(5,'Observações',`<textarea id="sstObs" rows="3" placeholder="Opcional">${segH(d.observacoes||'')}</textarea>`); }
 // --- DDS ---
 // a lista de presença é feita no papel: registra só o nº de participantes e a foto da lista
 function sstDdsHtml(){ const d=sstD;
@@ -18917,7 +18925,7 @@ function sstCkHtml(){ const d=sstD, rec=SST_TIPO[d.tipo].ck==='recomposicao', gr
       +`<div class="sub" id="sstResumo" style="font-size:12.5px;margin-top:10px">${sstCkResumo()}</div>`)
     +segBlk(3,'Resultado da inspeção',`<label>Resultado *</label>${resb}
       <label>Observações / não conformidades / ação corretiva${resv&&resv!=='conforme'?' *':''}</label><textarea id="sstObs" rows="3">${segH(d.observacoes||'')}</textarea>`)
-    +segBlk(4,'Fotos (opcional)',sstFotoOpc('foto_antes','Antes')+sstFotoOpc('foto_depois','Depois'))
+    +segBlk(4,'Fotos (opcional)',sstFotoOpc('foto_antes','Antes')+sstFotoOpc('foto_depois','Depois')+sstExtrasHtml())
     +segBlk(5,'Assinaturas',`<label>Encarregado *</label><input id="sstEnc" list="segPessoasDl" value="${segH(d.enc_nome||'')}" placeholder="Nome do encarregado" autocomplete="off"/><div class="sub" id="sstEncX" style="font-size:12px;margin-top:2px"></div>
       <div class="sub" style="font-size:12px;margin-top:8px">Assinatura do encarregado (opcional)</div>${segSigHtml('enc')}
       <div class="sub" style="font-size:12px;margin-top:14px">Assinatura da fiscalização (${segH((ME&&(ME.nome||ME.email))||'você')}) *</div>${segSigHtml('fis')}`); }
@@ -18959,6 +18967,11 @@ function sstWire(){ const d=sstD, root=document.getElementById('sstFormBody');
     root.querySelector('[data-sigclr="resp"]').onclick=()=>{ cv._clear(); d.resp_sig=null; d.resp_em=null; sstDraftSave(); sstAtualizar(); };
     root.querySelector('[data-sigfs="resp"]').onclick=()=>epiSigFS(cv); }
   root.querySelectorAll('[data-sfoto]').forEach(inp=>inp.onchange=async e=>{ const f=e.target.files[0], k=inp.dataset.sfoto; if(!f)return; d.fotos[k]=await comprimir(f); sstDraftSave(); sstFotoPrev(); sstAtualizar(); });
+  root.querySelectorAll('[data-sextra]').forEach(inp=>inp.onchange=async e=>{ const fs=[...e.target.files]; if(!fs.length)return;
+    for(const f of fs){ const ks=sstExtras(d); if(ks.length>=SST_EXTRA_MAX){ toast('Limite de '+SST_EXTRA_MAX+' fotos extras'); break; }
+      const b=await comprimir(f), u=sstExtras(d).pop(); d.fotos['foto_extra_'+(u?+u.slice(11)+1:1)]=b; }
+    sstDraftSave(); if(sstD===d) sstRender(); });
+  root.querySelectorAll('[data-sdel]').forEach(b=>b.onclick=()=>{ delete d.fotos[b.dataset.sdel]; sstDraftSave(); sstRender(); });
   sstFotoPrev();
   const env=document.getElementById('sstEnviar'); if(env) env.onclick=sstEnviar;
   sstAtualizar(); }
@@ -19012,6 +19025,7 @@ async function sstEnviar(){ const d=sstD; if(!d||sstPend().length) return; const
   // ponto do mapa: lat/lon do marcador e precisão nula (é assim que a gestão sabe que foi marcado no mapa)
   const dados={data:d.data,area:d.area,observacoes:nul(d.observacoes),lat:mapa?d.ponto.lat:g?g.lat:null,lon:mapa?d.ponto.lon:g?g.lon:null,precisao:g?Math.round(g.acc*10)/10:null,
     dispositivo:navigator.userAgent.slice(0,100)};
+  if(d.tipo==='insp'||sstEhCk(d.tipo)) sstExtras(d).forEach(k=>{ anexos[k]=d.fotos[k]; });
   if(d.tipo==='insp'){ const sig=await segSigJpeg(d.resp_sig); if(sig) anexos.sig_resp=sig;
     Object.assign(dados,{local:nul(d.local),os:nul(d.os),resp_interv_uuid:d.resp_uuid,resp_interv_nome:nul(d.resp_nome),resp_interv_sig:sig?'sig_resp':null,resp_interv_assinado_em:sig?d.resp_em:null,itens:d.itens.map((it,i)=>{ const nc=it.resultado==='NC', k='nc_'+i; let foto=null;
       if((nc||it.resultado==='C')&&d.fotos[k]){ foto=k; anexos[k]=d.fotos[k]; }
@@ -19049,7 +19063,7 @@ if($('#sstFormBack')) $('#sstFormBack').addEventListener('click',async()=>{ awai
 function sstCkDocLocal(d,dados,anexos){ const url=k=>{ const v=anexos[k]; return !v?null:(v instanceof Blob?URL.createObjectURL(v):v); };
   return {tipo:dados.tipo,data:dados.data,consorcio:dados.consorcio||null,os:dados.os,tipo_intervencao:dados.tipo_intervencao,equipe:dados.equipe,local:dados.local,tipo_pavimento:dados.tipo_pavimento,
     resultado:dados.resultado,observacoes:dados.observacoes,preenchimento_manual:dados.preenchimento_manual,lat:dados.lat,lon:dados.lon,gps_precisao:dados.precisao,
-    usuario_nome:(ME&&(ME.nome||ME.email))||'',itens:dados.itens.map(it=>Object.assign({},it,{foto:it.foto?url(it.foto):null})),fotos:{foto_antes:url('foto_antes'),foto_depois:url('foto_depois')},
+    usuario_nome:(ME&&(ME.nome||ME.email))||'',itens:dados.itens.map(it=>Object.assign({},it,{foto:it.foto?url(it.foto):null})),fotos:Object.fromEntries(['foto_antes','foto_depois',...sstExtras(d)].map(k=>[k,url(k)])),
     encarregado_nome:dados.encarregado_nome,encarregado_assinatura:url('sig_enc'),encarregado_assinado_em:dados.encarregado_assinado_em,fiscal_assinatura:url('sig_fis'),fiscal_assinado_em:dados.fiscal_assinado_em}; }
 async function sstCkPdfId(id){ if(!navigator.onLine) return toast('Sem conexão — o PDF deste checklist precisa de internet');
   try{ const {data,error}=await sb.rpc('app_sst_ck_ver',{p_id:id}); if(error)throw error; sstCkPdf(data); }catch(e){ toast('Não foi possível gerar o PDF: '+(e.message||e)); } }
@@ -19071,7 +19085,7 @@ function sstCkPdf(r){ segCss();
   h+=sec('Checklist')+grupos.map(g=>`<table class="segT"><tr><th colspan="3">${segH(g.g||'')}</th></tr>`+g.l.map(i=>`<tr><td style="width:36px">${segH(i.codigo||'')}</td><td>${segH(i.item)}${i.resultado==='NC'&&i.obs?`<div style="margin-top:3px;color:#991b1b">Observação: ${segH(i.obs)}</div>`:''}</td><td class="${i.resultado==='C'?'ok':i.resultado==='NC'?'bad':''}" style="width:42px;text-align:center">${i.resultado==='NA'?'N/A':segH(i.resultado||'—')}</td></tr>`).join('')+'</table>').join('');
   h+=sec('Resultado da inspeção')+'<div class="relGrid">'+relField('Resultado','<span style="color:'+cor+'">'+segH(res)+'</span>')+relWide('Observações / ação corretiva',segH(r.observacoes||''))+'</div>';
   const fotos=[]; const f=r.fotos||{}; if(f.foto_antes) fotos.push(fig(f.foto_antes,'Antes')); if(f.foto_depois) fotos.push(fig(f.foto_depois,'Depois'));
-  Object.keys(f).filter(k=>k!=='foto_antes'&&k!=='foto_depois'&&typeof f[k]==='string'&&f[k]&&!/^(sig|nc_)/.test(k)).forEach(k=>fotos.push(fig(f[k],'Foto')));
+  Object.keys(f).filter(k=>k!=='foto_antes'&&k!=='foto_depois'&&typeof f[k]==='string'&&f[k]&&!/^(sig|nc_)/.test(k)).sort((a,b)=>a.localeCompare(b,'pt',{numeric:true})).forEach(k=>fotos.push(fig(f[k],k.startsWith('foto_extra_')?'Foto extra':'Foto')));
   its.forEach(i=>{ if(i.resultado==='NC'&&i.foto) fotos.push(fig(i.foto,'Não conformidade '+(i.codigo||''))); });
   its.forEach(i=>{ if(i.resultado==='C'&&i.foto) fotos.push(fig(i.foto,'Conforme '+(i.codigo||''))); });
   if(fotos.length) h+=sec('Fotos')+'<div class="relPhotos">'+fotos.join('')+'</div>';
