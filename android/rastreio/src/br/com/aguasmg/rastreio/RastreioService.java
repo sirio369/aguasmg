@@ -288,7 +288,7 @@ public class RastreioService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String p) { avisarMudanca(); }
     @Override public void onStatusChanged(String p, int s, Bundle b) {}
 
-    /** Monta a posição do pulso (formato JSON do Traccar Client, já aceito pelo rastreio-ingest) e põe na fila. */
+    /** Monta a posição do pulso (JSON que o rastreio-ingest espera) e põe na fila. */
     private void registrar() throws Exception {
         Location l = ultima;
         if (l == null) { Log.w(TAG, "sem posição ainda"); return; }
