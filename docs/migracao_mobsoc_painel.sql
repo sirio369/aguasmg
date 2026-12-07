@@ -1,10 +1,10 @@
 -- Auxiliar de Programação › Serviços comerciais › Mobilização social (2026-12-04).
 -- Depende de docs/migracao_proj_programacao.sql (intervencao_programacao, proj_prog_json). Pode ser rodado de novo.
--- Só leitura: não grava nada.
+-- Só leitura: não grava nada. Intervenções do painel: todas as não concluídas (ver mobsoc_ivs).
 --
 -- Para o time de mobilização social se organizar:
 --   * todas as OS SIGOS de mobilização social (código 7327900) com a situação;
---   * as intervenções programadas (com data, ainda não concluídas) e as em andamento (execução entre 0 e 100%),
+--   * todas as intervenções ainda não concluídas (com ou sem programação),
 --     com as datas da programação, a janela da mobilização e, no raio de cada uma, quantas matrículas têm OS
 --     executada / em aberto / não executada / nenhuma OS;
 --   * as matrículas no raio dessas intervenções que ainda não tiveram OS de mobilização aberta.
@@ -29,7 +29,7 @@ returns table (numero text, consorcio text, matricula bigint, status text, situa
    where public.sigos_os_base(o.numero) is not null
    order by public.sigos_os_base(o.numero), o.prio $f$;
 
--- intervenções que interessam à mobilização: programadas e não concluídas, ou com execução em andamento
+-- intervenções que interessam à mobilização: todas as não concluídas (desde 04/12/2026; antes só programadas ou em execução)
 create or replace function "13 - projetos_obra".mobsoc_ivs()
 returns table (kind text, gid bigint, raio int, geom geometry)
  language sql stable set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$
@@ -37,10 +37,8 @@ returns table (kind text, gid bigint, raio int, geom geometry)
          case when v.kind = 'linha' then (select l.geom from "7 - setorizacao".intervencoes_lineares l where l.gid = v.gid)
               else (select t.geom from "7 - setorizacao".intervencoes_pontuais t where t.gid = v.gid) end
     from "13 - projetos_obra".vw_iv v
-    left join "13 - projetos_obra".intervencao_programacao p on p.kind = v.kind and p.gid = v.gid
     left join "13 - projetos_obra".intervencao_estado e on e.kind = v.kind and e.gid = v.gid
-   where e.concluida_em is null
-     and (coalesce(p.pre_ini, p.exec_ini, p.enc_ini) is not null or coalesce(e.exec_pct, 0) > 0 and coalesce(e.exec_pct, 0) < 100) $f$;
+   where e.concluida_em is null $f$;
 
 create or replace function public.app_mobsoc_painel() returns jsonb
  language plpgsql stable security definer set search_path to 'public', 'extensions', '13 - projetos_obra' as $f$
@@ -60,8 +58,8 @@ begin
             from m left join ult u on u.matricula = m.matricula group by m.kind, m.gid),
   ivm as (select m.matricula, jsonb_agg(distinct jsonb_build_array(m.kind, m.gid)) ivs from m group by m.matricula)
   select jsonb_build_object(
+    -- sem o contorno do raio ('buf'): o mapa não desenha mais o raio (04/12/2026, sw v550)
     'ivs', coalesce((select jsonb_agg(jsonb_build_object('kind', iv.kind, 'gid', iv.gid, 'raio', iv.raio,
-              'buf', st_asgeojson(st_transform(st_simplify(st_buffer(iv.geom, iv.raio, 4), 2), 4326), 6)::jsonb,
               'prog', "13 - projetos_obra".proj_prog_json(p), 'exec_pct', round(coalesce(e.exec_pct, 0)::numeric, 1),
               'av_ini', (select min(x.ts)::date from "13 - projetos_obra".intervencao_avanco x where x.kind = iv.kind and x.gid = iv.gid),
               'n', coalesce(c.n, 0), 'n_exec', coalesce(c.n_exec, 0), 'n_pend', coalesce(c.n_pend, 0), 'n_nexe', coalesce(c.n_nexe, 0), 'n_sem', coalesce(c.n_sem, 0)))

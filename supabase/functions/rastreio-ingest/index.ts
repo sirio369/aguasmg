@@ -8,6 +8,11 @@
 //    speed (nós), bearing, altitude, accuracy, batt (%), charge.
 //  • JSON do Traccar Client novo: { device_id, location: { timestamp, coords:{latitude,longitude,accuracy,speed(m/s),
 //    heading,altitude}, is_moving, event, battery:{level 0–1, is_charging} } } — location pode vir em lista.
+// App próprio "AcquaHub Rastreio" (android/rastreio/, 2026-12-04): manda o JSON acima em lote (fila offline) com o
+// header x-rastreio-app e, desde a 1.2 (2026-12-07), também { estado:{...}, eventos:[{ts, tipo, detalhe}] } — o retrato
+// do celular (localização, dados móveis, modo avião, permissões…) e o que mudou nele. Pode vir sem posição (só estado
+// e eventos). Vai para public.rastreio_app_sync, que devolve o tempo entre pulsos DESTE aparelho; só para o app a
+// resposta é JSON ({ok, gravadas, intervalo_s}). O Traccar continua recebendo o "ok" em texto.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -68,15 +73,17 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     let pos: Pos[] = [];
+    let corpo: Record<string, any> | null = null;
     if (req.method === "GET") {
       const p = deOsmand(url.searchParams);
       if (p) pos = [p];
     } else if (req.method === "POST") {
       const ct = req.headers.get("content-type") ?? "";
       const txt = await req.text();
-      if (txt.length > 200_000) return new Response("grande demais", { status: 413 });
+      if (txt.length > 500_000) return new Response("grande demais", { status: 413 });
       if (ct.includes("json") || txt.trim().startsWith("{")) {
         const b = JSON.parse(txt);
+        if (!Array.isArray(b)) corpo = b;
         pos = Array.isArray(b) ? b.flatMap((x) => deJson(x, url.searchParams.get("id"))) : deJson(b, url.searchParams.get("id"));
       } else {
         const q = new URLSearchParams(txt);
@@ -88,9 +95,28 @@ Deno.serve(async (req) => {
       return new Response("método não permitido", { status: 405 });
     }
     pos = pos.filter((p) => p.aparelho && p.lat !== null && p.lon !== null).slice(0, 500);
-    if (!pos.length) return new Response("sem posição válida", { status: 400 });
-    const { error } = await sb.rpc("rastreio_ingest", { p: pos });
-    if (error) { console.error(error); return new Response("erro ao gravar", { status: 500 }); }
+    const app = !!req.headers.get("x-rastreio-app");
+    const idApp = app && corpo ? String(corpo.device_id ?? url.searchParams.get("id") ?? "") : "";
+    if (!pos.length && !idApp) return new Response("sem posição válida", { status: 400 });
+    let n = 0;
+    if (pos.length) {
+      const { data, error } = await sb.rpc("rastreio_ingest", { p: pos });
+      if (error) { console.error(error); return new Response("erro ao gravar", { status: 500 }); }
+      n = data ?? 0;
+    }
+    if (app) {
+      const est = corpo?.estado && typeof corpo.estado === "object" && !Array.isArray(corpo.estado) ? corpo.estado : null;
+      // evento com data ilegível ganha a hora do servidor (um evento ruim não pode travar a fila do celular)
+      const evs = Array.isArray(corpo?.eventos)
+        ? corpo!.eventos.slice(0, 500).filter((e: any) => e && typeof e.tipo === "string" && e.tipo)
+            .map((e: any) => ({ ts: quando(e.ts) ?? new Date().toISOString(), tipo: e.tipo,
+                                detalhe: e.detalhe && typeof e.detalhe === "object" && !Array.isArray(e.detalhe) ? e.detalhe : null }))
+        : null;
+      const { data: cfg, error } = await sb.rpc("rastreio_app_sync", { p_aparelho: idApp, p_estado: est, p_eventos: evs,
+        p_versao: req.headers.get("x-rastreio-app")!.slice(0, 20) });
+      if (error) { console.error(error); return new Response("erro ao gravar", { status: 500 }); }
+      return Response.json({ ok: true, gravadas: n, ...(cfg ?? {}) });
+    }
     return new Response("ok", { status: 200 });
   } catch (e) {
     console.error(e);

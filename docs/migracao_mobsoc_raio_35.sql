@@ -110,7 +110,5 @@ returns table (kind text, gid bigint, raio int, geom geometry)
          case when v.kind = 'linha' then (select l.geom from "7 - setorizacao".intervencoes_lineares l where l.gid = v.gid)
               else (select t.geom from "7 - setorizacao".intervencoes_pontuais t where t.gid = v.gid) end
     from "13 - projetos_obra".vw_iv v
-    left join "13 - projetos_obra".intervencao_programacao p on p.kind = v.kind and p.gid = v.gid
     left join "13 - projetos_obra".intervencao_estado e on e.kind = v.kind and e.gid = v.gid
-   where e.concluida_em is null
-     and (coalesce(p.pre_ini, p.exec_ini, p.enc_ini) is not null or coalesce(e.exec_pct, 0) > 0 and coalesce(e.exec_pct, 0) < 100) $f$;
+   where e.concluida_em is null $f$;  -- todas as não concluídas
