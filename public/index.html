@@ -1470,7 +1470,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
   <main id="pesquisa" class="hidden">
     <div class="bar"><button class="bk" data-back>‹ Início</button></div>
     <h1>Pesquisa</h1>
-    <p class="sub">Registre trechos <b>retos</b>. Finalize a cada mudança de direção (esquina, curva) e inicie um novo.</p>
+    <p class="sub" id="pqSub">Registre trechos <b>retos</b>. Finalize a cada mudança de direção (esquina, curva) e inicie um novo.</p>
     <div id="pqGps" class="banner warn">Obtendo GPS…</div>
     <div id="pqProgInfo" style="display:none;background:#f2ecff;border:1px solid #c9b8f5;color:#4b2e83;border-radius:10px;padding:8px 11px;font-size:13px;margin-bottom:8px"></div>
     <div id="pqMapa" style="height:42vh;min-height:250px;border-radius:12px;overflow:hidden;border:1px solid var(--line);margin-bottom:10px"></div>
@@ -9695,6 +9695,14 @@ let pqPend=null;     // finalizado aguardando confirmação {ini,fim,dist,dur}
 let pqTrajetos=[];   // confirmados nesta sessão
 let pqPesquisaId=null; // id da jornada (agrupa os trechos de uma saída)
 let pqTemProg=true;  // Fase 5: false só quando sabemos (online) que não há programação ativa; permissivo offline
+// Trajeto pelo rastreador (2026-12-07): com celular rastreado (app AcquaHub Rastreio) vinculado, "Iniciar trajeto" abre um
+// trajeto no servidor; o rastreador passa a mandar posição a cada 10 s e o "Finalizar" gera os trechos (pesquisa_trecho).
+// Sem rastreador (ou Traccar) segue o traçado manual de trechos retos.
+let pqRastr=null;     // {aparelho, app_versao, intervalo_normal, visto_em} | null
+let pqRota=null;      // trajeto aberto {id, inicio} | null
+let pqRotaPts=[];     // [[lat,lon,epoch], ...] do trajeto aberto
+let pqHoje=null;      // FeatureCollection dos trechos gerados hoje pelos trajetos do usuário
+let pqRotaTimer=null, pqRotaBusy=false, pqModoOk=false, pqRotaFit=null;
 let ocFotoBlob=null;
 function pqInit(){
   const cont=document.getElementById('pqMapa');
@@ -9717,7 +9725,81 @@ function pqInit(){
     pqMap.addControl(new Loc());
   }
   setTimeout(function(){pqMap.invalidateSize();pqDesenhar();pqOnGps();},60);
-  pqSync(); pqCarregarProg();
+  pqSync(); pqCarregarProg(); pqRotaCarregar();
+}
+// ---- trajeto pelo rastreador ----
+async function pqRotaCarregar(){
+  if(pqRotaBusy) return;
+  pqRotaBusy=true;
+  try{
+    const {data,error}=await sb.rpc('app_pesquisa_rota_atual');
+    if(error) throw error;
+    pqModoOk=true;
+    pqRastr=data&&data.rastreador||null;
+    pqRota=data&&data.rota||null;
+    pqRotaPts=(data&&data.pontos)||[];
+    pqHoje=data&&data.hoje||null;
+  }catch(e){ /* offline: mantém o que já sabia */ }
+  pqRotaBusy=false;
+  const sub=document.getElementById('pqSub');
+  if(sub) sub.innerHTML=pqRastr
+    ? 'Toque em <b>Iniciar trajeto</b> e faça a pesquisa normalmente: o rastreador marca por onde você passa a cada <b>10 s</b>. Toque em <b>Finalizar</b> ao terminar.'
+    : 'Registre trechos <b>retos</b>. Finalize a cada mudança de direção (esquina, curva) e inicie um novo.';
+  pqRotaTick(); pqDesenhar(); pqSync();
+  // 1ª vez que vê este trajeto: enquadra o percurso
+  if(pqRota&&pqRotaFit!==pqRota.id&&pqRotaPts.length>1&&pqMap){
+    pqRotaFit=pqRota.id;
+    try{ pqMap.fitBounds(pqRotaPts.map(function(p){return [p[0],p[1]];}),{padding:[40,40],maxZoom:17}); }catch(e){}
+  }
+}
+function pqRotaTick(){
+  clearTimeout(pqRotaTimer); pqRotaTimer=null;
+  if(!pqRota) return;
+  pqRotaTimer=setTimeout(function(){
+    const sc=document.getElementById('pesquisa');
+    if(sc&&!sc.classList.contains('hidden')) pqRotaCarregar(); else pqRotaTick();
+  },10000);
+}
+async function pqRotaIniciar(){
+  if(pqRota) return;
+  if(!pqTemProg){ toast('Sem programação ativa — peça ao encarregado. A pesquisa só conta dentro da sua programação.'); return; }
+  if(!navigator.onLine){ toast('Sem internet: o trajeto precisa de sinal para começar'); return; }
+  const g=(gps&&gps.acc<=PRECISAO_MAX)?gps:null;
+  const b=document.getElementById('pqIni'); if(b) b.disabled=true;
+  try{
+    const {data,error}=await sb.rpc('app_pesquisa_rota_iniciar',{p_id:crypto.randomUUID(),p_lat:g?g.lat:null,p_lon:g?g.lon:null,
+      p_precisao:g?Math.round(g.acc*10)/10:null});
+    if(error) throw error;
+    pqRota={id:data.id,inicio:data.inicio};
+    pqRotaPts=g?[[g.lat,g.lon,Math.floor(Date.now()/1000)]]:[];
+    toast(data.ja_aberto?'Você já tinha um trajeto em andamento — continuando':'▶ Trajeto iniciado · rastreador a cada 10 s');
+  }catch(e){
+    if(String(e&&e.message||e).indexOf('sem_rastreador')>=0){ pqRastr=null; toast('Seu celular não tem o rastreador vinculado — use o traçado manual'); }
+    else toast('Não deu para iniciar: '+(e&&e.message||e));
+  }
+  pqRotaCarregar();
+}
+async function pqRotaFinalizar(){
+  if(!pqRota) return;
+  if(!navigator.onLine){ toast('Sem internet: o rastreador continua marcando — finalize quando tiver sinal'); return; }
+  const g=(gps&&gps.acc<=PRECISAO_MAX)?gps:null;
+  const b=document.getElementById('pqFim'); if(b){ b.disabled=true; b.textContent='⏳ Gerando trechos…'; }
+  try{
+    const {data,error}=await sb.rpc('app_pesquisa_rota_finalizar',{p_id:pqRota.id,p_lat:g?g.lat:null,p_lon:g?g.lon:null,
+      p_precisao:g?Math.round(g.acc*10)/10:null});
+    if(error) throw error;
+    const km=Number((data&&data.km_pesquisa)||0);
+    toast('⏹ Trajeto finalizado · '+(km<1?Math.round(km*1000)+' m':km.toFixed(2)+' km')+' de pesquisa');
+    pqRota=null; pqRotaPts=[];
+  }catch(e){ toast('Não deu para finalizar: '+(e&&e.message||e)); }
+  if(b) b.textContent='⏹ Finalizar trajeto';
+  await pqRotaCarregar();
+  pqCarregarProg();   // o cruzamento com a programação roda ao gerar os trechos: os executados somem da camada roxa
+  try{ if(pqHoje&&pqHoje.features&&pqHoje.features.length) pqMap.fitBounds(L.geoJSON(pqHoje).getBounds(),{padding:[40,40],maxZoom:18}); }catch(e){}
+}
+function pqRotaKm(){
+  let d=0; for(let i=1;i<pqRotaPts.length;i++) d+=pqHav({lat:pqRotaPts[i-1][0],lon:pqRotaPts[i-1][1]},{lat:pqRotaPts[i][0],lon:pqRotaPts[i][1]});
+  return d;
 }
 let pqProgFit=false;   // enquadra os trechos programados só na 1ª carga da sessão
 async function pqCarregarProg(fit){
@@ -9781,6 +9863,7 @@ function pqOnGps(){
   pqSync(); ocSync();
 }
 function pqIniciar(){
+  if(pqRastr) return pqRotaIniciar();
   if(pqAtual||pqPend)return;
   if(!pqTemProg){ toast('Sem programação ativa — peça ao encarregado. A pesquisa só conta dentro da sua programação.'); return; }
   if(!gps||gps.acc>PRECISAO_MAX){toast('GPS insuficiente');return;}
@@ -9796,6 +9879,7 @@ function pqIniciar(){
   pqDesenhar(); pqSync();
 }
 function pqFinalizar(){
+  if(pqRota) return pqRotaFinalizar();
   if(!pqAtual)return;
   if(!gps||gps.acc>PRECISAO_MAX){toast('GPS insuficiente');return;}
   const fim={lat:gps.lat,lon:gps.lon,ts:Date.now(),acc:gps.acc};
@@ -9842,6 +9926,15 @@ function pqDesenhar(){
   if(pqAtual){
     L.circleMarker([pqAtual.lat,pqAtual.lon],{radius:7,color:'#fff',weight:2,fillColor:'#ff6d00',fillOpacity:1}).addTo(pqLayer).bindTooltip('Início',{permanent:true,direction:'top',className:'pqlbl'});
   }
+  // trajetos do rastreador: trechos gerados hoje (verde) + trajeto em andamento (laranja)
+  if(pqHoje&&pqHoje.features&&pqHoje.features.length)
+    L.geoJSON(pqHoje,{style:{color:'#1a7f4b',weight:5,opacity:.85}}).addTo(pqLayer);
+  if(pqRota&&pqRotaPts.length){
+    const ll=pqRotaPts.map(function(p){return [p[0],p[1]];});
+    if(ll.length>1) L.polyline(ll,{color:'#ff6d00',weight:5,opacity:.9}).addTo(pqLayer);
+    L.circleMarker(ll[0],{radius:6,color:'#fff',weight:2,fillColor:'#2e7d32',fillOpacity:1}).addTo(pqLayer).bindTooltip('Início',{direction:'top'});
+    ll.slice(1).forEach(function(p){ L.circleMarker(p,{radius:2.5,color:'#ff6d00',weight:1,fillColor:'#fff',fillOpacity:1}).addTo(pqLayer); });
+  }
   if(gps){ pqYou=L.circleMarker([gps.lat,gps.lon],{radius:6,color:'#0e639c',weight:2,fillColor:'#3a9bde',fillOpacity:.9}).bindTooltip('Você'); pqLayer.addLayer(pqYou); }
 }
 function pqSync(){
@@ -9850,7 +9943,28 @@ function pqSync(){
         ds=document.getElementById('pqDescartar'), oc=document.getElementById('pqOcorr'),
         info=document.getElementById('pqInfo'), res=document.getElementById('pqResumo');
   const hasGps=gps&&gps.acc<=PRECISAO_MAX;
-  ini.disabled=!!pqAtual||!!pqPend||!hasGps;
+  if(pqRastr){
+    // trajeto pelo rastreador: o GPS do rastreador manda, não depende da precisão do navegador
+    ini.disabled=!!pqRota||!pqTemProg;
+    fim.disabled=!pqRota;
+    cf.classList.add('hidden'); ds.classList.add('hidden');
+    oc.disabled=false;
+    if(pqRota){
+      const ult=pqRotaPts.length?pqRotaPts[pqRotaPts.length-1][2]*1000:0;
+      const sem=ult?Math.round((Date.now()-ult)/1000):null;
+      info.style.display='block';
+      info.innerHTML='▶ <b>Trajeto em andamento</b> desde '+new Date(pqRota.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})
+        +' · '+pqRotaPts.length+' ponto(s) · '+Math.round(pqRotaKm())+' m'
+        +(sem!=null&&sem>60?'<br><span style="color:var(--bad)">⚠️ Última posição do rastreador há '+pqFmtDur(sem*1000)+' — confira internet e localização do celular.</span>':'')
+        +'<br><span style="color:var(--mut)">Pode registrar ocorrência sem parar o trajeto. Toque em <b>Finalizar</b> ao terminar a pesquisa.</span>';
+    }else{
+      info.style.display='none'; info.innerHTML='';
+    }
+    const n=(pqHoje&&pqHoje.features||[]).length;
+    res.textContent=n?('Hoje: '+n+' trecho(s) gerado(s) pelos seus trajetos'):'';
+    return;
+  }
+  ini.disabled=!!pqAtual||!!pqPend||!hasGps||!pqTemProg;
   fim.disabled=!pqAtual||!hasGps;
   cf.classList.toggle('hidden',!pqPend);
   ds.classList.toggle('hidden',!pqPend);
@@ -9861,7 +9975,7 @@ function pqSync(){
   res.textContent=pqTrajetos.length?('Trechos registrados: '+pqTrajetos.length):'';
 }
 function pqOcorrencia(){
-  if(pqAtual||pqPend){toast('Finalize o trecho antes');return;}
+  if(!pqRastr&&(pqAtual||pqPend)){toast('Finalize o trecho antes');return;}
   document.getElementById('ocTipo').value='';
   document.getElementById('ocLocal').value='';
   document.getElementById('ocObs').value='';
@@ -23981,7 +24095,8 @@ const RP_EV={
   sem_internet:['🌐','Ficou sem internet','rede','warn'], internet_voltou:['🌐','Internet voltou','rede','ok'],
   chip_ausente:['📵','Chip ausente','rede','bad'], chip_inserido:['📱','Chip reconhecido','rede','ok'],
   gps_sem_sinal:['🛰️','GPS sem sinal','sinal','warn'], gps_sinal_voltou:['🛰️','GPS voltou','sinal','ok'],
-  intervalo_alterado:['⏱️','Tempo entre pulsos alterado','gestao',''], aparelho_apagado:['🗑️','Aparelho apagado do AcquaHub','gestao','bad']
+  intervalo_alterado:['⏱️','Tempo entre pulsos alterado','gestao',''], aparelho_apagado:['🗑️','Aparelho apagado do AcquaHub','gestao','bad'],
+  pesquisa_iniciada:['🎧','Pesquisa de vazamento: trajeto iniciado (pulso de 10 s)','gestao','ok'], pesquisa_finalizada:['🎧','Pesquisa de vazamento: trajeto finalizado','gestao','']
 };
 const rpDia=ts=>new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const rpHm=ts=>new Date(ts).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
