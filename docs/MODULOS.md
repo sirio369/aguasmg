@@ -5616,7 +5616,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
-- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v565, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
 - Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
@@ -5735,7 +5735,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Terceiro com Suprimentos (2026-12-02, `docs/migracao_terceiro_suprimentos.sql`)
 
-- `perfil.terceiro_suprimentos` liga o Suprimentos para um terceiro mesmo sem material em posse (hoje: as 6 contas da PAVITHA, HDD/ZA1004). `terceiro_com_material` passou a considerar a marca. Sem mudança no front; ainda não há campo na tela Colaboradores (ligar por SQL).
+- `perfil.terceiro_suprimentos` liga o Suprimentos para um terceiro mesmo sem material em posse (no início, as 6 contas da PAVITHA, HDD/ZA1004; 30 contas marcadas em 07/12/2026). `terceiro_com_material` passou a considerar a marca. Desde a sw v565 é editada na tela Colaboradores (campo **Terceiro · Almoxarifado**, ver "Marcas do terceiro na tela Colaboradores").
 
 ## 34. Piloto · Rastreamento das equipes em campo — telas `piloto` (hub) / `piloto_mon` / `piloto_ger` / `piloto_hist` · `docs/migracao_rastreio_piloto.sql` + `docs/migracao_rastreio_vinculo.sql` + `docs/migracao_rastreio_gestor_equipe.sql` + `docs/migracao_rastreio_app_proprio.sql` + `docs/migracao_rastreio_aparelhos_historico.sql` + Edge Function `rastreio-ingest` (2026-12-03, sw v539 → v562)
 
@@ -5809,4 +5809,11 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
 ### Terceiro com Cadastro técnico (2026-12-07, `docs/migracao_terceiro_cadastro.sql`, sw v563)
 
-- `perfil.terceiro_cadastro` libera o **Cadastro técnico** para um terceiro sem abrir a Fiscalização (antes só vinha com `fisc_acesso`). `app_me.terceiro_cadastro`; no front `terceiroCad()`, classe `terceiro-cad` e `ah_terceiro` guarda `almox`/`cad`. Hoje: Luciano Miranda Pereira (2s). Sem campo na tela Colaboradores (ligar por SQL). Aplicar o SQL antes do merge.
+- `perfil.terceiro_cadastro` libera o **Cadastro técnico** para um terceiro sem abrir a Fiscalização (antes só vinha com `fisc_acesso`). `app_me.terceiro_cadastro`; no front `terceiroCad()`, classe `terceiro-cad` e `ah_terceiro` guarda `almox`/`cad`. Hoje: Luciano Miranda Pereira (2s). Desde a sw v565 é editada na tela Colaboradores (campo **Terceiro · Cadastro técnico**, abaixo).
+
+### Marcas do terceiro na tela Colaboradores (2026-12-07, `docs/migracao_adm_colab_terceiro.sql`, sw v565)
+
+- Com a modalidade **TERCEIRO** o formulário de Colaboradores mostra 2 campos a mais: **Terceiro · Cadastro técnico** (Não vê / Vê o Cadastro técnico → `perfil.terceiro_cadastro`) e **Terceiro · Almoxarifado** (Só com material em posse / Sempre vê o Almoxarifado → `perfil.terceiro_suprimentos`). Com outra modalidade os campos somem e não vão ao banco (o valor gravado fica, sem efeito, porque as marcas só valem para terceiro).
+- `app_adm_colaboradores` devolve as duas marcas e `app_adm_colaborador_salvar` aceita as duas (mesmas travas de admin e mesmo `colab_log`). Criar colaborador passa pela mesma função (Edge Function `admin-usuarios`), então também vale para o cadastro novo.
+- A migração só acrescenta trechos nas duas funções que já estão no banco e para se algum trecho não estiver lá exatamente uma vez; pode rodar de novo. **Aplicar o SQL antes do merge:** sem ele, salvar uma das marcas dá "campo não permitido".
+- Almoxarifado em "Só com material em posse" não tira o Almoxarifado de quem tem material: a regra de `terceiro_com_material` continua valendo.
