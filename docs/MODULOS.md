@@ -5746,3 +5746,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 ### Organograma por consórcio e área (2026-12-02, sw v559)
 
 - Abaixo de cada supervisor, quem não tem equipe é agrupado por **consórcio (ZA0200 / ZA1004)** e, dentro dele, por **área** (VRP, reparo, pesquisa, DMC...), cada grupo com título e quantidade. Sem SQL.
+
+### Administração compacta (2026-12-02, sw v560)
+
+- O menu tem **4 cartões**: Colaboradores, Acessos, Avisos e Telemetria. **Usuários e cargos** saiu do menu (o formulário de Colaboradores já edita acesso, cargo, aprovadores e consórcio) e a engrenagem ⚙️ do início abre Colaboradores. A tela antiga continua no código e abre pelo Almoxarifado.
+- **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
