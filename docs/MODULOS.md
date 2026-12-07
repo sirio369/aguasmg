@@ -5807,3 +5807,6 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - O menu tem **4 cartões**: Colaboradores, Acessos, Avisos e Telemetria. **Usuários e cargos** saiu do menu (o formulário de Colaboradores já edita acesso, cargo, aprovadores e consórcio) e a engrenagem ⚙️ do início abre Colaboradores. A tela antiga continua no código e abre pelo Almoxarifado.
 - **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
+### Terceiro com Cadastro técnico (2026-12-07, `docs/migracao_terceiro_cadastro.sql`, sw v563)
+
+- `perfil.terceiro_cadastro` libera o **Cadastro técnico** para um terceiro sem abrir a Fiscalização (antes só vinha com `fisc_acesso`). `app_me.terceiro_cadastro`; no front `terceiroCad()`, classe `terceiro-cad` e `ah_terceiro` guarda `almox`/`cad`. Hoje: Luciano Miranda Pereira (2s). Sem campo na tela Colaboradores (ligar por SQL). Aplicar o SQL antes do merge.
