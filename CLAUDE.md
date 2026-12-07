@@ -253,11 +253,12 @@ pwa/
   concluído e no preview de finalização. **No PDF mora no tópico 5 · Pressão** (saiu do tópico
   1 · Localização, onde ficava sem nada pra comparar do lado).
 - **Pesquisa** (`pesquisa`/`ocorrencia`/`produtividade`) — trechos retos + ocorrências + produtividade.
-  **Trajeto pelo rastreador** (2026-12-07, sw v556): quem tem celular com o app AcquaHub Rastreio vinculado toca em
-  Iniciar/Finalizar trajeto e o rastreador marca a cada **10 s** (`rastreio_app_sync` devolve 10 enquanto o trajeto está
-  aberto; app 1.3); o finalizar limpa o percurso (precisão, carro > 10 km/h) e grava os trechos retos em `pesquisa_trecho`
-  (`rota_id`), então programação/passadas/Acompanhamento/Relatório diário seguem iguais. Tabelas `pesquisa_rota`/
-  `pesquisa_rota_ponto` (schema 8, app-only), job `pesquisa_rota_auto_fechar` — ver `docs/MODULOS.md §4.3.10`.
+  **Pesquisa com rastreador** (`pesquisa_rt`, 2026-12-07, sw v556 — tela **separada**, home › 🚧 Em desenvolvimento, gate
+  `dev_acesso`; vai substituir o traçado manual): quem tem o app AcquaHub Rastreio vinculado toca em Iniciar/Finalizar
+  trajeto e o rastreador marca a cada **10 s** (`rastreio_app_sync` devolve 10 com trajeto aberto; app 1.3); o finalizar
+  limpa o percurso (precisão, carro > 10 km/h) e grava trechos retos em `pesquisa_trecho` (`rota_id`), então programação/
+  passadas/Acompanhamento/Relatório diário seguem iguais. Tabelas `pesquisa_rota`/`pesquisa_rota_ponto` (schema 8,
+  app-only), job `pesquisa_rota_auto_fechar` — ver `docs/MODULOS.md §4.3.10`.
   As **ocorrências** (vazamentos e, desde 2026-10-27, **fraudes** — tipos `Fraude - …`; vazamento = tudo que não é
   fraude) registradas aqui (`app_ocorrencia_registrar`, consórcio pelo ponto, tabela
   `"8 - coleta_campo".ocorrencia` — dado geo, exposta no mapa via `0 - vitrine_gis.vw_gis_ocorrencia`)

@@ -1153,19 +1153,21 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Trajeto pesquisado pelo rastreador (2026-12-07, sw v556) — `docs/migracao_pesquisa_trajeto_rastreador.sql`
+#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v556, 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql`
 
-Em vez do traçado manual de trechos retos, quem tem **celular rastreado com o app AcquaHub Rastreio** vinculado
-(`"22 - rastreio".aparelho.perfil_id = auth.uid()` e `app_versao` preenchido — Traccar não serve) faz a pesquisa
-com o **trajeto real**: toca em **▶ Iniciar trajeto**, pesquisa normalmente e toca em **⏹ Finalizar trajeto**.
+Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 **Pesquisa com rastreador** na Home ›
+🚧 Em desenvolvimento, gate `dev_acesso` no card (`homeGate`), na tela (`prtInit`) e nas RPCs `app_pesquisa_rota_iniciar`/
+`_atual` (admin ou `perfil.dev_acesso` — **tirar a trava ao liberar**). Destino: substituir o traçado manual. Quem tem
+**celular rastreado com o app AcquaHub Rastreio** vinculado (`"22 - rastreio".aparelho.perfil_id = auth.uid()` e
+`app_versao` preenchido — Traccar não serve) toca em **▶ Iniciar trajeto**, pesquisa e toca em **⏹ Finalizar trajeto**.
 
-- **Tela Pesquisa** (`pqRota*`): `pqInit` chama `app_pesquisa_rota_atual()` → `{rastreador, rota, pontos, hoje}`.
-  Com `rastreador` a tela entra no modo trajeto (texto `#pqSub` muda; sem Confirmar/Descartar; **ocorrência liberada
-  durante o trajeto**); sem ele segue o traçado manual de sempre (`pqAtual`/`pqPend`, `app_pesquisa_trecho_registrar`).
-  Trajeto aberto: linha laranja com os pontos, atualizada a cada 10 s enquanto a tela está aberta (`pqRotaTick`), aviso se
-  a última posição tem mais de 1 min; enquadra o percurso na 1ª vez. Trechos gerados hoje ficam em verde. Iniciar e
-  finalizar precisam de internet (o rastreador continua marcando sem ela). A trava "sem programação ativa" (Fase 5) vale
-  igual. O trajeto mora no servidor: sair da tela, fechar o app ou trocar de aba não para nada.
+- **Tela `pesquisa_rt`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
+  no tempo do aparelho, e rastreador calado > 15 min; sem rastreador vinculado = aviso e Iniciar bloqueado), programação
+  roxa (`app_pp_minhas`, mesma trava "sem programação ativa" da Fase 5), mapa com o trajeto aberto em laranja (pontos,
+  atualizado a cada 10 s com a tela aberta, `prtTick`; enquadra na 1ª vez) e os trechos gerados hoje em verde.
+  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocVolta`/`ocPesquisaId` — volta para quem
+  abriu e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
+  sem ela). O trajeto mora no servidor: sair da tela ou fechar o app não para nada.
 - **Tabelas** (schema `8`, app-only, RLS sem policy, revogadas dos `gis_*` — é o rastro da pessoa):
   `pesquisa_rota` (1 por trajeto; `status` em_andamento/finalizada, `inicio_ts`/`fim_ts`, `encerrada` usuario/automatico
   + motivo, `n_pontos`, `n_trechos`, `km_andado` = percurso inteiro, `km_pesquisa` = soma dos trechos, `geom` do percurso;
@@ -5757,7 +5759,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Tempo entre pulsos por aparelho (v555, `docs/migracao_rastreio_aparelhos_historico.sql`):** `"22 - rastreio".aparelho.intervalo_s` (15–3600; aparelho novo nasce com 60 s só para começar a enviar; os que existiam herdaram o valor único da v554). Definido na tabela do `piloto_ger` (`app_rastreio_intervalo_salvar(p_aparelho, p_intervalo_s)`, gate `rastreio_pode()`, grava evento `intervalo_alterado` {de, para} com o autor). O `rastreio-ingest` devolve `{ok, gravadas, intervalo_s}` do próprio aparelho (via `rastreio_app_sync`) quando vem o header `x-rastreio-app`; o app aplica no envio seguinte. O Traccar segue recebendo "ok" e o intervalo configurado nele. A configuração única da v554 (`"22 - rastreio".config`, `rastreio_config()`, `app_rastreio_config()`, `app_rastreio_config_salvar(int)`) ficou no banco só para o app em cache v554 e sai com `docs/migracao_rastreio_config_drop.sql` **depois** que a v555 estiver no ar.
   - **Retrato do celular e eventos (app 1.2, versionCode 3, v555):** a cada pulso o app tira um retrato (`Estado.java`) do que o usuário pode mexer e atrapalha o rastreio — `localizacao`, `gps`/`loc_rede`, `modo_aviao`, `dados_moveis` (`TelephonyManager.isDataEnabled`, senão `Settings.Global mobile_data`; ausente se o Android não deixar ler), `wifi`, `rede` (wifi/movel/nenhuma) + `internet` (rede validada), `posicao_ok` (GPS com posição nova), `economia_energia`, `sem_otimizacao_bateria`, `restrito_segundo_plano`, `perm_localizacao`/`perm_segundo_plano`, `bateria`/`carregando`, `chip`, `operadora`, `fila`, `modelo`, `android`, `app_versao`, `ligado_ha_min` — e compara com o anterior: cada mudança vira **evento** (`localizacao_desligada/ligada`, `modo_aviao_ligado/desligado`, `dados_moveis_desligados/ligados`, `wifi_*`, `sem_internet`/`internet_voltou`, `gps_sem_sinal`/`gps_sinal_voltou`, `economia_energia_*`, `permissao_localizacao_*`, `permissao_segundo_plano_*`, `otimizacao_bateria_*`, `app_restringido`/`app_liberado`, `carregador_*`, `chip_*`, `bateria_baixa` ao cruzar 15%). Receptores (modo avião, localização, economia de energia, carregador, Wi-Fi, rede, `ContentObserver` de dados móveis) conferem o retrato 3 s depois da mudança e já tentam enviar. Ciclo de vida: `celular_ligado` (boot, com `parado_min` e `desligado_normalmente`), `desligando` (`ACTION_SHUTDOWN`, gravado na hora), `app_iniciado` (instalação), `app_atualizado`, `app_reaberto` (o Android reabriu o serviço), `app_ficou_parado` (fora do boot, mais de 3 pulsos/5 min sem pulso), `servico_parado`. Eventos vão numa 2ª tabela da fila offline (`ev`, fila.db v2) e sobem junto com as posições (`{device_id, location[], eventos[], estado}`); sem posição, o retrato sobe mesmo assim.
   - **No banco:** `aparelho.estado` (último retrato), `estado_em`, `modelo`, `app_versao` (do retrato ou do header — o app 1.1 também aparece com a versão) e a tabela **`"22 - rastreio".evento`** (`aparelho` sem FK — fica depois de apagar o aparelho —, `ts`, `origem` celular/acquahub, `tipo`, `detalhe` jsonb, `perfil_id` = pessoa vinculada no momento, `autor`; único `(aparelho, ts, tipo)`; **não entra na retenção de 48 h**). `rastreio_app_sync(p_aparelho, p_estado, p_eventos, p_versao)` (só service_role, chamada pelo `rastreio-ingest`; evento com data ilegível ganha a hora do servidor) grava retrato e eventos e devolve o `intervalo_s`. `app_rastreio_vincular`/`_desvincular` gravam `vinculado`/`desvinculado`/`aparelho_apagado`; `app_rastreio_mapa` devolve `intervalo_s`, `estado`, `estado_em`, `modelo`, `app_versao`; `app_rastreio_historico(p_aparelho, p_de, p_ate)` monta o histórico (sem aparelho = lista de aparelhos).
-  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v556):** com trajeto de pesquisa aberto (§4.3.10) o `rastreio_app_sync` devolve 10 s; o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
+  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v556):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s; o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
   - **`rastreio_ingest` ignora posição repetida** (mesmo aparelho + mesma `ts`), porque a fila reenvia o lote quando a resposta se perde.
 - **Cuidados:** ainda sem filtro de horário de trabalho nem termo de ciência (LGPD), necessários antes de levar para todas as equipes. O endpoint é aberto: qualquer um com a URL cria aparelho sem pessoa (não aparece no mapa e some em 48 h se parar de enviar).
 

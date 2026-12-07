@@ -1,5 +1,6 @@
 -- =====================================================================================================
--- Pesquisa de vazamento: trajeto pelo rastreador (2026-12-07)
+-- Pesquisa de vazamento: trajeto pelo rastreador (2026-12-07) — tela própria `pesquisa_rt` (🚧 Em desenvolvimento)
+-- Iniciar e atual exigem admin/dev_acesso enquanto estiver em desenvolvimento.
 --
 -- "▶ Iniciar trajeto" na tela Pesquisa abre um TRAJETO (pesquisa_rota) ligado ao celular rastreado da
 -- pessoa ("22 - rastreio".aparelho.perfil_id = auth.uid()). Enquanto o trajeto está aberto:
@@ -205,6 +206,10 @@ returns jsonb language plpgsql security definer set search_path to 'public', 'ex
 declare v_uid uuid := auth.uid(); v_ap record; v_rota record; v_user text;
 begin
   if v_uid is null then raise exception 'nao autenticado'; end if;
+  -- 🚧 em desenvolvimento: só admin/dev_acesso (tirar esta trava ao liberar para todos)
+  if not exists (select 1 from public.perfil where id = v_uid and (funcao = 'admin' or coalesce(dev_acesso, false))) then
+    raise exception 'sem permissão';
+  end if;
   select * into v_rota from "8 - coleta_campo".pesquisa_rota where perfil_id = v_uid and status = 'em_andamento';
   if found then
     return jsonb_build_object('id', v_rota.id, 'ja_aberto', true, 'inicio', v_rota.inicio_ts);
@@ -251,6 +256,9 @@ returns jsonb language plpgsql security definer set search_path to 'public', 'ex
 declare v_uid uuid := auth.uid(); v_ap record; v_rota record; v_pts jsonb; v_hoje jsonb;
 begin
   if v_uid is null then raise exception 'nao autenticado'; end if;
+  if not exists (select 1 from public.perfil where id = v_uid and (funcao = 'admin' or coalesce(dev_acesso, false))) then
+    raise exception 'sem permissão';
+  end if;
   select id, app_versao, intervalo_s, visto_em into v_ap from "22 - rastreio".aparelho where perfil_id = v_uid;
   select * into v_rota from "8 - coleta_campo".pesquisa_rota where perfil_id = v_uid and status = 'em_andamento';
   if found then
