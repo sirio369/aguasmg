@@ -5751,3 +5751,14 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - O menu tem **4 cartões**: Colaboradores, Acessos, Avisos e Telemetria. **Usuários e cargos** saiu do menu (o formulário de Colaboradores já edita acesso, cargo, aprovadores e consórcio) e a engrenagem ⚙️ do início abre Colaboradores. A tela antiga continua no código e abre pelo Almoxarifado.
 - **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
+
+## 36. Administração › Parâmetros de cálculo — tela `admin_param` · `docs/migracao_parametros_calculo.sql` (2026-12-04, sw v561)
+
+- **24 parâmetros** que antes eram valores fixos (Financeiro, Suprimentos, Estoque, Frota, Pessoas, QSMS, Almoxarifado). Só admin **ativo** vê e grava; cada alteração fica em `"21 - admin".parametro_log` (quem, quando, antes e depois). Os valores de partida são os que estavam no código: **aplicar a migração não muda nenhum número**.
+- **Banco:** as views e funções leem `"21 - admin".param_num/param_txt/param_contas`. A migração redefine `parcelas`, `extrato_de`, `sup_bi_cotacoes_itens`, `sup_bi_solicitacoes`, `sup_bi_estoque`, `app_sup_carga_finalizar`, `app_pes_horas`, `bi_sst_saude`, `bi_sst_treinamentos` e `app_sst_painel`. **Quem for recriar um desses objetos precisa partir desta versão**, senão o valor volta a ficar fixo.
+- **App:** `PRM` + `prmCarregar()` (RPC `app_param_calc`, sem contas nem CNPJ) antes de cada tela que calcula; sem rede ou antes da migração usa o último lido / os valores de partida.
+- **Rótulos** acompanham o valor ("0–7 dias", "A vencer (30 dias)"…). No `app_sst_painel` a contagem passou a ser `like 'A vencer%'`.
+- **Fora:** obras 430/440 e empresas 11/12; de-paras; a regra de 2 h extras da tela **Análise do ponto** (CLT, segue fixa: o parâmetro vale para Gestão de Pessoas › Horas); parâmetros do orçamento por organograma (tela própria).
+- O parâmetro de 30 dias do Almoxarifado é o de **EPI a vencer**.
+- **Testes (PostgreSQL local, relatórios reais):** com os valores de partida, resultado idêntico antes e depois em `sup_bi_solicitacoes` (2.265), `sup_bi_cotacoes_itens` (1.826), `sup_bi_estoque` (363), `extrato()` (2.780) e `parcelas()` (7.174), nas horas e nas views de ASO/treinamento; alteração, limites, não admin e log conferidos. Mês de contrato e farol iguais à regra anterior (2.190 datas).
+- **Produção (só leitura, 04/12/2026):** as definições substituídas são iguais às do repositório (única diferença: uma linha de comentário em `app_sup_carga_finalizar`). Migração **ainda não aplicada**; aplicar antes do merge.
