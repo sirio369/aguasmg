@@ -4,15 +4,19 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
+import android.database.ContentObserver;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.wifi.WifiManager;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -39,7 +43,9 @@ import java.util.TimeZone;
 
 /**
  * Rastreio contínuo: a cada "tempo entre pulsos" guarda a posição na fila offline e tenta esvaziar a fila no
- * rastreio-ingest (lotes de até 200). O tempo entre pulsos vem do AcquaHub na resposta de cada envio.
+ * rastreio-ingest (lotes de até 200). O tempo entre pulsos (de cada aparelho) vem do AcquaHub na resposta de cada envio.
+ * Desde a 1.2 cada envio leva também o retrato do celular (Estado) e os eventos do histórico: o que mudou no retrato
+ * (localização/dados móveis/modo avião desligados…), celular ligado/desligando, app iniciado/atualizado/parado.
  * Serviço em primeiro plano tipo location (exigido pelo Android para GPS em segundo plano); a notificação
  * existe para o sistema, mas não aparece porque o app não tem permissão de notificação.
  */
@@ -59,6 +65,10 @@ public class RastreioService extends Service implements LocationListener {
     private String id;
     private int intervaloS = PADRAO_S;
     private int intervaloGps = -1;
+    private JSONObject estado;
+    private BroadcastReceiver receptor;
+    private ContentObserver observador;
+    private ConnectivityManager.NetworkCallback redeCb;
 
     static void iniciar(Context ctx, String origem) {
         try {
@@ -70,10 +80,26 @@ public class RastreioService extends Service implements LocationListener {
 
     private final Runnable pulso = new Runnable() {
         @Override public void run() {
-            try { registrar(); enviar(); } catch (Exception e) { Log.e(TAG, "pulso: " + e); }
+            try {
+                prefs.edit().putLong("ultimo_pulso", System.currentTimeMillis()).apply();
+                registrar();
+                verificarEstado();
+                enviar();
+            } catch (Exception e) { Log.e(TAG, "pulso: " + e); }
             h.postDelayed(this, intervaloS * 1000L);
         }
     };
+
+    /** Algo mudou no celular (localização, rede, modo avião…): espera assentar e confere o retrato. */
+    private final Runnable mudou = () -> {
+        try { if (verificarEstado()) enviar(); } catch (Exception e) { Log.e(TAG, "mudança: " + e); }
+    };
+
+    private void avisarMudanca() {
+        if (h == null) return;
+        h.removeCallbacks(mudou);
+        h.postDelayed(mudou, 3_000L);
+    }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
@@ -85,9 +111,10 @@ public class RastreioService extends Service implements LocationListener {
             if (!novo.equals(id)) { Log.i(TAG, "ID trocado: " + id + " → id=" + novo); id = novo; }
         }
         if (thread == null) {
-            String origem = intent != null ? intent.getStringExtra("origem") : "reinício do sistema";
-            preparar();
-            Log.i(TAG, "iniciado (" + origem + ") id=" + id + " intervalo=" + intervaloS + "s fila=" + fila.tamanho());
+            String origem = intent != null ? intent.getStringExtra("origem") : null;
+            preparar(origem);
+            Log.i(TAG, "iniciado (" + (origem == null ? "reinício pelo sistema" : origem) + ") id=" + id
+                + " intervalo=" + intervaloS + "s fila=" + fila.tamanho());
         }
         return START_STICKY;
     }
@@ -104,7 +131,7 @@ public class RastreioService extends Service implements LocationListener {
         else startForeground(1, n);
     }
 
-    private void preparar() {
+    private void preparar(String origem) {
         Context dp = createDeviceProtectedStorageContext();
         prefs = dp.getSharedPreferences("cfg", MODE_PRIVATE);
         fila = new Fila(dp);
@@ -117,6 +144,8 @@ public class RastreioService extends Service implements LocationListener {
             prefs.edit().putString("id", id).apply();
         }
         intervaloS = prefs.getInt("intervalo_s", PADRAO_S);
+        try { estado = new JSONObject(prefs.getString("estado", "")); } catch (Exception e) { estado = null; }
+        eventoInicio(origem);
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "acquahub:rastreio");
@@ -128,7 +157,105 @@ public class RastreioService extends Service implements LocationListener {
         h = new Handler(thread.getLooper());
         lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
         h.post(this::pedirGps);
+        h.post(this::ouvirMudancas);
         h.postDelayed(pulso, 10_000L);
+    }
+
+    /** Como o app (re)começou: celular ligado, app atualizado, instalação ou o sistema reabriu depois de matar. */
+    private void eventoInicio(String origem) {
+        long ultimo = prefs.getLong("ultimo_pulso", 0), agora = System.currentTimeMillis();
+        long paradoMin = ultimo > 0 ? (agora - ultimo) / 60_000L : -1;
+        String tipo;
+        if (origem != null && (origem.contains("BOOT_COMPLETED") || origem.contains("QUICKBOOT"))) tipo = "celular_ligado";
+        else if (origem != null && origem.contains("MY_PACKAGE_REPLACED")) tipo = "app_atualizado";
+        else if ("instalacao".equals(origem)) tipo = "app_iniciado";
+        else tipo = "app_reaberto";
+        try {
+            JSONObject d = new JSONObject().put("versao", BuildInfo.VERSAO);
+            if (origem != null) d.put("origem", origem);
+            if (paradoMin >= 0) d.put("parado_min", paradoMin);
+            if (prefs.getBoolean("desligando", false)) d.put("desligado_normalmente", true);
+            evento(tipo, d);
+            // fora do boot, ficar parado mais de 3 pulsos (mín. 5 min) é o app ter sido fechado/morto
+            if (!tipo.equals("celular_ligado") && ultimo > 0 && agora - ultimo > Math.max(300_000L, 3L * intervaloS * 1000L))
+                evento("app_ficou_parado", new JSONObject().put("de", iso(ultimo)).put("min", paradoMin));
+        } catch (Exception ignorada) {}
+        prefs.edit().putBoolean("desligando", false).apply();
+    }
+
+    /** Receptores do que o usuário pode mexer: assim o evento sai na hora, não só no próximo pulso. */
+    private void ouvirMudancas() {
+        receptor = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (Intent.ACTION_SHUTDOWN.equals(i.getAction())) {
+                    // celular desligando: grava já (síncrono), não dá tempo de enviar
+                    try { evento("desligando", null); } catch (Exception ignorada) {}
+                    prefs.edit().putBoolean("desligando", true).commit();
+                    return;
+                }
+                avisarMudanca();
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_SHUTDOWN);
+        f.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
+        f.addAction(LocationManager.PROVIDERS_CHANGED_ACTION);
+        f.addAction(LocationManager.MODE_CHANGED_ACTION);
+        f.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        f.addAction(Intent.ACTION_POWER_CONNECTED);
+        f.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        f.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+        // só transmissões do sistema (protegidas), que chegam mesmo com o receptor não exportado
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(receptor, f, null, h, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(receptor, f, null, h);
+
+        // dados móveis não tem transmissão: observa a configuração
+        observador = new ContentObserver(h) {
+            @Override public void onChange(boolean self) { avisarMudanca(); }
+        };
+        getContentResolver().registerContentObserver(Settings.Global.getUriFor("mobile_data"), true, observador);
+
+        ConnectivityManager cm = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm != null) {
+            redeCb = new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(Network n) { avisarMudanca(); }
+                @Override public void onLost(Network n) { avisarMudanca(); }
+            };
+            try { cm.registerDefaultNetworkCallback(redeCb, h); } catch (Exception e) { redeCb = null; }
+        }
+    }
+
+    private static String iso(long ms) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.ROOT);
+        f.setTimeZone(TimeZone.getTimeZone("UTC"));
+        return f.format(new Date(ms));
+    }
+
+    private void evento(String tipo, JSONObject detalhe) throws Exception {
+        JSONObject e = new JSONObject().put("ts", iso(System.currentTimeMillis())).put("tipo", tipo);
+        if (detalhe != null) e.put("detalhe", detalhe);
+        fila.guardar(Fila.EV, e.toString());
+        Log.i(TAG, "evento: " + tipo + (detalhe != null ? " " + detalhe : ""));
+    }
+
+    private Boolean posicaoOk() {
+        if (ultima == null) return null;
+        return System.currentTimeMillis() - ultima.getTime() <= Math.max(120_000L, 2L * intervaloS * 1000L);
+    }
+
+    /** Tira o retrato do celular e grava como evento o que mudou desde o anterior. true = houve evento. */
+    private boolean verificarEstado() throws Exception {
+        JSONObject atual = Estado.coletar(this, posicaoOk(), fila.tamanho(), intervaloS);
+        List<String[]> difs = Estado.diferencas(estado, atual);
+        boolean refazGps = false;
+        for (String[] d : difs) {
+            evento(d[0], d[1] == null ? null : new JSONObject(d[1]));
+            if (d[0].equals("localizacao_ligada") || d[0].startsWith("permissao_localizacao_conc")) refazGps = true;
+        }
+        estado = atual;
+        prefs.edit().putString("estado", atual.toString()).apply();
+        if (refazGps) { intervaloGps = -1; pedirGps(); } // localização voltou: pede as atualizações de novo
+        return !difs.isEmpty();
     }
 
     /** (Re)pede atualizações de GPS e rede no ritmo do intervalo atual. */
@@ -156,15 +283,9 @@ public class RastreioService extends Service implements LocationListener {
         // fica com a mais nova; se forem quase simultâneas, com a mais precisa (GPS × rede)
         if (dt > 10_000L || (dt > -10_000L && l.getAccuracy() <= ultima.getAccuracy())) ultima = l;
     }
-    @Override public void onProviderEnabled(String p) {}
-    @Override public void onProviderDisabled(String p) {}
+    @Override public void onProviderEnabled(String p) { avisarMudanca(); }
+    @Override public void onProviderDisabled(String p) { avisarMudanca(); }
     @Override public void onStatusChanged(String p, int s, Bundle b) {}
-
-    private static String iso(long ms) {
-        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
-        f.setTimeZone(TimeZone.getTimeZone("UTC"));
-        return f.format(new Date(ms));
-    }
 
     /** Monta a posição do pulso (formato JSON do Traccar Client, já aceito pelo rastreio-ingest) e põe na fila. */
     private void registrar() throws Exception {
@@ -180,7 +301,7 @@ public class RastreioService extends Service implements LocationListener {
         JSONObject p = new JSONObject().put("timestamp", iso(agora)).put("coords", c)
             .put("is_moving", l.hasSpeed() && l.getSpeed() >= 0.8f);
         // posição velha (sem sinal de GPS/rede): vai assim mesmo, marcada, para o mapa saber que o celular está vivo
-        if (agora - l.getTime() > Math.max(120_000L, 2L * intervaloS * 1000L)) p.put("event", "posicao_antiga");
+        if (!Boolean.TRUE.equals(posicaoOk())) p.put("event", "posicao_antiga");
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b != null) {
             int nivel = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1), escala = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
@@ -196,17 +317,23 @@ public class RastreioService extends Service implements LocationListener {
         return cm != null && cm.getActiveNetwork() != null;
     }
 
-    /** Esvazia a fila em lotes, do mais antigo ao mais novo. Para no primeiro erro de rede/servidor. */
+    /**
+     * Esvazia a fila em lotes, do mais antigo ao mais novo: até 200 posições + até 200 eventos + o retrato atual por
+     * envio. Sempre manda pelo menos um (mesmo sem posição, o retrato vai). Para no primeiro erro de rede/servidor.
+     */
     private void enviar() {
-        if (!temRede()) { Log.i(TAG, "sem internet, fila=" + fila.tamanho()); return; }
+        if (!temRede()) { Log.i(TAG, "sem internet, fila=" + fila.tamanho() + " eventos=" + fila.tamanho(Fila.EV)); return; }
         for (int rodada = 0; rodada < 20; rodada++) {
             List<Fila.Item> itens = fila.primeiras(LOTE);
-            if (itens.isEmpty()) return;
-            JSONArray locs = new JSONArray();
+            List<Fila.Item> evs = fila.primeiras(Fila.EV, LOTE);
+            if (rodada > 0 && itens.isEmpty() && evs.isEmpty()) return;
+            JSONArray locs = new JSONArray(), eventos = new JSONArray();
             try {
                 for (Fila.Item it : itens) locs.put(new JSONObject(it.json));
-                byte[] corpo = new JSONObject().put("device_id", id).put("location", locs).toString()
-                    .getBytes(StandardCharsets.UTF_8);
+                for (Fila.Item it : evs) eventos.put(new JSONObject(it.json));
+                JSONObject corpoJs = new JSONObject().put("device_id", id).put("location", locs).put("eventos", eventos);
+                if (estado != null) corpoJs.put("estado", estado);
+                byte[] corpo = corpoJs.toString().getBytes(StandardCharsets.UTF_8);
                 HttpURLConnection con = (HttpURLConnection) new URL(URL_INGEST).openConnection();
                 con.setRequestMethod("POST");
                 con.setConnectTimeout(15_000);
@@ -216,28 +343,32 @@ public class RastreioService extends Service implements LocationListener {
                 con.setRequestProperty("x-rastreio-app", BuildInfo.VERSAO);
                 try (OutputStream os = con.getOutputStream()) { os.write(corpo); }
                 int code = con.getResponseCode();
-                long ultimoId = itens.get(itens.size() - 1).id;
                 if (code == 200) {
                     String resp;
                     try (InputStream is = con.getInputStream()) { resp = ler(is); }
-                    fila.apagarAte(ultimoId);
+                    apagar(itens, evs);
                     aplicarConfig(resp);
-                    Log.i(TAG, "enviadas " + itens.size() + " → " + resp);
+                    Log.i(TAG, "enviadas " + itens.size() + " (+" + evs.size() + " eventos) → " + resp);
                 } else if (code >= 400 && code < 500 && code != 408 && code != 429) {
-                    fila.apagarAte(ultimoId); // lote recusado pelo servidor (dado inválido): descarta para não travar a fila
-                    Log.w(TAG, "lote recusado HTTP " + code + ", descartado (" + itens.size() + ")");
+                    apagar(itens, evs); // lote recusado pelo servidor (dado inválido): descarta para não travar a fila
+                    Log.w(TAG, "lote recusado HTTP " + code + ", descartado (" + itens.size() + "+" + evs.size() + ")");
                 } else {
                     Log.w(TAG, "HTTP " + code + ", tenta no próximo pulso");
                     con.disconnect();
                     return;
                 }
                 con.disconnect();
-                if (itens.size() < LOTE) return;
+                if (itens.size() < LOTE && evs.size() < LOTE) return;
             } catch (Exception e) {
                 Log.w(TAG, "falha no envio (" + e + "), fila=" + fila.tamanho());
                 return;
             }
         }
+    }
+
+    private void apagar(List<Fila.Item> itens, List<Fila.Item> evs) {
+        if (!itens.isEmpty()) fila.apagarAte(itens.get(itens.size() - 1).id);
+        if (!evs.isEmpty()) fila.apagarAte(Fila.EV, evs.get(evs.size() - 1).id);
     }
 
     private static String ler(InputStream is) throws java.io.IOException {
@@ -263,6 +394,13 @@ public class RastreioService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         Log.i(TAG, "serviço parado");
+        try { if (fila != null) evento("servico_parado", null); } catch (Exception ignorada) {}
+        try { if (receptor != null) unregisterReceiver(receptor); } catch (Exception ignorada) {}
+        if (observador != null) getContentResolver().unregisterContentObserver(observador);
+        if (redeCb != null) {
+            try { ((ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE)).unregisterNetworkCallback(redeCb); }
+            catch (Exception ignorada) {}
+        }
         if (lm != null) lm.removeUpdates(this);
         if (h != null) h.removeCallbacksAndMessages(null);
         if (thread != null) thread.quitSafely();
