@@ -136,6 +136,7 @@ body.terceiro-only.terceiro-almox #homeApoio .mod:not([data-go="suprimentos"]){d
 #orgLinks path{fill:none;stroke:#8199a2;stroke-width:2}
 .orgcard{position:absolute;width:220px;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-top:5px solid var(--c);border-radius:7px;padding:11px 11px 10px;box-shadow:0 1px 2px rgba(16,33,41,.06),0 6px 18px rgba(16,33,41,.07);text-align:center;user-select:none}
 .orgcard.tem{cursor:pointer}
+.orgrot{position:absolute;box-sizing:border-box;max-width:220px;font-size:11.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--mut);border-bottom:2px solid var(--line);padding:6px 2px 4px;line-height:1.25;overflow-wrap:anywhere;user-select:none}
 .orgcard .n{font-weight:600;font-size:14.5px;line-height:1.25;overflow-wrap:anywhere}
 .orgcard .c{font-size:11.5px;color:var(--mut);line-height:1.3;margin-top:3px;text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
 .orgcard .a{font-size:11.5px;margin-top:5px;overflow-wrap:anywhere}
@@ -4274,6 +4275,7 @@ function pjHub(){
   const pi=$('#pjIndicadores'); if(pi) pi.onclick=()=>window.open('https://indicadores-aguas-mg-v2.vercel.app/#resumo','_blank','noopener');
 }
 // ---------- QUALIDADE · APROVAÇÕES (fila do pipeline: app_proj_fila('qual')) ----------
+let pjQualFDoc='', pjQualFCons='';   // filtros da fila (tipo de documento e consórcio)
 let pjQualLeg=false;   // mostrar também as pendências do legado (o que faltou antes da obra nas já liberadas)
 async function pjQualInit(){ if(!pjPodeQual()){ toast('Acesso restrito à Qualidade'); irPara('projetos'); return; }
   const b=$('#pjQual'); if(b) b.innerHTML='<p class="sub">Carregando…</p>';
@@ -4281,7 +4283,10 @@ async function pjQualInit(){ if(!pjPodeQual()){ toast('Acesso restrito à Qualid
   catch(e){ if(b) b.innerHTML='<p class="sub">Erro ao carregar: '+(e.message||e)+'</p>'; return; }
   pjQualRender(r.data||{});
 }
-function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const itens=d.itens||[], desl=d.desligados||[];
+function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const todos=d.itens||[], desl=d.desligados||[];
+  const docs=[...new Set(todos.map(x=>x.nome).filter(Boolean))].sort((a,c)=>a.localeCompare(c,'pt-BR'));
+  if(pjQualFDoc&&!docs.includes(pjQualFDoc)) pjQualFDoc='';
+  const itens=todos.filter(x=>(!pjQualFDoc||x.nome===pjQualFDoc)&&(!pjQualFCons||x.consorcio===pjQualFCons));
   const ivId=x=>(x.kind==='ponto'?'pt':'ln')+x.gid, tn=x=>{ const t=Object.keys(PJ_PTIPO).find(k=>PJ_PTIPO[k]===x.tipo); return t?PJ_TIPOS[t].n:x.tipo; };
   const card=x=>{ const ap=x.natureza==='aprovacao', f=x.faixa;
     const abrir=x.doc&&x.doc.path?`<button class="btn ghost pjmini" data-qopen="${x.doc.path}">👁 Abrir${x.doc.folha?' ('+x.doc.folha+')':''}</button>`:(x.link?`<a class="btn ghost pjmini" href="${x.link}" target="_blank" rel="noopener">🔗 Abrir vistoria</a>`:'');
@@ -4289,14 +4294,16 @@ function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const itens=d.ite
       <h3>${x.nome}</h3><div class="pjmono">${x.id||x.projeto||'#'+x.gid}${x.projeto&&x.id?' · '+x.projeto:''}</div>
       ${x.comentario?`<div class="pjet-b">💬 ${x.comentario}</div>`:''}${x.pend_legado?'<div class="pjchips"><span class="pjtag off">pendência do legado</span></div>':''}
       <div class="pjet-a">${abrir}${ap&&x.status==='aguardando'?`<button class="btn pjmini" data-qaval="${x.kind}|${x.gid}|${x.chave}" data-ok="1">✔ Aprovar</button><button class="btn ghost pjmini bad" data-qaval="${x.kind}|${x.gid}|${x.chave}" data-ok="0">✖ Reprovar</button>`:''}<button class="btn ghost pjmini" data-qiv="${ivId(x)}">${ap?'Intervenção ›':'Anexar na intervenção ›'}</button></div></div>`; };
-  const nLeg=itens.filter(x=>x.pend_legado).length;
-  b.innerHTML=`<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px"><input type="checkbox" id="pjQualLeg" ${pjQualLeg?'checked':''} style="width:auto"> Mostrar também as pendências do legado${pjQualLeg?' ('+nLeg+')':''}</label>
-    ${itens.length?itens.map(card).join(''):'<p class="sub">Nada aguardando a Qualidade. 🎉</p>'}
+  const nLeg=itens.filter(x=>x.pend_legado).length, filtrando=!!(pjQualFDoc||pjQualFCons);
+  b.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><select id="pjQualFDoc" style="flex:2 1 180px"><option value="">Todos os documentos</option>${docs.map(n=>`<option value="${vEsc(n)}" ${n===pjQualFDoc?'selected':''}>${vEsc(n)}</option>`).join('')}</select><select id="pjQualFCons" style="flex:1 1 130px"><option value="">Todos os consórcios</option><option value="ZA0200" ${pjQualFCons==='ZA0200'?'selected':''}>Betim (ZA0200)</option><option value="ZA1004" ${pjQualFCons==='ZA1004'?'selected':''}>Contagem (ZA1004)</option></select></div>
+    ${filtrando?`<p class="sub" style="margin:0 0 8px">Mostrando ${itens.length} de ${todos.length}</p>`:''}<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px"><input type="checkbox" id="pjQualLeg" ${pjQualLeg?'checked':''} style="width:auto"> Mostrar também as pendências do legado${pjQualLeg?' ('+nLeg+')':''}</label>
+    ${itens.length?itens.map(card).join(''):(filtrando?'<p class="sub">Nada com esses filtros.</p>':'<p class="sub">Nada aguardando a Qualidade. 🎉</p>')}
     ${desl.length?`<div class="sec" style="margin-top:18px">Documentos tirados do escopo pela Engenharia</div>`+desl.map(x=>`<div class="pjqcard"><span class="pjmono">${tn(x)} · ${x.id||x.projeto||'#'+x.gid}</span><h3>${x.nome}</h3><div class="pjet-b">“${x.justificativa}” — ${x.por||'—'}${x.em?' · '+pjFmtDH(x.em):''}</div></div>`).join(''):''}
     <button class="btn ghost" id="pjQualEns" style="margin-top:12px">🧪 Ensaios de reaterro</button>`;
+  const fd=$('#pjQualFDoc'), fc=$('#pjQualFCons'); if(fd) fd.onchange=()=>{ pjQualFDoc=fd.value; pjQualRender(d); }; if(fc) fc.onchange=()=>{ pjQualFCons=fc.value; pjQualRender(d); };
   const lg=$('#pjQualLeg'); if(lg) lg.onchange=()=>{ pjQualLeg=lg.checked; pjQualInit(); };
   b.querySelectorAll('[data-qopen]').forEach(x=>x.onclick=()=>{ try{ window.open(SBASE+x.dataset.qopen,'_blank'); }catch(_){} });
-  b.querySelectorAll('[data-qaval]').forEach(x=>x.onclick=()=>{ const [k,g,ch]=x.dataset.qaval.split('|'), it=itens.find(i=>i.kind===k&&String(i.gid)===g&&i.chave===ch);
+  b.querySelectorAll('[data-qaval]').forEach(x=>x.onclick=()=>{ const [k,g,ch]=x.dataset.qaval.split('|'), it=todos.find(i=>i.kind===k&&String(i.gid)===g&&i.chave===ch);
     pjAvaliarModal(k,+g,ch,((it&&it.nome)||'')+(it&&it.id?' · '+it.id:''),x.dataset.ok==='1',()=>{ pjLoaded=false; pjQualInit(); }); });
   b.querySelectorAll('[data-qiv]').forEach(x=>x.onclick=async()=>{ await pjLoad(); pjOpen(x.dataset.qiv); });
   const en=$('#pjQualEns'); if(en) en.onclick=()=>irPara('pavqual');
@@ -23540,27 +23547,34 @@ const orgCor=a=>{ let h=0; for(const ch of String(a||'')) h=(h*31+ch.charCodeAt(
 let orgFechados=new Set(), orgPos=new Map(), orgView={s:.7,tx:0,ty:0}, orgAchados=[], orgAchadoI=0;
 function orgVisiveis(){ const out=[]; const vai=p=>{ out.push(p); if(!orgFechados.has(p.id)) p.filhos.forEach(vai); }; orgD.raizes.forEach(vai); return out; }
 // largura de cada ramo = soma das larguras dos filhos; o chefe fica centralizado em cima da equipe.
-// Para o desenho não ficar largo demais, quem não tem equipe abaixo (3 ou mais do mesmo chefe) fica empilhado em colunas.
-const ORG_REC=24, ORG_POR_COL=8;  // recuo da "espinha" da coluna e máximo de cartões por coluna
+// Para o desenho não ficar largo demais, quem não tem equipe abaixo (3 ou mais do mesmo chefe) fica empilhado em colunas,
+// separadas por consórcio (ZA0200 / ZA1004) e, dentro dele, por área (VRP, reparo, pesquisa, DMC...), cada grupo com seu título.
+const ORG_REC=24, ORG_POR_COL=8, ORG_ROT=34;  // recuo da "espinha" da coluna e máximo de cartões por coluna
 function orgDistribuir(alturas){
-  const LH=Math.max(90,...alturas.values())+70, W=new Map(), pos=new Map(), blocos=new Map(), partes=new Map();
+  const LH=Math.max(90,...alturas.values())+70, W=new Map(), pos=new Map(), blocos=new Map(), partes=new Map(), rotulos=[];
   const filhos=p=>orgFechados.has(p.id)?[]:p.filhos;
   const separar=p=>{ const k=filhos(p), folhas=k.filter(c=>!filhos(c).length);
     if(folhas.length<3) return {soltos:k, folhas:[]};
-    return {soltos:k.filter(c=>filhos(c).length), folhas:folhas.slice().sort((x,y)=>String(x.nome).localeCompare(String(y.nome),'pt-BR'))}; };
-  const nCols=n=>Math.ceil(n/ORG_POR_COL), larguraBloco=n=>nCols(n)*(ORG_W+ORG_REC)+(nCols(n)-1)*ORG_GX/2;
-  const itens=s=>s.soltos.map(c=>W.get(c.id)).concat(s.folhas.length?[larguraBloco(s.folhas.length)]:[]);
+    const gr=new Map(); folhas.slice().sort((x,y)=>String(x.consorcio||'ZZZ').localeCompare(String(y.consorcio||'ZZZ'))||String(x.area||'ZZZ').localeCompare(String(y.area||'ZZZ'),'pt-BR')||String(x.nome).localeCompare(String(y.nome),'pt-BR'))
+      .forEach(f=>{ const t=(f.consorcio||'Sem consórcio')+' · '+(f.area||'Sem área'); if(!gr.has(t)) gr.set(t,[]); gr.get(t).push(f); });
+    return {soltos:k.filter(c=>filhos(c).length), folhas, grupos:[...gr].map(([t,l])=>({t,l}))}; };
+  const nCols=n=>Math.ceil(n/ORG_POR_COL), larguraGrupo=n=>nCols(n)*(ORG_W+ORG_REC)+(nCols(n)-1)*ORG_GX/2;
+  const larguraBloco=s=>s.grupos.reduce((t,g,i)=>t+larguraGrupo(g.l.length)+(i?ORG_GX:0),0);
+  const itens=s=>s.soltos.map(c=>W.get(c.id)).concat(s.folhas.length?[larguraBloco(s)]:[]);
   const soma=L=>L.reduce((t,w,i)=>t+w+(i?ORG_GX:0),0);
   const largura=p=>{ const s=separar(p); partes.set(p.id,s); s.soltos.forEach(largura); const w=Math.max(ORG_W,soma(itens(s))); W.set(p.id,w); return w; };
   const por=(p,esq,y)=>{ const w=W.get(p.id), s=partes.get(p.id); pos.set(p.id,{x:Math.round(esq+w/2-ORG_W/2),y,h:alturas.get(p.id)||90});
     let x=esq+(w-soma(itens(s)))/2; s.soltos.forEach(c=>{ por(c,x,y+LH); x+=W.get(c.id)+ORG_GX; });
-    if(s.folhas.length){ const n=s.folhas.length, cols=nCols(n), porCol=Math.ceil(n/cols), lista=[];
-      for(let i=0;i<cols;i++){ const cx=Math.round(x+i*(ORG_W+ORG_REC+ORG_GX/2)); let cy=y+LH; const ids=[];
-        s.folhas.slice(i*porCol,(i+1)*porCol).forEach(f=>{ const h=alturas.get(f.id)||90; pos.set(f.id,{x:cx+ORG_REC,y:cy,h}); ids.push(f.id); cy+=h+14; });
-        if(ids.length) lista.push({espinha:cx+8,ids}); }
+    if(s.folhas.length){ const lista=[];
+      s.grupos.forEach(g=>{ const n=g.l.length, cols=nCols(n), porCol=Math.ceil(n/cols), gx=x;
+        rotulos.push({x:Math.round(gx+ORG_REC),y:y+LH,w:larguraGrupo(n)-ORG_REC,t:g.t+' ('+n+')'});
+        for(let i=0;i<cols;i++){ const cx=Math.round(gx+i*(ORG_W+ORG_REC+ORG_GX/2)); let cy=y+LH+ORG_ROT; const ids=[];
+          g.l.slice(i*porCol,(i+1)*porCol).forEach(f=>{ const h=alturas.get(f.id)||90; pos.set(f.id,{x:cx+ORG_REC,y:cy,h}); ids.push(f.id); cy+=h+14; });
+          if(ids.length) lista.push({espinha:cx+8,ids}); }
+        x+=larguraGrupo(n)+ORG_GX; });
       blocos.set(p.id,{topo:y+LH,colunas:lista}); } };
   let esq=0; orgD.raizes.forEach(r=>{ largura(r); por(r,esq,0); esq+=W.get(r.id)+ORG_GX*2; });
-  return {pos, blocos, soltos:new Map([...partes].map(([k,s])=>[k,s.soltos.map(c=>c.id)]))};
+  return {pos, blocos, rotulos, soltos:new Map([...partes].map(([k,s])=>[k,s.soltos.map(c=>c.id)]))};
 }
 // linhas: filho com equipe desce do traço horizontal; coluna tem uma espinha à esquerda com um traço até cada cartão
 function orgTracos(lista,lay){
@@ -23589,6 +23603,7 @@ function orgRender(){
   const lay=orgDistribuir(alturas); orgPos=lay.pos;
   cards.querySelectorAll('.orgcard').forEach(el=>{ const q=orgPos.get(el.dataset.org); el.style.left=q.x+'px'; el.style.top=q.y+'px'; el.classList.toggle('achou',orgAchados.includes(el.dataset.org)); });
   $('#orgLinks').innerHTML=orgTracos(lista,lay);
+  cards.insertAdjacentHTML('beforeend',lay.rotulos.map(r=>`<div class="orgrot" style="left:${r.x}px;top:${r.y}px;width:${Math.max(ORG_W,r.w)}px">${vEsc(r.t)}</div>`).join(''));
   board.classList.toggle('buscando',!!orgAchados.length);
   orgAplicar();
 }
