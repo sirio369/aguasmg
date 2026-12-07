@@ -6,7 +6,7 @@
 # Uso (Git Bash, na raiz do repositório; antes: android/rastreio/build.sh):
 #   scripts/rastreio/instalar_app.sh                      # todos os celulares conectados
 #   scripts/rastreio/instalar_app.sh ZF525NQQBD           # só um (número de série do "adb devices")
-#   scripts/rastreio/instalar_app.sh --remover-traccar    # e desinstala o Traccar Client e o AutoStart+
+#   scripts/rastreio/instalar_app.sh --remover-antigos    # e desinstala apps de rastreio antigos e o AutoStart+
 #
 # O que fica liberado (o Android não deixa um app se dar isso sozinho; pelo cabo dá):
 #   localização precisa e "o tempo todo", segundo plano sem restrição, fora da otimização de bateria e da
@@ -22,11 +22,11 @@ ADB="$(command -v adb 2>/dev/null || true)"
 for c in "${LOCALAPPDATA:-}/acquahub-adb/platform-tools/adb.exe" "${LOCALAPPDATA:-}/Android/Sdk/platform-tools/adb.exe"; do
   [ -z "$ADB" ] && [ -f "$c" ] && ADB="$c"
 done
-[ -z "$ADB" ] && { echo "adb não encontrado (ver scripts/rastreio/celular.sh)."; exit 2; }
+[ -z "$ADB" ] && { echo "adb não encontrado (ver docs/rastreio_roteiro_celular.md)."; exit 2; }
 [ -f "$APK" ] || { echo "APK não encontrado: rode android/rastreio/build.sh antes."; exit 2; }
 
 REMOVER=0; SER=""
-for a in "$@"; do case "$a" in --remover-traccar) REMOVER=1 ;; -h|--help) sed -n '2,16p' "$0"; exit 0 ;; *) SER="$a" ;; esac; done
+for a in "$@"; do case "$a" in --remover-antigos) REMOVER=1 ;; -h|--help) sed -n '2,16p' "$0"; exit 0 ;; *) SER="$a" ;; esac; done
 
 "$ADB" start-server >/dev/null 2>&1
 SERIAIS="$("$ADB" devices | tail -n +2 | awk '$2=="device"{print $1}')"
@@ -48,6 +48,7 @@ for S in $SERIAIS; do
   [ "$(sh_ settings get secure location_mode)" = 0 ] && echo "  [aviso] a LOCALIZAÇÃO do celular está desligada — ligue nas Configurações"
   [ "$(sh_ settings get global low_power)" = 1 ] && echo "  [aviso] economia de energia LIGADA no celular"
   if [ "$REMOVER" = 1 ]; then
+    # pacotes dos apps usados no começo do piloto
     for q in org.traccar.client com.codedac.autostart; do
       sh_ pm list packages | grep -qx "package:$q" && "$ADB" -s "$S" uninstall $q >/dev/null && echo "  [ ok ] $q desinstalado"
     done

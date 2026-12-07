@@ -86,6 +86,7 @@ public class RastreioService extends Service implements LocationListener {
                 verificarEstado();
                 enviar();
             } catch (Exception e) { Log.e(TAG, "pulso: " + e); }
+            h.removeCallbacks(this); // o envio pode ter reagendado (tempo novo): fica um pulso só
             h.postDelayed(this, intervaloS * 1000L);
         }
     };
@@ -287,7 +288,7 @@ public class RastreioService extends Service implements LocationListener {
     @Override public void onProviderDisabled(String p) { avisarMudanca(); }
     @Override public void onStatusChanged(String p, int s, Bundle b) {}
 
-    /** Monta a posição do pulso (formato JSON do Traccar Client, já aceito pelo rastreio-ingest) e põe na fila. */
+    /** Monta a posição do pulso (JSON que o rastreio-ingest espera) e põe na fila. */
     private void registrar() throws Exception {
         Location l = ultima;
         if (l == null) { Log.w(TAG, "sem posição ainda"); return; }
@@ -382,11 +383,15 @@ public class RastreioService extends Service implements LocationListener {
     private void aplicarConfig(String resp) {
         try {
             int s = new JSONObject(resp).optInt("intervalo_s", intervaloS);
-            if (s >= 15 && s <= 3600 && s != intervaloS) {
+            // 10 s = pesquisa de vazamento em andamento (trajeto aberto no AcquaHub); senão, o tempo do aparelho
+            if (s >= 10 && s <= 3600 && s != intervaloS) {
                 Log.i(TAG, "tempo entre pulsos: " + intervaloS + "s → " + s + "s");
                 intervaloS = s;
                 prefs.edit().putInt("intervalo_s", s).apply();
                 pedirGps();
+                // vale já: reagenda o próximo pulso no tempo novo (antes esperava o pulso agendado no tempo antigo)
+                h.removeCallbacks(pulso);
+                h.postDelayed(pulso, s * 1000L);
             }
         } catch (Exception ignorada) {}
     }
