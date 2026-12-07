@@ -5762,3 +5762,15 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - O parâmetro de 30 dias do Almoxarifado é o de **EPI a vencer**.
 - **Testes (PostgreSQL local, relatórios reais):** com os valores de partida, resultado idêntico antes e depois em `sup_bi_solicitacoes` (2.265), `sup_bi_cotacoes_itens` (1.826), `sup_bi_estoque` (363), `extrato()` (2.780) e `parcelas()` (7.174), nas horas e nas views de ASO/treinamento; alteração, limites, não admin e log conferidos. Mês de contrato e farol iguais à regra anterior (2.190 datas).
 - **Produção (só leitura, 04/12/2026):** as definições substituídas são iguais às do repositório (única diferença: uma linha de comentário em `app_sup_carga_finalizar`). Migração **ainda não aplicada**; aplicar antes do merge.
+
+## 37. Gestão Financeira — Previsão de Pagamento, Econômico e Contas a Pagar como no Custos 3.0 (2026-12-07, sw v562) · `docs/migracao_fin_bi_paginas.sql`
+
+- **Abas na ordem do Power BI:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, **Previsão de Pagamento**, **Econômico**.
+- **Contas a Pagar:** sem previsões (Documento PCT/PPC), como o filtro da página no BI; o 2º cartão voltou a ser "Contas a pagar (pagto/vencto)" (no BI dá o mesmo valor do 1º). Tabela de vencimentos com as colunas do BI. Contas pagas não mudam (vêm do extrato).
+- **Previsão de Pagamento:** a pagar total (com previsões), vencido (Status da parcela = VENCIDA), próximos 7 e 30 dias (Data Status de hoje até hoje + 7/30), barras por mês vencido × a vencer, matriz área › conta, vencimentos com status.
+- **Econômico:** pago + a pagar da Consulta de Parcelas, sem PCT/PPC, **pela data de emissão** (o filtro de período também). Cartões, orçado × econômico por mês, acumulados, matriz N2 › N3 › N4, lançamentos por emissão (Mão de Obra só no total).
+- As matrizes escondem "(sem item de orçamento)", como o filtro de visual do BI (nível não vazio).
+- **Banco:** só `app_fin_bi` muda (a pagar com Status da parcela e Documento; lista nova `eco`). Mão de Obra continua sem credor, título e documento detalhado.
+- **Conferido lado a lado com o Power BI (DAX numa cópia do Custos 3.0 com o cache de 03/12/2026; app com os mesmos 6 arquivos de 03/12, hoje = 07/12/2026), tudo igual ao centavo:** a pagar 33.305.141,61 · sem PCT/PPC 2.639.437,35 · vencido 159.076,31 · próx. 7 dias 256.212,14 · próx. 30 dias 3.021.970,56 · econômico 8.981.270,64 · econômico mês a mês abr/26–dez/26 (out/26 2.572.230,16) · a pagar out/26 97.903,60 · orçado 100.118.168,40 · pago 6.451.944,49 · econômico e a pagar das 5 maiores áreas N3.
+- **A migração precisa ser aplicada** antes do merge (depende de `migracao_fin_bi_motor` e `migracao_fin_bi_telas`).
+

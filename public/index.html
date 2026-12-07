@@ -10897,7 +10897,8 @@ const FINB_P=(()=>{
     return {hoje:d.hoje,atualizado:d.atualizado,cargas:d.cargas||[],plano:pl,
       orc:(d.orc||[]).map(a=>({e:a[0],n4:a[1],d:a[2],v:+a[3]||0,p:P(a[1])})),
       ext:(d.ext||[]).map(a=>({e:a[0],n4:a[1],d:a[2],t:a[3],v:+a[4]||0,tit:a[5],hist:a[6],doc:a[7],conta:a[8],obs:a[9],p:P(a[1])})),
-      apg:(d.apg||[]).map(a=>({e:a[0],n4:a[1],d:a[2],venc:a[3],v:+a[4]||0,tit:a[5],parc:a[6],doc:a[7],cred:a[8],obs:a[9],orig:a[10],pct:a[11],bruto:a[12],p:P(a[1])}))};
+      apg:(d.apg||[]).map(a=>({e:a[0],n4:a[1],d:a[2],venc:a[3],v:+a[4]||0,tit:a[5],parc:a[6],doc:a[7],cred:a[8],obs:a[9],orig:a[10],pct:a[11],bruto:a[12],st:a[13],tdoc:a[14],p:P(a[1])})),
+      eco:(d.eco||[]).map(a=>({e:a[0],n4:a[1],d:FINB_ECO_DATA==='em'?a[3]:a[2],ds:a[2],em:a[3],v:+a[4]||0,sit:a[5],cred:a[6],tit:a[7],parc:a[8],doc:a[9],p:P(a[1])}))};
   }
   // mês de contrato: vira no dia 19; âncora 19/07/2026 (dCalendario do BI)
   function mesContrato(d){ if(!d) return null; const ini=PRM['fin.inicio_contrato']; if(d<ini) return 1; return mesIdx(d)-mesIdx(ini)+2; }
@@ -10909,10 +10910,10 @@ const FINB_P=(()=>{
   }
   const soma=(rows,fn)=>{ let s=0; for(const x of rows) if(!fn||fn(x)) s+=x.v; return s; };
   function medidas(r,f){
-    const O=filtra(r.orc,f), E=filtra(r.ext,f), A=filtra(r.apg,f);
+    const O=filtra(r.orc,f), E=filtra(r.ext,f), A=filtra(r.apg,f), C=filtra(r.eco||[],f);
     const orc=soma(O), saidas=soma(E,x=>x.t==='S'), entradas=soma(E,x=>x.t==='E'), apagar=soma(A);
     const mcHoje=mesContrato(r.hoje);
-    return {O,E,A,orc,saidas,entradas,apagar,saldo:entradas-saidas,saldoFinal:entradas-saidas-apagar,saldoOrc:orc-saidas-apagar,
+    return {O,E,A,C,eco:soma(C),orc,saidas,entradas,apagar,saldo:entradas-saidas,saldoFinal:entradas-saidas-apagar,saldoOrc:orc-saidas-apagar,
       comprometido:orc?(saidas+apagar)/orc:null,diferenca:saidas-orc,pctPago:orc?saidas/orc:null,pagoMes:soma(E,x=>x.t==='S'&&mesContrato(x.d)===mcHoje)};
   }
   // trajetória acumulada por mês de contrato (ignora o filtro de período, como o ALL(dCalendario))
@@ -10925,17 +10926,19 @@ const FINB_P=(()=>{
   function semaforo(o,s){ if(!s) return o?'🟢':''; if(!o) return '🔴'; const q=s/o; return q>PRM['fin.farol_vermelho']/100?'🔴':(q>=PRM['fin.farol_amarelo']/100?'🟡':'🟢'); }
   // árvore de níveis: soma orçado, pago e a pagar em cada nó
   function arvore(m,campos){
-    const raiz={filhos:new Map(),o:0,s:0,a:0};
-    const poe=(x,k)=>{ let no=raiz; no[k]+=x.v; (x.p?campos:campos.slice(0,1)).forEach(c=>{ const nome=x.p?x.p[c]:MO; let f=no.filhos.get(nome); if(!f){ f={nome,filhos:new Map(),o:0,s:0,a:0}; no.filhos.set(nome,f); } no=f; no[k]+=x.v; }); };
-    m.O.forEach(x=>poe(x,'o')); m.E.forEach(x=>{ if(x.t==='S') poe(x,'s'); }); m.A.forEach(x=>poe(x,'a'));
+    const raiz={filhos:new Map(),o:0,s:0,a:0,c:0};
+    const poe=(x,k)=>{ let no=raiz; no[k]+=x.v; (x.p?campos:campos.slice(0,1)).forEach(c=>{ const nome=x.p?x.p[c]:MO; let f=no.filhos.get(nome); if(!f){ f={nome,filhos:new Map(),o:0,s:0,a:0,c:0}; no.filhos.set(nome,f); } no=f; no[k]+=x.v; }); };
+    m.O.forEach(x=>poe(x,'o')); m.E.forEach(x=>{ if(x.t==='S') poe(x,'s'); }); m.A.forEach(x=>poe(x,'a')); (m.C||[]).forEach(x=>poe(x,'c'));
     return raiz;
   }
   // linhas de um nó da árvore (caminho = nomes por nível)
   const noCaminho=(rows,campos,cam)=>rows.filter(x=>cam.every((nome,i)=>(x.p?x.p[campos[i]]:MO)===nome));
   return {prep,mesContrato,mesIdx,filtra,medidas,trajetoria,semaforo,arvore,noCaminho};
 })();
-const FINB_ABAS=[['vg','Visão Geral'],['fc','Fluxo de Caixa'],['cp','Contas a Pagar'],['orx','Orçado × Realizado']];
-const FINB_CAMPOS={conta:['n1','n3','n4j'],gestor:['resp','n3','n4j'],fc:['n2','n3','n4j'],cp:['n3','n4j'],orx:['n2','n3','n4j']};
+const FINB_ABAS=[['vg','Visão Geral'],['orx','Orçado × Realizado'],['fc','Fluxo de Caixa'],['cp','Contas a Pagar'],['prev','Previsão de Pagamento'],['eco','Econômico']];
+// Econômico: filtra e agrupa pela data de emissão, como o Custos 3.0 ('em'; 'ds' = Data Status).
+const FINB_ECO_DATA='em';
+const FINB_CAMPOS={conta:['n1','n3','n4j'],gestor:['resp','n3','n4j'],fc:['n2','n3','n4j'],cp:['n3','n4j'],orx:['n2','n3','n4j'],prev:['n3','n4j'],eco:['n2','n3','n4j']};
 const FINB_EMP={'11':'Águas Integradas','12':'Eficiência Hídrica'};
 let finb={aba:'vg',r:null,det:null,detErro:'',visao:'conta',f:{e:'',resp:'',n3:'',d4:'',de:'',ate:''},ab:new Set(),sel:null,sub:'real'};
 const finbDt=d=>d?spbDia(d):'—';
@@ -10995,6 +10998,21 @@ function finbLancAPagar(rows,id,titulo){
   return (s.temMo?finbAvisoMo('a pagar',s.mo):'')+finbBloco(titulo,id,id,['Vencimento','Empresa','Conta de orçamento','Credor','Documento','Título','Parcela','Origem','Observação do título','Valor'],
     L.map(x=>[x.venc,FINB_EMP[x.e]||x.e,x.p?x.p.n4j:'(sem item de orçamento)',x.cred,x.doc,x.tit,x.parc,x.orig,x.obs,x.v]),['d','','','','','','','','','m'],300);
 }
+function finbVenc(rows,id,titulo,comStatus){
+  const s=finbSepara(rows), L=s.resto.slice().sort((a,b)=>String(a.venc).localeCompare(String(b.venc))), ST={VENCIDA:'Vencida',A_VENCER:'A vencer',PAGA:'Paga'};
+  const cab=['Vencimento'].concat(comStatus?['Status da parcela']:[],['Credor','Título','Parcela','Documento','Conta de orçamento','A pagar']);
+  return (s.temMo?finbAvisoMo('a pagar',s.mo):'')+finbBloco(titulo,id,id,cab,L.map(x=>[x.venc].concat(comStatus?[ST[x.st]||x.st]:[],[x.cred,x.tit,x.parc,x.doc,x.p?x.p.n4j:'(sem item de orçamento)',x.v])),
+    ['d'].concat(comStatus?['']:[],['','','','','','m']),300);
+}
+function finbLinhaK(ks,series){
+  const W=900,H=240,px=64,py=14,n=ks.length, mx=Math.max(1,...series.flatMap(s=>s.v));
+  const X=i=>px+(n>1?i*(W-px-10)/(n-1):0), Y=v=>H-26-(v/mx)*(H-26-py), mi=v=>(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi', passo=Math.max(1,Math.ceil(n/12));
+  let g=''; for(let i=0;i<=4;i++){ const v=mx*i/4; g+=`<line x1="${px}" x2="${W-6}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${px-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${mi(v)}</text>`; }
+  ks.forEach((k,i)=>{ if(i%passo===0) g+=`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="11" fill="var(--mut)">${sbMesL(k)}</text>`; });
+  series.forEach(s=>{ g+=`<polyline points="${s.v.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ')}" fill="none" stroke="${s.cor}" stroke-width="2.5"/>`
+    +s.v.map((v,i)=>`<circle cx="${X(i)}" cy="${Y(v)}" r="5" fill="transparent"><title>${segH(sbMesL(ks[i])+' · '+s.nome+': '+spbBRL(v))}</title></circle>`).join(''); });
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="Valores acumulados por mês">${g}</svg>`+sbLeg(series);
+}
 const finbPct=v=>v==null?'—':spbP1(v);
 const finbC=v=>Math.round(v*100)/100;
 const FINB_PAG={
@@ -11028,16 +11046,44 @@ fc(m){
     L.map(x=>[x.d,FINB_EMP[x.e]||x.e,x.tit,x.hist,x.t==='E'?x.v:null,x.t==='S'?x.v:null]),['d','','','','m','m'],200);
   return h; },
 cp(m){
-  const venc=m.A.filter(x=>x.venc&&x.venc<finb.r.hoje).reduce((s,x)=>s+x.v,0);
-  let h=sbKs([spbK('Contas a pagar',spbBRL(m.apagar),'parcelas em aberto no SIENGE'),spbK('Vencimento já passado',spbBRL(venc),'em aberto com vencimento antes de hoje',venc>0),
+  const A=m.A.filter(x=>x.tdoc!=='PCT'&&x.tdoc!=='PPC'), ap=A.reduce((s,x)=>s+x.v,0);
+  let h=sbKs([spbK('Contas a pagar',spbBRL(ap),'parcelas em aberto no SIENGE, sem previsões (PCT/PPC)'),spbK('Contas a pagar (pagto/vencto)',spbBRL(ap),'pela data de pagamento ou vencimento'),
     spbK('Contas pagas',spbBRL(m.saidas),'saídas das contas monitoradas'),spbK('Pago no mês atual',spbBRL(m.pagoMes),'mês de contrato '+finbMesC(FINB_P.mesContrato(finb.r.hoje)))]);
-  const pm=new Map(); m.A.forEach(x=>{ const k=FINB_P.mesContrato(x.d); if(k!=null) pm.set(k,(pm.get(k)||0)+x.v); });
+  const pm=new Map(); A.forEach(x=>{ const k=FINB_P.mesContrato(x.d); if(k!=null) pm.set(k,(pm.get(k)||0)+x.v); });
   h+=spbBox('A pagar por mês de vencimento (mês de contrato)',spbBarMoney([...pm.entries()].sort((a,b)=>a[0]-b[0]).map(([k,v])=>({k:finbMesC(k),v:[v]})),[{nome:'A pagar',cor:SB_COR[4]}],{max:24}));
-  const campos=FINB_CAMPOS.cp, so={O:[],E:[],A:m.A};
-  const arv=FINB_P.arvore(so,campos);
+  const campos=FINB_CAMPOS.cp, arv=FINB_P.arvore({O:[],E:[],A:A.filter(x=>x.p)},campos);
   h+=spbBox('A pagar por área — toque para filtrar os vencimentos',finbMatriz(arv,[['A pagar',x=>spbBRL(x.a)]]),finbMatrizExcel('fin_cp_matriz','a_pagar_por_area',arv,['A pagar'],[x=>finbC(x.a)]));
   const sel=finbSel();
-  h+=finbLancAPagar(sel?FINB_P.noCaminho(m.A,campos,sel.cam):m.A,'fin_venc',sel?'Próximos vencimentos — '+segH(sel.cam[sel.cam.length-1]):'Próximos vencimentos');
+  h+=finbVenc(sel?FINB_P.noCaminho(A,campos,sel.cam):A,'fin_venc',sel?'Próximos vencimentos — '+segH(sel.cam[sel.cam.length-1]):'Próximos vencimentos',false);
+  return h; },
+prev(m){
+  const hoje=finb.r.hoje, mais=n=>{ const d=new Date(hoje+'T12:00:00Z'); d.setUTCDate(d.getUTCDate()+n); return d.toISOString().slice(0,10); };
+  const so=(L,fn)=>L.reduce((s,x)=>s+(fn(x)?x.v:0),0), d7=mais(7), d30=mais(30);
+  let h=sbKs([spbK('Contas a pagar',spbBRL(m.apagar),'parcelas em aberto no SIENGE'),spbK('A pagar vencido',spbBRL(so(m.A,x=>x.st==='VENCIDA')),'status da parcela = vencida',1),
+    spbK('A pagar próx. 7 dias',spbBRL(so(m.A,x=>x.d&&x.d>=hoje&&x.d<=d7)),'de hoje até '+spbDia(d7)),spbK('A pagar próx. 30 dias',spbBRL(so(m.A,x=>x.d&&x.d>=hoje&&x.d<=d30)),'de hoje até '+spbDia(d30))]);
+  const ks=[...new Set(m.A.map(x=>String(x.d||'').slice(0,7)).filter(Boolean))].sort(), por=(k,st)=>Math.round(so(m.A,x=>String(x.d).startsWith(k)&&x.st===st));
+  h+='<div class="sbbox sbfull"><div class="sbt"><span>A pagar por mês de vencimento</span></div>'+(ks.length?sbColChart(ks,[{nome:'Vencido',cor:SB_COR[3],v:ks.map(k=>por(k,'VENCIDA'))},{nome:'A vencer',cor:SB_COR[4],v:ks.map(k=>por(k,'A_VENCER'))}],null,{stack:true}):'<p class="sbvz">Sem dados no filtro.</p>')+'</div>';
+  const campos=FINB_CAMPOS.prev, arv=FINB_P.arvore({O:[],E:[],A:m.A.filter(x=>x.p)},campos);
+  h+=spbBox('A pagar por área — toque para filtrar os vencimentos',finbMatriz(arv,[['A pagar',x=>spbBRL(x.a)]]),finbMatrizExcel('fin_prev_matriz','a_pagar_por_area',arv,['A pagar'],[x=>finbC(x.a)]));
+  const sel=finbSel();
+  h+=finbVenc(sel?FINB_P.noCaminho(m.A,campos,sel.cam):m.A,'fin_prev',sel?'Próximos vencimentos — '+segH(sel.cam[sel.cam.length-1]):'Próximos vencimentos',true);
+  return h; },
+eco(m){
+  const dif=m.eco-m.orc, pct=m.orc?m.eco/m.orc:null;
+  let h=sbKs([spbK('Orçado',spbBRL(m.orc),'no filtro'),spbK('Econômico',spbBRL(m.eco),'pago + a pagar, sem previsões (PCT/PPC)'),spbK('Dif. econômico',spbBRL(dif),'econômico − orçado',dif>0),spbK('% econômico',pct==null?'—':spbP1(pct),'do orçado')]);
+  const f2=Object.assign({},finb.f,{de:''}), O=FINB_P.filtra(finb.r.orc,f2), C=FINB_P.filtra(finb.r.eco||[],f2), mes=x=>String(x.d||'').slice(0,7);
+  const mo=new Map(), mc=new Map(); O.forEach(x=>{ const k=mes(x); if(k) mo.set(k,(mo.get(k)||0)+x.v); }); C.forEach(x=>{ const k=mes(x); if(k) mc.set(k,(mc.get(k)||0)+x.v); });
+  const todos=[...new Set([...mo.keys(),...mc.keys()])].sort(); let ao=0, ac=0; const acu=new Map(); todos.forEach(k=>{ ao+=mo.get(k)||0; ac+=mc.get(k)||0; acu.set(k,[ao,ac]); });
+  const ks=todos.filter(k=>!finb.f.de||k>=finb.f.de.slice(0,7));
+  h+='<div class="sbbox sbfull"><div class="sbt"><span>Orçado × econômico por mês</span></div>'+(ks.length?sbColChart(ks,[{nome:'Orçado',cor:SB_COR[0],v:ks.map(k=>Math.round(mo.get(k)||0))},{nome:'Econômico',cor:SB_COR[1],v:ks.map(k=>Math.round(mc.get(k)||0))}],null):'<p class="sbvz">Sem dados no filtro.</p>')+'</div>';
+  h+='<div class="sbbox sbfull"><div class="sbt"><span>Acumulado: orçado × econômico</span></div>'+(ks.length?finbLinhaK(ks,[{nome:'Orçado acumulado',cor:SB_COR[0],v:ks.map(k=>acu.get(k)[0])},{nome:'Econômico acumulado',cor:SB_COR[1],v:ks.map(k=>acu.get(k)[1])}]):'<p class="sbvz">Sem dados no filtro.</p>')+'</div>';
+  const campos=FINB_CAMPOS.eco, arv=FINB_P.arvore({O:m.O.filter(x=>x.p),E:[],A:[],C:m.C.filter(x=>x.p)},campos);
+  h+=spbBox('Econômico por área — toque para filtrar os lançamentos',finbMatriz(arv,[['Orçado',x=>spbBRL(x.o)],['Econômico',x=>spbBRL(x.c)],['Dif. econômico',x=>spbBRL(x.c-x.o)],['% econômico',x=>finbPct(x.o?x.c/x.o:null)]]),
+    finbMatrizExcel('fin_eco_matriz','economico_por_area',arv,['Orçado','Econômico','Dif. econômico'],[x=>finbC(x.o),x=>finbC(x.c),x=>finbC(x.c-x.o)]));
+  const sel=finbSel(), L=(sel?FINB_P.noCaminho(m.C,campos,sel.cam):m.C).filter(x=>x.v);
+  const s=finbSepara(L), T=s.resto.slice().sort((a,b)=>String(b.em||'').localeCompare(String(a.em||'')));
+  h+=(s.temMo?finbAvisoMo('econômico',s.mo):'')+finbBloco('Lançamentos por data de emissão (pago + a pagar, sem previsões PCT/PPC)'+(sel?' — '+segH(sel.cam[sel.cam.length-1]):''),'fin_eco_lanc','economico_lancamentos',
+    ['Data emissão','Situação','Credor','Título','Parcela','Documento','Conta de orçamento','Econômico'],T.map(x=>[x.em,x.sit,x.cred,x.tit,x.parc,x.doc,x.p?x.p.n4j:'(sem item de orçamento)',x.v]),['d','','','','','','','m'],300);
   return h; },
 orx(m){
   let h=sbKs([spbK('Orçado',spbBRL(m.orc),'no filtro'),spbK('Realizado (saídas)',spbBRL(m.saidas),m.pctPago==null?'':spbP1(m.pctPago)+' do orçado'),spbK('Diferença (realizado − orçado)',spbBRL(m.diferenca),'positivo = gastou acima do orçado',m.diferenca>0)]);
