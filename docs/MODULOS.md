@@ -5742,3 +5742,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 ### Qualidade · Aprovações: filtros (2026-12-02, sw v558)
 
 - Dois filtros no topo da fila: **tipo de documento** (lista os documentos presentes na fila) e **consórcio** (Betim/ZA0200, Contagem/ZA1004). Filtram no aparelho, sem SQL; mostram "x de y".
+
+### Organograma por consórcio e área (2026-12-02, sw v559)
+
+- Abaixo de cada supervisor, quem não tem equipe é agrupado por **consórcio (ZA0200 / ZA1004)** e, dentro dele, por **área** (VRP, reparo, pesquisa, DMC...), cada grupo com título e quantidade. Sem SQL.
