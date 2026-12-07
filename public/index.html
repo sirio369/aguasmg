@@ -4255,6 +4255,7 @@ function pjHub(){
   const pi=$('#pjIndicadores'); if(pi) pi.onclick=()=>window.open('https://indicadores-aguas-mg-v2.vercel.app/#resumo','_blank','noopener');
 }
 // ---------- QUALIDADE · APROVAÇÕES (fila do pipeline: app_proj_fila('qual')) ----------
+let pjQualFDoc='', pjQualFCons='';   // filtros da fila (tipo de documento e consórcio)
 let pjQualLeg=false;   // mostrar também as pendências do legado (o que faltou antes da obra nas já liberadas)
 async function pjQualInit(){ if(!pjPodeQual()){ toast('Acesso restrito à Qualidade'); irPara('projetos'); return; }
   const b=$('#pjQual'); if(b) b.innerHTML='<p class="sub">Carregando…</p>';
@@ -4262,7 +4263,10 @@ async function pjQualInit(){ if(!pjPodeQual()){ toast('Acesso restrito à Qualid
   catch(e){ if(b) b.innerHTML='<p class="sub">Erro ao carregar: '+(e.message||e)+'</p>'; return; }
   pjQualRender(r.data||{});
 }
-function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const itens=d.itens||[], desl=d.desligados||[];
+function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const todos=d.itens||[], desl=d.desligados||[];
+  const docs=[...new Set(todos.map(x=>x.nome).filter(Boolean))].sort((a,c)=>a.localeCompare(c,'pt-BR'));
+  if(pjQualFDoc&&!docs.includes(pjQualFDoc)) pjQualFDoc='';
+  const itens=todos.filter(x=>(!pjQualFDoc||x.nome===pjQualFDoc)&&(!pjQualFCons||x.consorcio===pjQualFCons));
   const ivId=x=>(x.kind==='ponto'?'pt':'ln')+x.gid, tn=x=>{ const t=Object.keys(PJ_PTIPO).find(k=>PJ_PTIPO[k]===x.tipo); return t?PJ_TIPOS[t].n:x.tipo; };
   const card=x=>{ const ap=x.natureza==='aprovacao', f=x.faixa;
     const abrir=x.doc&&x.doc.path?`<button class="btn ghost pjmini" data-qopen="${x.doc.path}">👁 Abrir${x.doc.folha?' ('+x.doc.folha+')':''}</button>`:(x.link?`<a class="btn ghost pjmini" href="${x.link}" target="_blank" rel="noopener">🔗 Abrir vistoria</a>`:'');
@@ -4270,14 +4274,16 @@ function pjQualRender(d){ const b=$('#pjQual'); if(!b) return; const itens=d.ite
       <h3>${x.nome}</h3><div class="pjmono">${x.id||x.projeto||'#'+x.gid}${x.projeto&&x.id?' · '+x.projeto:''}</div>
       ${x.comentario?`<div class="pjet-b">💬 ${x.comentario}</div>`:''}${x.pend_legado?'<div class="pjchips"><span class="pjtag off">pendência do legado</span></div>':''}
       <div class="pjet-a">${abrir}${ap&&x.status==='aguardando'?`<button class="btn pjmini" data-qaval="${x.kind}|${x.gid}|${x.chave}" data-ok="1">✔ Aprovar</button><button class="btn ghost pjmini bad" data-qaval="${x.kind}|${x.gid}|${x.chave}" data-ok="0">✖ Reprovar</button>`:''}<button class="btn ghost pjmini" data-qiv="${ivId(x)}">${ap?'Intervenção ›':'Anexar na intervenção ›'}</button></div></div>`; };
-  const nLeg=itens.filter(x=>x.pend_legado).length;
-  b.innerHTML=`<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px"><input type="checkbox" id="pjQualLeg" ${pjQualLeg?'checked':''} style="width:auto"> Mostrar também as pendências do legado${pjQualLeg?' ('+nLeg+')':''}</label>
-    ${itens.length?itens.map(card).join(''):'<p class="sub">Nada aguardando a Qualidade. 🎉</p>'}
+  const nLeg=itens.filter(x=>x.pend_legado).length, filtrando=!!(pjQualFDoc||pjQualFCons);
+  b.innerHTML=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px"><select id="pjQualFDoc" style="flex:2 1 180px"><option value="">Todos os documentos</option>${docs.map(n=>`<option value="${vEsc(n)}" ${n===pjQualFDoc?'selected':''}>${vEsc(n)}</option>`).join('')}</select><select id="pjQualFCons" style="flex:1 1 130px"><option value="">Todos os consórcios</option><option value="ZA0200" ${pjQualFCons==='ZA0200'?'selected':''}>Betim (ZA0200)</option><option value="ZA1004" ${pjQualFCons==='ZA1004'?'selected':''}>Contagem (ZA1004)</option></select></div>
+    ${filtrando?`<p class="sub" style="margin:0 0 8px">Mostrando ${itens.length} de ${todos.length}</p>`:''}<label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 12px"><input type="checkbox" id="pjQualLeg" ${pjQualLeg?'checked':''} style="width:auto"> Mostrar também as pendências do legado${pjQualLeg?' ('+nLeg+')':''}</label>
+    ${itens.length?itens.map(card).join(''):(filtrando?'<p class="sub">Nada com esses filtros.</p>':'<p class="sub">Nada aguardando a Qualidade. 🎉</p>')}
     ${desl.length?`<div class="sec" style="margin-top:18px">Documentos tirados do escopo pela Engenharia</div>`+desl.map(x=>`<div class="pjqcard"><span class="pjmono">${tn(x)} · ${x.id||x.projeto||'#'+x.gid}</span><h3>${x.nome}</h3><div class="pjet-b">“${x.justificativa}” — ${x.por||'—'}${x.em?' · '+pjFmtDH(x.em):''}</div></div>`).join(''):''}
     <button class="btn ghost" id="pjQualEns" style="margin-top:12px">🧪 Ensaios de reaterro</button>`;
+  const fd=$('#pjQualFDoc'), fc=$('#pjQualFCons'); if(fd) fd.onchange=()=>{ pjQualFDoc=fd.value; pjQualRender(d); }; if(fc) fc.onchange=()=>{ pjQualFCons=fc.value; pjQualRender(d); };
   const lg=$('#pjQualLeg'); if(lg) lg.onchange=()=>{ pjQualLeg=lg.checked; pjQualInit(); };
   b.querySelectorAll('[data-qopen]').forEach(x=>x.onclick=()=>{ try{ window.open(SBASE+x.dataset.qopen,'_blank'); }catch(_){} });
-  b.querySelectorAll('[data-qaval]').forEach(x=>x.onclick=()=>{ const [k,g,ch]=x.dataset.qaval.split('|'), it=itens.find(i=>i.kind===k&&String(i.gid)===g&&i.chave===ch);
+  b.querySelectorAll('[data-qaval]').forEach(x=>x.onclick=()=>{ const [k,g,ch]=x.dataset.qaval.split('|'), it=todos.find(i=>i.kind===k&&String(i.gid)===g&&i.chave===ch);
     pjAvaliarModal(k,+g,ch,((it&&it.nome)||'')+(it&&it.id?' · '+it.id:''),x.dataset.ok==='1',()=>{ pjLoaded=false; pjQualInit(); }); });
   b.querySelectorAll('[data-qiv]').forEach(x=>x.onclick=async()=>{ await pjLoad(); pjOpen(x.dataset.qiv); });
   const en=$('#pjQualEns'); if(en) en.onclick=()=>irPara('pavqual');
