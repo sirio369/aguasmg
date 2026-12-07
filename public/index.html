@@ -11791,9 +11791,9 @@ async function frtcEnviar(it,tipo){
 }
 // ----- BI -----
 const FRT_ABAS=[['res','Resumo'],['orc','Orçado × Realizado'],['frota','Frota'],['comb','Combustível'],['qual','Qualidade dos Dados']];
-const FRT_FILT={res:['cons','grupo','mes'],orc:['cons','grupo','item','area','mes'],frota:['cons','fonte','item','locador','sit'],comb:['cons','combu','placa','posto','mes'],qual:['fonte','cons','sitdp']};
+const FRT_FILT={res:['cons','grupo','mes'],orc:['cons','grupo','item','area','mes'],frota:['cons','fonte','item','locador','sit'],comb:['cons','combu','placa','posto','mes'],qual:['fonte','cons','sitdp'],det:['cons','grupo','mes']};
 const FRT_FL={cons:'Consórcio',grupo:'Grupo',item:'Item do orçamento',area:'Área',mes:'Mês',fonte:'Fonte',locador:'Locador',sit:'Situação hoje',combu:'Combustível',placa:'Placa',posto:'Posto',sitdp:'Situação do de-para'};
-let frt={aba:'res',r:null,atual:'',f:{cons:'',grupo:'',item:'',area:'',mes:'',fonte:'',locador:'',sit:'',combu:'',placa:'',posto:'',sitdp:''},exp:{}};
+let frt={aba:'res',det:null,r:null,atual:'',f:{cons:'',grupo:'',item:'',area:'',mes:'',fonte:'',locador:'',sit:'',combu:'',placa:'',posto:'',sitdp:''},exp:{}};
 const frtYM=d=>String(d).slice(0,7), frtM1=ym=>ym+'-01';
 const frtFimMes=ym=>{ const [y,m]=ym.split('-').map(Number); const d=new Date(Date.UTC(y,m,0)); return d.toISOString().slice(0,10); };
 const frtAddM=(ym,n)=>{ const [y,m]=ym.split('-').map(Number); const d=new Date(Date.UTC(y,m-1+n,1)); return d.toISOString().slice(0,7); };
@@ -11845,9 +11845,9 @@ orc(){ const I=frtItens(), O=frtOrc(), ref=frtRef(), at=ref.futuro?null:frtAtivo
   [...ar].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR')).forEach(k=>{ const Ia=I.filter(x=>x['Área']===k), Oa=O.filter(x=>x['Área']===k), a=ref.futuro?null:frtAtivosEm(Ia,ref.data).length, o=frtOrcMes(Oa,ref.mes), open=!!frt.exp[k];
     t+=`<tr class="sbtot spbexp" data-frtk="${segH(k)}" style="cursor:pointer"><td>${open?'▾':'▸'} ${segH(k)}</td>${cel(a,o)}</tr>`;
     if(open) [...new Set([...Ia.map(x=>x['Item do orçamento']),...Oa.map(x=>x['Item do orçamento'])])].sort().forEach(it=>{ const a2=ref.futuro?null:frtAtivosEm(Ia.filter(x=>x['Item do orçamento']===it),ref.data).length, o2=frtOrcMes(Oa.filter(x=>x['Item do orçamento']===it),ref.mes);
-      t+=`<tr><td style="padding-left:24px">${segH(it)}</td>${cel(a2,o2)}</tr>`; }); });
+      t+=`<tr class="frtdet" data-frti="${segH(it)}" data-frtar="${segH(k)}" style="cursor:pointer" title="Abrir o detalhe do item"><td style="padding-left:24px">${segH(it)} ›</td>${cel(a2,o2)}</tr>`; }); });
   t+=`<tr class="sbtot"><td>Total</td>${cel(at,orc)}</tr></table></div>`;
-  h+=spbBox('Por área e item (clique na área para abrir)',t);
+  h+=spbBox('Por área e item (clique na área para abrir; no item, para o detalhe)',t);
   const mm=frt.r.janela.map(m=>{ const d=frtFimMes(m)<frt.r.hoje?frtFimMes(m):frt.r.hoje, a=frtM1(m)>frt.r.hoje?null:frtAtivosEm(I,d).length, o=frtOrcMes(O,m); return {Mês:sbMesL(m),o,a,d:a==null?null:a-o,ad:o&&a!=null?a/o:null}; });
   const cols=[['Mês','Mês'],['Orçado','o','i'],['Ativos','a','i'],['Diferença','d','i'],['Aderência',x=>x.ad==null?null:spbP1(x.ad),'t']];
   h+=spbBox('Mês a mês (−'+PRM['frota.meses_atras']+' a +'+PRM['frota.meses_frente']+' meses)',spbTab(mm,cols,60).replace(/<td>(-?[\d.,]+%)<\/td>/g,'<td class="n">$1</td>'),spbExp('mesames','orcado_x_realizado_mes',mm,cols));
@@ -11874,12 +11874,22 @@ comb(){ const A=frtAbast(), V=A.reduce((s,x)=>s+(+x['Valor Total']||0),0), Lt=A.
   const cols=[['Data','Data','d'],['Placa','Placa'],['Motorista','Motorista'],['Consórcio','Consórcio'],['Combustível','Combustível'],['Litros','Litros','n'],['R$/litro','R$/Litro','m'],['Valor total','Valor Total','m'],['Posto','Posto'],['Alerta','Alerta']];
   h+=spbBox('Abastecimentos (mais recentes primeiro)',spbTab(R,cols),spbExp('abast','abastecimentos',R,cols));
   return h; },
+det(){ const d=frt.det; if(!d) return '<p class="sbvz">Escolha um item em Orçado × Realizado.</p>';
+  const so=x=>x['Item do orçamento']===d.item&&(!d.area||x['Área']===d.area), I=frtItens().filter(so), O=frtOrc().filter(so), ref=frtRef(), at=ref.futuro?null:frtAtivosEm(I,ref.data).length, orc=frtOrcMes(O,ref.mes), dif=at==null?null:at-orc;
+  let h='<p class="sub" style="margin:0 0 10px"><button type="button" class="sbclr" id="frtVolta">‹ Voltar</button> <b>'+segH(d.item)+'</b>'+(d.area?' · '+segH(d.area):'')+' · mês de referência: '+segH(sbMesL(ref.mes))+' · posição em '+spbDia(ref.data)+'</p>';
+  h+=sbKs([spbK('Orçado (mês ref.)',spbI(orc)),spbK('Ativos',at==null?'—':spbI(at)),spbK('Diferença',frtSign(dif),'ativos − orçado',dif>0)]);
+  const ks=frt.r.janela, ser=[{nome:'Orçado',cor:SB_COR[0],v:ks.map(m=>frtOrcMes(O,m))},{nome:'Ativos',cor:SB_COR[1],v:ks.map(m=>frtM1(m)>frt.r.hoje?null:frtAtivosEm(I,frtFimMes(m)<frt.r.hoje?frtFimMes(m):frt.r.hoje).length)}];
+  h+=spbBox('Orçado × ativos por mês',sbColChart(ks,ser).replace(/<rect class="sbhit"[^>]*>.*?<\/rect>/g,'').replace(/<p class="sbdica">.*?<\/p>/,''));
+  const R=I.slice().sort((a,b)=>String(b['Data Mobilização']||'').localeCompare(String(a['Data Mobilização']||'')));
+  const cols=[['ID','ID'],['Descrição','Descrição'],['Consórcio','Consórcio'],['Locador','Locador'],['Colaborador','Colaborador'],['Data mobilização','Data Mobilização','d'],['Data desmobilização','Data Desmobilização','d'],['Situação hoje','Situação Hoje']];
+  h+=spbBox('Veículos / equipamentos do item',spbTab(R,cols),spbExp('frtdet','frota_detalhe_item',R,cols));
+  return h; },
 qual(){ const f=frt.f; let I=frt.r.itens; if(f.fonte) I=I.filter(x=>x['Fonte']===f.fonte); if(f.cons) I=I.filter(x=>x['Consórcio']===f.cons);
   let D=frt.r.depara; if(f.fonte) D=D.filter(x=>x['Fonte']===f.fonte); if(f.sitdp) D=D.filter(x=>x['Situação do de-para']===f.sitdp);
   const pend=I.filter(x=>x['Pendências']&&x['Situação Hoje']!=='Desmobilizado');
   let h=sbKs([spbK('Itens na base',spbI(I.length)),spbK('Itens com pendência',spbI(pend.length),'sem desmobilizados',1),spbK('Itens sem de-para',spbI(spbCnt(I,x=>x['Item do orçamento']==='(sem de-para)')),'',1),spbK('De-para a confirmar',spbI(spbCnt(D,x=>x['Situação do de-para']==='A confirmar')),'',1)]);
   const cnt=new Map(); frt.r.itens.forEach(x=>{ const k=x['Fonte']+'|'+x['Item do orçamento']; cnt.set(k,(cnt.get(k)||0)+1); });
-  const D2=D.map(x=>({...x,n:frt.r.itens.filter(i=>i['Fonte']===x['Fonte']&&i['Item do orçamento']===x['Item do orçamento']).length}));
+  const up=s=>String(s==null?'':s).trim().replace(/\s+/g,' ').toUpperCase(), D2=D.map(x=>({...x,n:frt.r.itens.filter(i=>i['Fonte']===x['Fonte']&&up(i['Descrição'])===up(x['Descrição na planilha'])).length}));
   const c1=[['Fonte','Fonte'],['Descrição na planilha','Descrição na planilha'],['Item do orçamento','Item do orçamento'],['Situação do de-para','Situação do de-para'],['Itens','n','i'],['Observação','Observação']];
   h+=spbBox('De-para: descrição do cadastro → item do orçamento (edite no De_Para_Equipamentos.xlsx e recarregue)',spbTab(D2,c1),spbExp('depara','depara',D2,c1));
   const c2=[['Fonte','Fonte'],['ID','ID'],['Descrição','Descrição'],['Consórcio','Consórcio'],['Data mobilização','Data Mobilização','d'],['Situação hoje','Situação Hoje'],['Pendências','Pendências']];
@@ -11900,7 +11910,9 @@ function frtFiltros(){ const box=$('#frtFil'); if(!box||!frt.r) return; const ne
 function frtRender(){ const v=$('#frtView'); if(!v||!frt.r) return;
   v.innerHTML='<div class="sbgrid">'+((frt.r.itens.length||frt.r.orc.length||frt.r.abast.length)?FRT_PAG[frt.aba]():'<p class="sbvz">Nada carregado ainda — use Auxiliar › Planejamento › Carga dos BIs para enviar os arquivos de apoio.</p>')+'</div>';
   v.querySelectorAll('[data-spbx]').forEach(b=>b.onclick=()=>spbExpDo(b.dataset.spbx));
-  v.querySelectorAll('.spbexp[data-frtk]').forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.frtk; frt.exp[k]=!frt.exp[k]; frtRender(); }); }
+  v.querySelectorAll('.spbexp[data-frtk]').forEach(tr=>tr.onclick=()=>{ const k=tr.dataset.frtk; frt.exp[k]=!frt.exp[k]; frtRender(); });
+  v.querySelectorAll('.frtdet').forEach(tr=>tr.onclick=()=>{ frt.det={item:tr.dataset.frti,area:tr.dataset.frtar,de:frt.aba}; frt.aba='det'; frtNav(); frtFiltros(); frtRender(); window.scrollTo(0,0); });
+  const vb=$('#frtVolta'); if(vb) vb.onclick=()=>{ frt.aba=(frt.det&&frt.det.de)||'orc'; frtNav(); frtFiltros(); frtRender(); }; }
 async function frtCarregarBI(){ const v=$('#frtView'); v.innerHTML='<p class="sbvz">Carregando…</p>';
   try{ const {data,error}=await sb.rpc('app_frota_bi'); if(error) throw error; frt.r=frtPrep(data||{hoje:new Date().toISOString().slice(0,10),itens:[],orc:[],areas:[],depara:[],grupos:[],abast:[],cargas:[]}); }
   catch(e){ v.innerHTML='<div class="banner bad">Não foi possível carregar a Gestão de Frotas: '+segH(e.message||e)+'</div>'; return; }
@@ -12051,7 +12063,7 @@ async function hccEnviar(it,tipo){
   }
 }
 // ----- BI -----
-const HC_ABAS=[['vg','Visão Geral'],['pes','Pessoas'],['rot','Rotatividade'],['hor','Horas (ponto)'],['qual','Qualidade dos Dados']];
+const HC_ABAS=[['vg','Visão Geral'],['pes','Pessoas'],['pon','Ponto'],['rot','Rotatividade'],['hor','Horas (ponto)'],['qual','Qualidade dos Dados']];
 const HC_FILT={vg:['emp','cat','area','cargo','lid','mes'],pes:['emp','cat','area','cargo','lid'],rot:['emp','cat','area','cargo','lid','mes'],qual:['emp']};
 const HC_FL={emp:'Empresa',cat:'Categoria',area:'Área',cargo:'Cargo',lid:'Liderança',mes:'Mês de referência'};
 const HC_AI='ÁGUAS INTEGRADAS', HC_EH='EFICIÊNCIA HÍDRICA';
@@ -12118,6 +12130,32 @@ function hcBarDiff(rows,max=15){ if(!rows.length) return '<p class="sbvz">Sem di
     return `<div class="sbhb" title="${segH(r.k+': '+hcSign(r.v))}"><span class="l">${segH(r.k)}</span><span class="t"><span style="position:relative;display:block;height:14px;background:var(--bg);border-radius:4px"><i style="position:absolute;top:0;bottom:0;${r.v>=0?'left':'right'}:50%;width:${w}%;background:${cor}"></i><b style="position:absolute;left:50%;top:-1px;bottom:-1px;width:1px;background:var(--mut)"></b></span></span><span class="v">${hcSign(r.v)}</span></div>`; }).join('')
     +(rows.length>max?`<p class="sub" style="font-size:11px">Mostrando ${max} de ${rows.length}.</p>`:'')+'<p class="sbnota">Vermelho = faltam pessoas (orçado acima do realizado) · azul = realizado acima do orçado.</p>'; }
 const hcPor=(rows,fn)=>{ const g=new Map(); rows.forEach(x=>{ const k=fn(x)||'(em branco)'; g.set(k,(g.get(k)||0)+1); }); return [...g.entries()].map(([k,n])=>({k,v:[n]})).sort((a,b)=>b.v[0]-a.v[0]); };
+// Matriz do Headcount v4 (Visão Geral): Categoria › Área › Cargo, sempre no mês atual (Orçado/Realizado Mês Atual) e no pico do orçamento.
+// Aderência % Mês Atual = realizado ÷ orçado · Gap até Mês Atual = orçado − realizado · Aderência % Pico = realizado do mês atual ÷ pico · Gap até Pico = pico − realizado.
+function hcMatriz(F){ const hm=hc.r.hm, G=new Map();
+  const add=(cat,ca,cg)=>{ if(!cat||!ca||!cg) return; const k=cat+'|'+ca+'|'+hcK(cg); if(!G.has(k)) G.set(k,{cat,ca,cg}); };
+  hc.r.O.forEach(o=>add(o.cat,o.c,o.f)); hc.r.C.forEach(c=>add(c.cat,c.ca,c.cg));
+  const med=f=>{ const o=hcOrc(f,hm), r=hcReal(f,hm), p=hcPico(f).v; return {o,r,p}; };
+  const vis=v=>v.o||v.r||v.p;
+  const cel=v=>`<td class="n">${hcN1(v.o)}</td><td class="n">${spbI(v.r)}</td><td class="n">${v.o?spbP1(v.r/v.o):'—'}</td><td class="n">${hcSign(v.o-v.r)}</td><td class="n">${hcN1(v.p)}</td><td class="n">${v.p?spbP1(v.r/v.p):'—'}</td><td class="n">${hcSign(v.p-v.r)}</td>`;
+  const cor=v=>{ const a=v.o?v.r/v.o:null; return a==null?'':a<0.5?' style="background:#fde8e8"':a<0.8?' style="background:#fff4d6"':' style="background:#e6f4ea"'; };
+  let rows='', n=0;
+  for(const cat of ['Direto','Indireto']){ if(F.cat&&F.cat!==cat) continue; const fc={...F,cat}, vc=med(fc); if(!vis(vc)) continue; const kc='c'+(n++);
+    rows+=`<tr class="hcmx1" data-hcmx="${kc}"><td><b>▸ ${segH(cat)}</b></td>${cel(vc)}</tr>`;
+    const ars=hc.r.areas.filter(a=>(!F.area||a.ca===F.area)&&[...G.values()].some(g=>g.cat===cat&&g.ca===a.ca));
+    for(const a of ars){ const fa={...fc,area:a.ca}, va=med(fa); if(!vis(va)) continue; const ka='a'+(n++);
+      rows+=`<tr class="hcmx2" data-hcpai="${kc}" data-hcmx="${ka}" style="display:none"><td style="padding-left:18px">▸ ${segH(a.a)}</td>${cel(va)}</tr>`;
+      const cgs=[...G.values()].filter(g=>g.cat===cat&&g.ca===a.ca&&(!F.cargo||hcK(g.cg)===hcK(F.cargo))).map(g=>g.cg).sort((x,y)=>x.localeCompare(y,'pt-BR'));
+      for(const cg of cgs){ const v=med({...fa,cargo:cg}); if(!vis(v)) continue;
+        rows+=`<tr data-hcpai="${ka}" style="display:none"><td style="padding-left:36px">${segH(cg)}</td>${cel(v)}</tr>`; } } }
+  const vt=med(F), rcat=['Direto','Indireto'].filter(c=>!F.cat||F.cat===c).reduce((s,c)=>s+hcReal({...F,cat:c},hm),0), rsem=F.cat?0:vt.r-rcat;
+  // contratado em área sem categoria (fora das áreas do orçamento): o Power BI mostra numa linha em branco, só com realizado
+  if(rsem>0) rows+=`<tr><td><i>(sem categoria: área fora do orçamento)</i></td>${cel({o:0,r:rsem,p:0})}</tr>`;
+  return spbBox('Por categoria, área e cargo — clique para abrir os níveis',rows?'<div class="sbtw"><table class="sgtab hcmx"><tr><th>Categoria › Área › Cargo</th><th class="n">Orçado (mês atual)</th><th class="n">Realizado (mês atual)</th><th class="n">Aderência</th><th class="n">Gap</th><th class="n">Pico orçado</th><th class="n">Aderência ao pico</th><th class="n">Gap até o pico</th></tr>'+rows+`<tr class="sbtot"><td>Total</td>${cel(vt)}</tr></table></div><p class="sbnota">Mês atual: ${segH(sbMesL(hm))} (não muda com o mês de referência, como no Power BI) · gap positivo = faltam pessoas.</p>`:'<p class="sbvz">Sem orçamento nem contratados no filtro.</p>'); }
+function hcMatrizEventos(v){ v.querySelectorAll('[data-hcmx]').forEach(tr=>{ tr.style.cursor='pointer'; tr.onclick=()=>{ const k=tr.dataset.hcmx, filhos=v.querySelectorAll(`[data-hcpai="${k}"]`), abrir=[...filhos].some(f=>f.style.display==='none');
+  const fechar=kk=>v.querySelectorAll(`[data-hcpai="${kk}"]`).forEach(f=>{ f.style.display='none'; if(f.dataset.hcmx){ fechar(f.dataset.hcmx); f.firstElementChild.innerHTML=f.firstElementChild.innerHTML.replace('▾','▸'); } });
+  if(abrir) filhos.forEach(f=>f.style.display=''); else fechar(k);
+  const td=tr.firstElementChild; td.innerHTML=abrir?td.innerHTML.replace('▸','▾'):td.innerHTML.replace('▾','▸'); }; }); }
 const HC_PAG={
 vg(){ const F=hcFiltroF(), ref=hcRef(), hm=hc.r.hm, ym=ref.ym, orc=hcOrc(F,ym), real=ref.futuro?null:hcReal(F,ym), gap=real==null?null:orc-real, pico=hcPico(F), realHoje=hcReal(F,hm);
   let h='<p class="sub" style="margin:0 0 10px">Mês de referência: '+segH(sbMesL(ym))+(ref.futuro?' (futuro: sem realizado)':'')+' · realizado = quem está na empresa no último dia do mês</p>'
@@ -12137,6 +12175,7 @@ vg(){ const F=hcFiltroF(), ref=hcRef(), hm=hc.r.hm, ym=ref.ym, orc=hcOrc(F,ym), 
   const cel=(o,r)=>`<td class="n">${hcN1(o)}</td><td class="n">${r==null?'—':spbI(r)}</td><td class="n">${r==null?'—':hcSign(o-r)}</td><td class="n">${o&&r!=null?spbP1(r/o):'—'}</td>`;
   const ta=ars.slice().sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR'));
   h+=spbBox('Por área (mês de referência)','<div class="sbtw"><table class="sgtab"><tr><th>Área</th><th class="n">Orçado</th><th class="n">Realizado</th><th class="n">Gap</th><th class="n">Aderência</th></tr>'+ta.map(x=>`<tr><td>${segH(x.k)}</td>${cel(x.o,x.r)}</tr>`).join('')+`<tr class="sbtot"><td>Total</td>${cel(orc,real)}</tr></table></div>`);
+  h+=hcMatriz(F);
   const mm=ks.map(m=>{ const o=hcOrc(F,m), r=m>hm?null:hcReal(F,m); return {m:sbMesL(m),o,r,g:r==null?null:o-r,ad:o&&r!=null?r/o:null}; });
   const cols=[['Mês','m'],['Orçado','o','n'],['Realizado','r','i'],['Gap','g','n'],['Aderência',x=>x.ad==null?null:spbP1(x.ad),'t']];
   h+=spbBox('Mês a mês',spbTab(mm,cols,80).replace(/<td>(-?[\d.,]+%)<\/td>/g,'<td class="n">$1</td>'),spbExp('hcmes','headcount_mes_a_mes',mm,cols));
@@ -12146,6 +12185,7 @@ pes(){ const F=hcFiltroF(), A=hcAtivosN(F), n=A.length, fem=A.filter(c=>c.g==='F
     spbK('Afastados',spbI(hc.r.C.filter(c=>c.s==='AFASTADO'&&hcFC(c,F)).length),'fora dos ativos')]);
   h+='<div class="sbmas medir">'+spbBox('Ativos por empresa',sbBarH(hcPor(A,c=>c.e),[{nome:'Ativos',cor:SB_COR[0]}]))+spbBox('Ativos por categoria',sbBarH(hcPor(A,c=>c.cat),[{nome:'Ativos',cor:SB_COR[1]}]))+'</div>';
   h+=spbBox('Ativos por área',sbBarH(hcPor(A,c=>c.a),[{nome:'Ativos',cor:SB_COR[2]}],{max:20}));
+  h+=spbBox('Ativos por modalidade',sbBarH(hcPor(A,c=>c.mo),[{nome:'Ativos',cor:SB_COR[4]}]));
   h+=spbBox('Ativos por cargo',sbBarH(hcPor(A,c=>c.cg),[{nome:'Ativos',cor:SB_COR[5]}],{max:20}));
   const R=A.slice().sort((a,b)=>String(a.n).localeCompare(String(b.n),'pt-BR'));
   const cols=[['Colaborador','n'],['Cargo','cg'],['Área','a'],['Empresa','e'],['Projeto','p'],['Modalidade','mo'],['Admissão','ad','d'],['Gênero','g']];
@@ -12186,7 +12226,7 @@ qual(){ const F={emp:hc.f.emp}, C=hc.r.C.filter(c=>hcFC(c,F)), hoje=hc.r.hoje, o
 // ---------- Gestão de Pessoas › Horas (ponto) — dados do ponto do AcquaHub (docs/migracao_pessoas_horas.sql) ----------
 // Filtros próprios: empresa, área, cargo e gestor vêm do cadastro do app (não da base de contratados).
 const HCH_FL={e:'Empresa',a:'Área',cg:'Cargo',ge:'Gestor',m:'Mês'};
-const HCH_SOMA=['dt','ht','he','d2','fa','df','atm','atn','dsr','pv','fav','val'];
+const HCH_SOMA=['dt','ht','he','d2','fa','df','atm','atn','dsr','pv','fav','val','esc','trab','fv','atv','heu','hen','atv_min'];
 let hch={d:null,erro:'',f:{e:'',a:'',cg:'',ge:'',m:null}};
 const hchH=min=>min==null?'—':(Math.round(min/6)/10).toLocaleString('pt-BR')+' h';
 const hchNum=min=>Math.round((min||0)/60*100)/100;
@@ -12232,6 +12272,40 @@ function hchPagina(){
   h+=spbBox('Por pessoa (mais horas extras primeiro)',spbTab(tabP,cP,300),spbExp('hchpes','horas_por_pessoa',tabP,cP));
   return h;
 }
+// ---------- Gestão de Pessoas › Ponto — página Ponto do Headcount v4 (docs/migracao_pes_ponto_bi.sql) ----------
+const HCP_FL={e:'Empresa',a:'Área',cg:'Cargo',m:'Mês'};
+let hcp={f:{e:'',a:'',cg:'',m:''}};
+const hcpIni=()=>String(hch.d&&hch.d.ponto_ini||'2026-10-01').slice(0,7);
+const hcpMeses=()=>hch.d.mesesLista.filter(m=>m>=hcpIni());
+function hcpFiltrar(semMes){ const f=hcp.f, i=hcpIni(); return hch.d.L.filter(x=>x.m>=i&&(!f.e||x.e===f.e)&&(!f.a||x.a===f.a)&&(!f.cg||x.cg===f.cg)&&(semMes||!f.m||x.m===f.m)); }
+const hcpAd=s=>s.esc?s.trab/s.esc:null, hcpTx=s=>s.esc?s.fv/s.esc:null, hcpHE=s=>(s.heu+s.hen)/60;
+function hcpPagina(){
+  if(hch.erro) return '<div class="banner bad">'+segH(hch.erro)+'</div>';
+  if(!hch.d) return '<p class="sbvz">Carregando o ponto…</p>';
+  const L=hcpFiltrar(false), s=hchSoma(L), ate=hch.d.ponto_ate;
+  if(!hch.d.L.length) return '<p class="sbvz">Nenhum ponto carregado no app ainda (RH › Carga do ponto).</p>';
+  let h='<p class="sub" style="margin:0 0 10px">'+(ate?'Ponto até '+spbDia(ate)+' (último dia com batida)':'Sem batidas no período')+' · a partir de '+spbDia(hch.d.ponto_ini)+' · falta = dia útil sem marcação e sem justificativa · sem terceiros</p>';
+  h+=sbKs([spbK('Adesão ao ponto',spbP1(hcpAd(s)),'dias escalados com marcação'),spbK('Faltas injustificadas',spbI(s.fv),'dias',s.fv>0),
+    spbK('Hora extra',hcN1(hcpHE(s))+' h','horas'),spbK('Atestados médicos',spbI(s.atv),'dias')]);
+  const ks=hcpMeses().filter(m=>!hcp.f.m||m===hcp.f.m), T=hcpFiltrar(true), pm=ks.map(k=>hchSoma(T.filter(x=>x.m===k)));
+  const p1=v=>v==null?0:Math.round(v*1000)/10;
+  h+='<div class="sbmas medir">'+spbBox('Adesão ao ponto e faltas por mês (% dos dias escalados)',sbColChart(ks,[{nome:'Adesão (%)',cor:SB_COR[0],v:pm.map(x=>p1(hcpAd(x)))},{nome:'Faltas (%)',cor:SB_COR[3],v:pm.map(x=>p1(hcpTx(x)))}]).replace(/<p class="sbdica">.*?<\/p>/,''))
+    +spbBox('Hora extra por mês: dia útil × feriado/descanso (horas)',sbColChart(ks,[{nome:'Dia útil',cor:SB_COR[0],v:pm.map(x=>Math.round(x.heu/6)/10)},{nome:'Feriado/descanso',cor:SB_COR[1],v:pm.map(x=>Math.round(x.hen/6)/10)}],null,{stack:true}).replace(/<p class="sbdica">.*?<\/p>/,''))+'</div>';
+  const R=hchGrupo(L,'f').filter(g=>g.esc||g.fv||g.atv||g.heu||g.hen||g.atv_min).map(g=>{ const x=L.find(y=>y.f===g.k); return {n:x.n,e:x.e,ad:hcpAd(g)==null?null:spbP1(hcpAd(g)),fv:g.fv,at:g.atv,he:Math.round(hcpHE(g)*10)/10,atr:g.atv_min}; })
+    .sort((a,b)=>b.fv-a.fv||b.he-a.he||String(a.n).localeCompare(String(b.n),'pt-BR'));
+  const cols=[['Colaborador','n'],['Empresa','e'],['Adesão','ad'],['Faltas','fv','i'],['Atestados','at','i'],['Hora extra (h)','he','n'],['Atrasos (min)','atr','i']];
+  h+=spbBox('Quem concentra faltas e hora extra? (adesão baixa = checar se bate o ponto)',spbTab(R,cols,400).replace(/<td>(-?[\d.,]+%)<\/td>/g,'<td class="n">$1</td>'),spbExp('hcpon','ponto_por_pessoa',R,cols));
+  return h; }
+function hcpFiltros(){
+  const box=$('#hcFil'); if(!box) return; if(!hch.d){ box.innerHTML=''; return; }
+  const i=hcpIni(), Li=hch.d.L.filter(x=>x.m>=i), uniq=k=>[...new Set(Li.map(x=>x[k]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR')).map(v=>[v,v]);
+  let h='';
+  for(const k of ['e','a','cg','m']){ const vals=k==='m'?hcpMeses().slice().reverse().map(m=>[m,sbMesL(m)]):uniq(k);
+    h+=`<div class="sbf"><label class="sbfl" for="hcpF_${k}">${HCP_FL[k]}</label><select id="hcpF_${k}" data-hcpf="${k}" class="${hcp.f[k]?'on':''}"><option value="">Todos${k==='m'?' os meses':''}</option>${vals.map(([v,l])=>`<option value="${segH(v)}"${hcp.f[k]===v?' selected':''}>${segH(l)}</option>`).join('')}</select></div>`; }
+  box.innerHTML=h+'<div class="sbf sbf-clr"><button type="button" class="sbclr" id="hcpLimpa">Limpar filtros</button></div>';
+  box.querySelectorAll('[data-hcpf]').forEach(el=>el.addEventListener('change',()=>{ hcp.f[el.dataset.hcpf]=el.value; el.classList.toggle('on',!!el.value); hcRender(); }));
+  $('#hcpLimpa').onclick=()=>{ hcp.f={e:'',a:'',cg:'',m:''}; hcpFiltros(); hcRender(); };
+}
 function hchFiltros(){
   const box=$('#hcFil'); if(!box) return; if(!hch.d){ box.innerHTML=''; return; }
   const uniq=k=>[...new Set(hch.d.L.map(x=>x[k]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR')).map(v=>[v,v]);
@@ -12248,12 +12322,12 @@ async function hchCarregar(){
   hch.erro='';
   try{ const {data,error}=await sb.rpc('app_pes_horas'); if(error) throw error; hch.d=hchPrep(data||{pessoas:[],meses:[]}); }
   catch(e){ hch.d=null; hch.erro='Não foi possível carregar as horas do ponto: '+(e.message||e); }
-  if(hc.aba==='hor'){ hchFiltros(); hcRender(); }
+  if(hc.aba==='hor'||hc.aba==='pon'){ hcFiltros(); hcRender(); }
 }
 function hcNav(){ const n=$('#hcNav'); if(!n) return;
   n.innerHTML=HC_ABAS.map(([k,l])=>`<button type="button" data-hca="${k}" class="${k===hc.aba?'sel':''}">${l}</button>`).join('');
-  n.querySelectorAll('[data-hca]').forEach(b=>b.onclick=()=>{ hc.aba=b.dataset.hca; hcNav(); hcFiltros(); hcRender(); if(hc.aba==='hor'&&!hch.d) hchCarregar(); }); }
-function hcFiltros(){ if(hc.aba==='hor'){ hchFiltros(); return; } const box=$('#hcFil'); if(!box||!hc.r) return; const need=HC_FILT[hc.aba]||[], f=hc.f, r=hc.r; let h='';
+  n.querySelectorAll('[data-hca]').forEach(b=>b.onclick=()=>{ hc.aba=b.dataset.hca; hcNav(); hcFiltros(); hcRender(); if((hc.aba==='hor'||hc.aba==='pon')&&!hch.d) hchCarregar(); }); }
+function hcFiltros(){ if(hc.aba==='hor'){ hchFiltros(); return; } if(hc.aba==='pon'){ hcpFiltros(); return; } const box=$('#hcFil'); if(!box||!hc.r) return; const need=HC_FILT[hc.aba]||[], f=hc.f, r=hc.r; let h='';
   const vals=k=>k==='emp'?r.emps.map(v=>[v,v]):k==='cat'?[['Direto','Direto'],['Indireto','Indireto']]:k==='area'?r.areas.map(a=>[a.ca,a.a]):k==='cargo'?r.cargos.map(v=>[v,v]):k==='lid'?[['Liderança','Liderança'],['Não liderança','Não liderança']]
     :k==='mes'?r.meses.slice().reverse().map(m=>[m,sbMesL(m)]):[];
   need.forEach(k=>{ h+=`<div class="sbf"><label class="sbfl" for="hcF_${k}">${HC_FL[k]}</label><select id="hcF_${k}" data-hcf="${k}" class="${f[k]?'on':''}"><option value="">${k==='mes'?'Mês atual':'Todos'}</option>${vals(k).map(([v,l])=>`<option value="${segH(v)}"${f[k]===v?' selected':''}>${segH(l)}</option>`).join('')}</select></div>`; });
@@ -12261,8 +12335,8 @@ function hcFiltros(){ if(hc.aba==='hor'){ hchFiltros(); return; } const box=$('#
   box.querySelectorAll('[data-hcf]').forEach(el=>el.addEventListener('change',()=>{ hc.f[el.dataset.hcf]=el.value; el.classList.toggle('on',!!el.value); hc.cache.clear(); hcRender(); }));
   const lp=$('#hcLimpa'); if(lp) lp.onclick=()=>{ Object.keys(hc.f).forEach(k=>hc.f[k]=''); hc.cache.clear(); hcFiltros(); hcRender(); }; }
 function hcRender(){ const v=$('#hcView'); if(!v||!hc.r) return;
-  v.innerHTML='<div class="sbgrid">'+(hc.aba==='hor'?hchPagina():(hc.r.C.length||hc.r.O.length)?HC_PAG[hc.aba]():'<p class="sbvz">Nada carregado ainda — use Auxiliar › Planejamento › Carga dos BIs para enviar os arquivos de contratados, orçamento e de-para.</p>')+'</div>';
-  v.querySelectorAll('[data-spbx]').forEach(b=>b.onclick=()=>spbExpDo(b.dataset.spbx)); }
+  v.innerHTML='<div class="sbgrid">'+(hc.aba==='hor'?hchPagina():hc.aba==='pon'?hcpPagina():(hc.r.C.length||hc.r.O.length)?HC_PAG[hc.aba]():'<p class="sbvz">Nada carregado ainda — use Auxiliar › Planejamento › Carga dos BIs para enviar os arquivos de contratados, orçamento e de-para.</p>')+'</div>';
+  v.querySelectorAll('[data-spbx]').forEach(b=>b.onclick=()=>spbExpDo(b.dataset.spbx)); if(hc.aba==='vg') hcMatrizEventos(v); }
 async function hcCarregarBI(){ const v=$('#hcView'); v.innerHTML='<p class="sbvz">Carregando…</p>';
   try{ const {data,error}=await sb.rpc('app_pes_bi'); if(error) throw error; hc.cache.clear(); hc.r=hcPrep(data||{hoje:new Date().toISOString().slice(0,10),contratados:[],orc:[],cargas:[]}); }
   catch(e){ v.innerHTML='<div class="banner bad">Não foi possível carregar a Gestão de Pessoas: '+segH(e.message||e)+'</div>'; return; }
