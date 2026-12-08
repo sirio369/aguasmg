@@ -22661,7 +22661,7 @@ function rhvInit(){
     $('#rhvTipo').addEventListener('change',()=>{ rhvF.tipo=$('#rhvTipo').value; rhvRender(); });
     $('#rhvGestor').addEventListener('change',()=>{ rhvF.gestor=$('#rhvGestor').value; rhvAberto=null; rhvRender(); });
     lst.addEventListener('click',rhvClique);
-    lst.addEventListener('change',e=>{ if(e.target.id==='rhvEnt'||e.target.id==='rhvSai'){ rhvSync(); rhvRender(); } });   // atualiza o almoço automático
+    lst.addEventListener('change',e=>{ if(['rhvEnt','rhvSai','rhvIi','rhvIf'].includes(e.target.id)){ rhvSync(); rhvRender(); } });   // atualiza o almoço automático
     lst.addEventListener('input',e=>{ if(e.target.closest('.rhv-form')) rhvSync(); });
     $('#rhvExpBtn').addEventListener('click',rhvExpAbrir);
     $('#rhvExp').addEventListener('click',rhvExpClique);
@@ -22678,15 +22678,17 @@ async function rhvCarregar(){
   rhvAberto=null; rhvForm=null; rhvDev=null; rhvRender();
 }
 const rhvKey=it=>it.fid+'|'+it.data;
+const rhvConta=it=>it.inc!==false||!!it.trat;
 function rhvRender(){
   const D=rhvDados; if(!D) return;
   // 'tudo' = Todo o período: todos os dias de ponto (com ou sem inconsistência); as outras abas só olham os dias com inconsistência
-  const tudo=rhvF.st==='tudo', all=D.itens||[], its=tudo?all:all.filter(it=>it.inc!==false);
+  // dia sem inconsistência que o gestor tratou (folga trabalhada sem ponto) entra nas abas como os outros
+  const tudo=rhvF.st==='tudo', all=D.itens||[], its=tudo?all:all.filter(rhvConta);
   const q=rhNorm(rhvF.q.trim());
   const consOk=it=>!rhvF.cons||it.consorcio===rhvF.cons;
   const gOk=it=>!rhvF.gestor||(rhvF.gestor==='__sem'?!it.gestor:it.gestor===rhvF.gestor);
   const fOk=it=>consOk(it)&&gOk(it)&&(!rhvF.tipo||(it.tipos||[]).includes(rhvF.tipo))&&(!q||rhNorm(it.nome+' '+(it.matricula||'')).includes(q));
-  const baseAll=all.filter(fOk), base=baseAll.filter(it=>it.inc!==false);
+  const baseAll=all.filter(fOk), base=baseAll.filter(rhvConta);
   const cnt={pend:0,trat:0,val:0}; base.forEach(it=>{ const s=rhStatus(it); cnt[s==='dev'?'pend':s]++; });
   $('#rhvSt').innerHTML=[['pend','A tratar',cnt.pend],['trat','Aguardando RH',cnt.trat],['val','Validados',cnt.val],['todos','Todas inconsistências',base.length],['tudo','📅 Todo o período',baseAll.length]]
     .map(([v,l,n])=>`<button data-st="${v}" class="${v===rhvF.st?'on':''}">${l} ${n}</button>`).join('');
@@ -22719,8 +22721,8 @@ function rhvFaixa(it,n){
 // Uma linha por dia (o colaborador vem na faixa acima); formulário abre numa linha logo abaixo
 function rhvLinha(it){
   const k=rhvKey(it), s=rhStatus(it), t=it.trat, D=rhvDados;
-  const tps=(it.corrigido?'<span class="tp" style="color:var(--ok);border-color:var(--ok)" title="O Kairos não acusa mais nada neste dia: a inconsistência foi tratada e corrigida">✓ corrigida no Kairos</span>':'')+(it.parcial&&!(it.tipos||[]).length?'<span class="sub" style="margin:0">dia parcial</span>':'')+(it.tipos||[]).map(tp=>{ const L=RH_TIPOS[tp]||[tp,'']; return `<span class="tp" title="${vEsc(L[1])}">${vEsc(L[0])}${tp==='interjornada'&&it.interjornada_min!=null?' '+rhHM(it.interjornada_min):''}</span>`; }).join('');
-  const mkTxt=m=>rhPares(m).map(p=>p[1]?p[0]+'–'+p[1]:p[0]+'–?').join('  ');
+  const tps=(it.inc===false&&t?'<span class="tp" title="Dia sem inconsistência no Kairos, tratado pelo gestor">Incluído pelo gestor</span>':'')+(it.corrigido?'<span class="tp" style="color:var(--ok);border-color:var(--ok)" title="O Kairos não acusa mais nada neste dia: a inconsistência foi tratada e corrigida">✓ corrigida no Kairos</span>':'')+(it.parcial&&!(it.tipos||[]).length?'<span class="sub" style="margin:0">dia parcial</span>':'')+(it.tipos||[]).map(tp=>{ const L=RH_TIPOS[tp]||[tp,'']; return `<span class="tp" title="${vEsc(L[1])}">${vEsc(L[0])}${tp==='interjornada'&&it.interjornada_min!=null?' '+rhHM(it.interjornada_min):''}</span>`; }).join('');
+  const mkTxt=rhMkTxt;
   // ajuste validado pela RH: a linha passa a mostrar as batidas ajustadas e os números recalculados com elas
   // (t.calc = "18 - rh".calc_marcacoes) enquanto o Kairos não refletir o ajuste; quando reflete (kairos_bate), valem os do Kairos
   const aj=!!(t&&t.acao==='ajustar'&&s==='val'&&(t.marcacoes||[]).length), cv=aj&&!t.kairos_bate&&t.calc?t.calc:null;
@@ -22730,7 +22732,7 @@ function rhvLinha(it){
   let sit=`<span class="rhv-tag ${RH_ST[s][1]}">${RH_ST[s][0]}</span>`;
   if(t){
     let o=RH_ACOES[t.acao]||t.acao;
-    if(t.acao==='ajustar'&&t.marcacoes) o+=': '+rhPares(t.marcacoes).map(p=>p.join('–')).join('  ');
+    if(t.acao==='ajustar'&&t.marcacoes) o+=': '+rhMkTxt(t.marcacoes);
     if(t.acao==='justificar'&&t.motivo) o+=': '+t.motivo;
     sit+=`<div class="m" title="${vEsc((t.gestor||'Gestor')+(t.gestor_em?' · '+rhcDH(t.gestor_em):'')+(t.obs?' · '+t.obs:''))}">${vEsc(o)}${t.obs?' · “'+vEsc(t.obs)+'”':''}</div>`;
     if(t.auto_de) sit+=`<div class="m" title="Preenchido pelo desligamento informado em ${fmtData(t.auto_de)}; a RH valida ou devolve aquele dia e este vai junto">↳ segue o dia ${fmtData(t.auto_de).slice(0,5)}</div>`;
@@ -22741,6 +22743,8 @@ function rhvLinha(it){
   const bt=[];
   if(rhvAberto!==k&&rhvDev!==k){
     if(s!=='val'&&s!=='sem') bt.push(`<button class="${t?'sec':''}" data-a="tratar" data-k="${k}">${t?'Refazer':'Tratar'}</button>`);
+    // dia sem inconsistência (ex.: folga/DSR trabalhado sem bater ponto): o gestor inclui as batidas (2026-12-08)
+    if(s==='sem') bt.push(`<button class="sec" data-a="tratar" data-k="${k}" title="Incluir ou corrigir batidas deste dia">Ajustar</button>`);
     if(D.rh&&s==='trat'&&!t.auto_de) bt.push(`<button data-a="validar" data-k="${k}" title="Corrigido no Kairos">Validar</button>`,`<button class="sec" data-a="devolver" data-k="${k}">Devolver</button>`);
   }
   const n=v=>v?rhHM(v):'';
@@ -22774,22 +22778,42 @@ function rhvSugMarc(marc,horario){
 }
 // Almoço automático do ajuste (espelha "18 - rh".rh_ajuste_almoco): intervalos internos do horário previsto que cabem
 // inteiros entre a entrada e a saída informadas pelo gestor (2026-11-17, sw v413)
+// Saída antes da entrada = saída no dia seguinte (2026-12-08, sw v571): o intervalo previsto entra se couber na jornada virada
 function rhvAlmoco(horario,e,sa){
   const B=[]; String(horario||'').replace(/(\d{1,2}:\d{2})/g,x=>{ B.push(x.padStart(5,'0')); return x; });
-  const r=[]; for(let k=1;k+1<=B.length-2;k+=2) if(B[k]<B[k+1]&&(!e||B[k]>e)&&(!sa||B[k+1]<sa)) r.push([B[k],B[k+1]]);
+  const ee=e?rhMin(e):null; let ss=sa?rhMin(sa):null; if(ee!=null&&ss!=null&&ss<=ee) ss+=1440;
+  const r=[]; for(let k=1;k+1<=B.length-2;k+=2){ let x=rhMin(B[k]), y=rhMin(B[k+1]); if(ee!=null&&x<ee){ x+=1440; y+=1440; }
+    if(x<y&&(ee==null||x>ee)&&(ss==null||y<ss)) r.push([B[k],B[k+1]]); }
   return r;
 }
+// Horário previsto sem intervalo interno (folga, DSR, compensado, feriado): o gestor informa o intervalo, se houve
+const rhvSemItv=h=>(String(h||'').match(/\d{1,2}:\d{2}/g)||[]).length<4;
 function rhPares(m){ const a=[...(m||[])], r=[]; for(let i=0;i<a.length;i+=2) r.push([a[i]||'',a[i+1]||'']); return r; }
+// Minutos da jornada com no máximo UMA virada de meia-noite (espelha app_rh_val_tratar); null = fora de ordem ou ≥ 24h
+function rhSeq(m){ const r=[]; let v=false;
+  for(const t of m||[]){ let x=rhMin(t)+(v?1440:0); if(r.length&&x<=r[r.length-1]){ if(v) return null; v=true; x+=1440; } r.push(x); }
+  return r.length&&r[r.length-1]-r[0]<1440?r:null; }
+// Batidas em pares; o que passou da meia-noite ganha "(+1)"
+function rhMkTxt(m){ const a=[...(m||[])], s=rhSeq(a.length%2?a.slice(0,-1):a)||[];
+  const l=(t,i)=>t?t+(s[i]>=1440?' (+1)':''):'?';
+  return rhPares(a).map((p,j)=>l(p[0],2*j)+'–'+l(p[1],2*j+1)).join('  '); }
 function rhvFormHtml(it){
   const f=rhvForm;
   let h=`<div class="rhv-form"><div class="sub" style="margin:0 0 6px">O que aconteceu neste dia?</div><div class="rhv-ac">`
-    +Object.entries(RH_ACOES).map(([v,l])=>`<button data-a="acao" data-v="${v}" class="${f.acao===v?'on':''}">${l}</button>`).join('')+'</div>';
+    // dia sem inconsistência (folga/DSR trabalhado sem ponto): só ajustar ou justificar
+    +Object.entries(RH_ACOES).filter(([v])=>it.inc!==false||v==='ajustar'||v==='justificar').map(([v,l])=>`<button data-a="acao" data-v="${v}" class="${f.acao===v?'on':''}">${l}</button>`).join('')+'</div>';
   if(f.acao==='ajustar'){
-    // o gestor informa só entrada e saída; o almoço entra sozinho pelo horário previsto (o servidor faz o mesmo)
-    const al=rhvAlmoco(it.horario,f.ent,f.sai);
+    // o gestor informa só entrada e saída; o almoço entra sozinho pelo horário previsto (o servidor faz o mesmo).
+    // Saída antes da entrada = dia seguinte. Sem intervalo no horário previsto, o gestor informa o intervalo (opcional).
+    const sem=rhvSemItv(it.horario), al=sem?[]:rhvAlmoco(it.horario,f.ent,f.sai);
+    const vira=f.ent&&f.sai&&f.sai<=f.ent, dur=f.ent&&f.sai?((rhMin(f.sai)-rhMin(f.ent)+1440)%1440||1440):0;
+    if(f.dica) h+=`<div class="rhv-sug">${vEsc(f.dica)}</div>`;
     h+='<div class="sub" style="margin:8px 0 0">Entrada e saída corretas:</div>'
-      +`<div class="rhv-par"><input type="time" id="rhvEnt" value="${vEsc(f.ent)}" aria-label="Entrada"/><span class="sub" style="margin:0">→</span><input type="time" id="rhvSai" value="${vEsc(f.sai)}" aria-label="Saída"/></div>`
-      +`<div class="rhv-sug">${al.length?'Almoço '+al.map(x=>x.join('–')).join(', ')+' entra automaticamente pelo horário previsto.':'Sem intervalo do horário previsto entre a entrada e a saída.'}</div>`;
+      +`<div class="rhv-par"><input type="time" id="rhvEnt" value="${vEsc(f.ent)}" aria-label="Entrada"/><span class="sub" style="margin:0">→</span><input type="time" id="rhvSai" value="${vEsc(f.sai)}" aria-label="Saída"/></div>`;
+    if(vira) h+=`<div class="rhv-sug">Saída no dia seguinte (${fmtData(rhAddDias(it.data,1)).slice(0,5)}) · jornada de ${rhHM(dur)}${dur>=1440?' — confira':''}</div>`;
+    if(sem) h+='<div class="sub" style="margin:8px 0 0">Intervalo (se houve):</div>'
+      +`<div class="rhv-par"><input type="time" id="rhvIi" value="${vEsc(f.ii||'')}" aria-label="Início do intervalo"/><span class="sub" style="margin:0">→</span><input type="time" id="rhvIf" value="${vEsc(f.if||'')}" aria-label="Fim do intervalo"/></div>`;
+    else h+=`<div class="rhv-sug">${al.length?'Almoço '+al.map(x=>x.join('–')).join(', ')+' entra automaticamente pelo horário previsto.':'Sem intervalo do horário previsto entre a entrada e a saída.'}</div>`;
   }
   if(f.acao==='justificar') h+='<select id="rhvMot"><option value="">Motivo…</option>'+RH_MOTIVOS.map(m=>`<option${m===f.motivo?' selected':''}>${vEsc(m)}</option>`).join('')+'</select>';
   if(f.acao) h+=`<textarea id="rhvObs" rows="2" placeholder="${f.acao==='justificar'?'Detalhe o que aconteceu':'Observação para a RH (opcional)'}">${vEsc(f.obs||'')}</textarea>`
@@ -22800,6 +22824,7 @@ function rhvFormHtml(it){
 function rhvSync(){
   const f=rhvForm; if(!f) return;
   const en=$('#rhvEnt'); if(en) f.ent=en.value.slice(0,5); const sa=$('#rhvSai'); if(sa) f.sai=sa.value.slice(0,5);
+  const ii=$('#rhvIi'); if(ii) f.ii=ii.value.slice(0,5); const iff=$('#rhvIf'); if(iff) f.if=iff.value.slice(0,5);
   const m=$('#rhvMot'); if(m) f.motivo=m.value; const o=$('#rhvObs'); if(o) f.obs=o.value;
 }
 const rhvItem=k=>(rhvDados.itens||[]).find(it=>rhvKey(it)===k);
@@ -22807,9 +22832,18 @@ async function rhvClique(e){
   const b=e.target.closest('[data-a]'); if(!b) return;
   const a=b.dataset.a, it=b.dataset.k?rhvItem(b.dataset.k):null;
   if(a==='tratar'){ const t=it.trat; const ja=t&&t.acao==='ajustar'&&t.marcacoes;
-    const sg=ja?{m:t.marcacoes,sug:''}:rhvSugMarc(it.marcacoes,it.horario);
-    const m=sg.m||[];
-    rhvForm={acao:t?t.acao:null,ent:m[0]||'',sai:m.length>1?m[m.length-1]:'',motivo:t&&t.motivo||'',obs:t&&t.obs||''}; rhvAberto=rhvKey(it); rhvDev=null; return rhvRender(); }
+    // Jornada que passou da meia-noite: o Kairos põe a saída (ex.: 01:14) como 1ª batida do dia seguinte e os dois dias ficam
+    // com batida ímpar. No dia da entrada sugere essa saída (+1); no dia seguinte sugere sem ela.
+    const viz=d=>(rhvDados.itens||[]).find(x=>x.fid===it.fid&&x.data===d), impar=x=>x&&(x.marcacoes||[]).length%2===1;
+    const cedo=x=>x&&(x.marcacoes||[]).length&&x.marcacoes[0]<'06:00';
+    const nx=viz(rhAddDias(it.data,1)), pv=viz(rhAddDias(it.data,-1));
+    let marc=it.marcacoes||[], sai=null, dica='';
+    if(!ja&&impar(it)&&impar(nx)&&cedo(nx)&&!cedo(it)){ sai=nx.marcacoes[0]; dica=`A saída ${sai} foi registrada pelo Kairos em ${fmtData(nx.data).slice(0,5)} e entra aqui como saída do dia seguinte.`; }
+    else if(!ja&&impar(it)&&impar(pv)&&cedo(it)&&!cedo(pv)){ dica=`A batida ${marc[0]} é a saída do dia ${fmtData(pv.data).slice(0,5)} (passou da meia-noite) e fica fora deste dia.`; marc=marc.slice(1); }
+    const sg=ja?{m:t.marcacoes,sug:''}:rhvSugMarc(marc,it.horario);
+    const m=sg.m||[], sm=rhvSemItv(it.horario)&&ja&&m.length===4;
+    rhvForm={acao:t?t.acao:(it.inc===false?'ajustar':null),ent:m[0]||'',sai:sai||(m.length>1?m[m.length-1]:''),ii:sm?m[1]:'',if:sm?m[2]:'',dica,
+      motivo:t&&t.motivo||'',obs:t&&t.obs||''}; rhvAberto=rhvKey(it); rhvDev=null; return rhvRender(); }
   if(a==='fechar'){ rhvAberto=null; rhvDev=null; rhvForm=null; return rhvRender(); }
   if(a==='acao'){ rhvSync(); rhvForm.acao=b.dataset.v; return rhvRender(); }
   if(a==='devolver'){ rhvDev=b.dataset.k; rhvAberto=null; rhvRender(); const o=$('#rhvDevObs'); if(o) o.focus(); return; }
@@ -22827,9 +22861,15 @@ async function rhvSalvar(it,b){
   rhvSync(); const f=rhvForm; let marc=null;
   if(!f.acao) return toast('Escolha o que aconteceu');
   if(f.acao==='ajustar'){
-    if(![f.ent,f.sai].every(x=>/^\d{2}:\d{2}$/.test(x||''))) return toast('Preencha a entrada e a saída');
-    if(f.sai<=f.ent) return toast('A saída precisa ser depois da entrada');
-    marc=[f.ent,...rhvAlmoco(it.horario,f.ent,f.sai).flat(),f.sai];
+    const ok=x=>/^\d{2}:\d{2}$/.test(x||'');
+    if(![f.ent,f.sai].every(ok)) return toast('Preencha a entrada e a saída');
+    if(f.sai===f.ent) return toast('A saída não pode ser igual à entrada');
+    let itv=rhvAlmoco(it.horario,f.ent,f.sai).flat();
+    if(rhvSemItv(it.horario)){ itv=[];
+      if(f.ii||f.if){ if(![f.ii,f.if].every(ok)) return toast('Preencha o início e o fim do intervalo'); itv=[f.ii,f.if]; } }
+    marc=[f.ent,...itv,f.sai];
+    // saída antes da entrada = dia seguinte (uma virada só, menos de 24h); o intervalo tem de ficar dentro da jornada
+    if(!rhSeq(marc)) return toast(itv.length&&rhSeq([f.ent,f.sai])?'O intervalo precisa ficar entre a entrada e a saída':'Os horários estão fora de ordem');
   }
   if(f.acao==='justificar'){ if(!f.motivo) return toast('Escolha o motivo'); if(f.motivo==='Outro'&&!(f.obs||'').trim()) return toast('Detalhe o motivo'); }
   b.disabled=true;
@@ -22884,7 +22924,7 @@ function rhvExpClique(e){
 }
 // categoria(s) do dia: mesma regra das abas da tela (devolvido conta como "a tratar")
 function rhvExpNaCat(it,cats){
-  const inc=it.inc!==false, s=rhStatus(it);
+  const inc=rhvConta(it), s=rhStatus(it);
   return cats.has('tudo')||(inc&&(cats.has('todos')||(cats.has('pend')&&(s==='pend'||s==='dev'))||(cats.has('trat')&&s==='trat')||(cats.has('val')&&s==='val')));
 }
 function rhvExpFiltroTela(it){
@@ -22922,7 +22962,7 @@ async function rhvExpXlsx(ExcelJS,its,X){
   const dt=s=>{ if(!s) return null; const [y,m,d]=String(s).slice(0,10).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
   const dh=s=>{ if(!s) return null; const d=new Date(s); return new Date(d.getTime()-d.getTimezoneOffset()*60000); };   // hora de Brasília (ExcelJS grava UTC)
   const hm=v=>v==null||v===''||+v===0?null:Math.round(+v)/1440;   // duração em [h]:mm (soma no Excel)
-  const mk=m=>(m||[]).length?rhPares(m).map(p=>p[1]?p[0]+'–'+p[1]:p[0]+'–?').join('   '):'';
+  const mk=m=>(m||[]).length?rhMkTxt(m):'';
   const TIT='Validação do ponto — revisão do gestor e da RH';
   const catTxt=X.cats.has('tudo')?'Todo o período (todos os dias)':RHVX_CATS.filter(([v])=>X.cats.has(v)).map(([,l])=>l).join(' + ');
   const subt='Período '+fmtData(X.ini)+' a '+fmtData(X.fim)+'   |   '+catTxt;
