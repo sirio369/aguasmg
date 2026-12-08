@@ -5076,6 +5076,13 @@ Lista os **dias estranhos** do ponto para o gestor dizer o que aconteceu; a RH f
     Depois de tratado, o dia entra nas abas A tratar/Aguardando RH/Validados e no Exportar (`rhvConta` = inconsistência **ou**
     tratativa), com a etiqueta "Incluído pelo gestor"; a tratativa fica com `tipos = '{}'`, então não conta no funil de
     inconsistências da Análise, mas o ajuste validado vale na aba Horas (HE 100% em DSR).
+  - **Layout** (sw v573, pedido do usuário 08/12/2026: a coluna Situação saía cortada à direita). Cabeçalho em 3 linhas: período +
+    consórcio + **Exportar** (à direita) / abas de situação / gestor, inconsistência e busca. A tabela (`.rhv-tv`, só nesta tela —
+    `.rhv-t` também é usada em RH · Acessos) tem `table-layout:fixed` com `<colgroup>` (Data 88px, Inconsistência 16%, Batidas 21%,
+    Horário 14%, números 58px, Situação = o resto) e `min-width:1100px`, que rola de lado dentro da caixa só em tela estreita. Texto
+    quebra dentro da coluna, mas cada par de batidas e cada período do horário (`.pr`) não quebra no meio. Na Situação ficam a etiqueta
+    à esquerda e os botões juntos à direita (`.bs`). Dia sem inconsistência não tem etiqueta. O Ajustar dele é discreto (`.lk`) e só
+    ganha destaque no hover. Folga/descanso sem batida fica esmaecido (`tr.fl`).
   - Depois que a RH **valida** um ajuste, a linha mostra as **batidas ajustadas** com o selo verde "✓ validado" (as do Kairos ficam
     riscadas embaixo) e **H.trab / HE / Falta / Atraso recalculados** com elas, em verde (o valor do Kairos fica no tooltip). Quando
     uma carga nova do Kairos substitui o dia **sem** trazer as batidas validadas, os números validados continuam valendo. Quando a carga
