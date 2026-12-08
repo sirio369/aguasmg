@@ -2319,6 +2319,14 @@ pelo fluxo de cadastro-pelo-gestor).
 
 ## 11. Perdas / NRW — cockpit em **página dedicada** `public/perdas.html`
 
+> **Menu do cockpit (2026-12-08, sw v568):** a execução comercial — **Priorização de troca de HD** (`hdpri`),
+> **Fiscalização de irregularidades** (`fraudepri`) e **Situação dos Imóveis** (`situacao`) — **saiu do `#nav`** e
+> fica só no **Auxiliar de Programação › Serviços comerciais**. Pelo `?s=` essas três abrem **sempre** em
+> `body.aux-solo` (constante `COMERCIAL` no gate), inclusive para quem tem `dev_acesso`. Grupos do menu sem
+> numeração (Visão / Dados e diagnóstico / Configuração), itens sem ícone, rodapé "15 DMCs" removido, e o
+> "Voltar ao AcquaHub" virou o link `‹ AcquaHub` (classe `.back`), sem 🏠. Isso substitui o que as notas abaixo
+> dizem sobre esses itens no menu.
+
 > **Menu do cockpit (2026-10-22):** `#nav` voltou a exibir **Análise do micromedido** (`mm`) e **Análise de
 > macromedição** (`macro`) em *2 · Dados & diagnóstico*, e **Priorização de troca de HD** (`hdpri`) +
 > **Fiscalização de irregularidades** em *4 · Execução — comercial* (os deep-links `?s=` e o Auxiliar seguem
