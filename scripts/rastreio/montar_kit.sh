@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Monta o kit de instalação do AcquaHub Rastreio (.zip) para outras pessoas instalarem nos celulares sem o Claude.
+# Monta o kit de instalação do AcquaHub Suporte (.zip; o app se chamava AcquaHub Rastreio até a 1.3) para outras pessoas instalarem nos celulares sem o Claude.
 # Conteúdo: Instalar.bat + Instalar.ps1 + LEIA-ME.txt (scripts/rastreio/kit/) + o APK compilado + versao.txt.
 # O adb NÃO vai no kit (licença do Google): o Instalar.ps1 baixa o Platform-Tools oficial na 1ª vez, com o aceite de quem usa.
 #
@@ -12,13 +12,13 @@ VER="$(grep -o 'versionName="[^"]*"' "$RAIZ/android/rastreio/AndroidManifest.xml
 SAIDA="${1:-$RAIZ/../Rastreio}"
 [ -f "$APK" ] || { echo "APK não encontrado: rode android/rastreio/build.sh antes."; exit 2; }
 
-NOME="AcquaHub-Rastreio-kit-v$VER"
+NOME="AcquaHub-Suporte-kit-v$VER"
 TMP="$(mktemp -d)"; DIR="$TMP/$NOME"; mkdir -p "$DIR" "$SAIDA"
 cp "$RAIZ/scripts/rastreio/kit/Instalar.ps1" "$DIR/"
 # .bat e .txt com quebra de linha do Windows
 sed 's/\r*$/\r/' "$RAIZ/scripts/rastreio/kit/Instalar.bat" > "$DIR/Instalar.bat"
 sed 's/\r*$/\r/' "$RAIZ/scripts/rastreio/kit/LEIA-ME.txt" > "$DIR/LEIA-ME.txt"
-cp "$APK" "$DIR/acquahub-rastreio.apk"
+cp "$APK" "$DIR/acquahub-suporte.apk"
 echo "$VER" > "$DIR/versao.txt"
 
 ZIP="$(cygpath -w "$SAIDA")\\$NOME.zip"

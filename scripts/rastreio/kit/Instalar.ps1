@@ -1,4 +1,4 @@
-﻿# Kit de instalação do AcquaHub Rastreio — roda no Windows, sem Claude e sem programas instalados.
+﻿# Kit de instalação do AcquaHub Suporte (app de rastreio; nome até a 1.3: AcquaHub Rastreio) — roda no Windows, sem Claude e sem programas instalados.
 # Quem usa: dois cliques em "Instalar.bat". Repositório: scripts/rastreio/kit/ (montado por montar_kit.sh).
 # Faz o mesmo que scripts/rastreio/instalar_app.sh: instala/atualiza o app, libera localização "o tempo todo",
 # segundo plano e bateria, nega a notificação (rastreio sem aviso fixo), remove apps de rastreio antigos,
@@ -9,10 +9,10 @@ $Kit = $PSScriptRoot
 # ⚠️ O PowerShell não diferencia maiúsculas de minúsculas (a variável p minúscula e a P maiúscula são a mesma);
 # o pacote do app se chama $Pacote para não ser sobrescrito por um laço qualquer — foi o defeito do kit de 07/12.
 $Pacote = 'br.com.aguasmg.rastreio'
-$Apk = Join-Path $Kit 'acquahub-rastreio.apk'
+$Apk = Join-Path $Kit 'acquahub-suporte.apk'
 $Registro = Join-Path $Kit 'registro.txt'
 $Versao = (Get-Content (Join-Path $Kit 'versao.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
-try { $Host.UI.RawUI.WindowTitle = 'AcquaHub Rastreio — instalador' } catch {}
+try { $Host.UI.RawUI.WindowTitle = 'AcquaHub Suporte — instalador' } catch {}
 
 function Escrever-Linha($txt, $cor = 'Gray') { Write-Host $txt -ForegroundColor $cor }
 function Escrever-Ok($txt)    { Write-Host "  [ ok ] $txt" -ForegroundColor Green }
@@ -20,11 +20,11 @@ function Escrever-Aviso($txt) { Write-Host "  [aviso] $txt" -ForegroundColor Yel
 function Escrever-Falha($txt) { Write-Host "  [FALHA] $txt" -ForegroundColor Red }
 
 Write-Host ''
-Write-Host ' AcquaHub Rastreio — instalação nos celulares' -ForegroundColor Cyan
+Write-Host ' AcquaHub Suporte — instalação nos celulares' -ForegroundColor Cyan
 if ($Versao) { Write-Host " versão do app no kit: $Versao" -ForegroundColor DarkGray }
 Write-Host ''
 
-if (-not (Test-Path $Apk)) { Escrever-Falha "Arquivo acquahub-rastreio.apk não está na pasta do kit."; exit 2 }
+if (-not (Test-Path $Apk)) { Escrever-Falha "Arquivo acquahub-suporte.apk não está na pasta do kit."; exit 2 }
 
 # ---------- adb (ferramenta oficial do Google que fala com o celular pelo cabo) ----------
 $Adb = $null
@@ -72,7 +72,7 @@ function Instalar-Celular($S) {
   $out = (& $Adb -s $S install -r $Apk 2>&1 | Out-String)
   if ($out -notmatch 'Success') {
     if ($out -match 'UPDATE_INCOMPATIBLE') {
-      Escrever-Falha 'o app instalado foi assinado com outra chave. Desinstale o "AcquaHub Rastreio" do celular e rode de novo.'
+      Escrever-Falha 'o app instalado foi assinado com outra chave. Desinstale o "AcquaHub Suporte" do celular e rode de novo.'
     } else { Escrever-Falha "instalação: $($out.Trim())" }
     return @{ ok = $false; serie = $S; modelo = "$fab $mod"; motivo = 'instalação' }
   }

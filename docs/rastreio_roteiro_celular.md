@@ -1,7 +1,7 @@
 # Piloto de rastreamento — roteiro técnico com o celular no cabo
 
 Para o Claude (ou quem for instalar/diagnosticar) quando o usuário conecta um celular do piloto no computador.
-O único app aceito é o **AcquaHub Rastreio** (`android/rastreio/`); a Edge Function `rastreio-ingest` recusa (403)
+O único app aceito é o **AcquaHub Suporte** (até a 1.3 "AcquaHub Rastreio"; `android/rastreio/`, pacote `br.com.aguasmg.rastreio`); a Edge Function `rastreio-ingest` recusa (403)
 qualquer envio sem o header `x-rastreio-app`. Módulo: `docs/MODULOS.md §34`.
 
 ## 0. Pré-requisitos
@@ -31,7 +31,7 @@ Rodar de novo no mesmo celular serve também para **corrigir** permissões que a
 ### Kit para outras pessoas instalarem (sem o Claude)
 
 ```bash
-android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Rastreio-kit-v<versão>.zip
+android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Suporte-kit-v<versão>.zip
 ```
 
 Quem recebe extrai o .zip e dá dois cliques em `Instalar.bat` (passo a passo no `LEIA-ME.txt` do kit). O kit faz o mesmo

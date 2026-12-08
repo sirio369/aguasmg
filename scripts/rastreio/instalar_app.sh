@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Piloto de rastreamento — instala e liga o app próprio "AcquaHub Rastreio" num celular ligado no cabo.
+# Piloto de rastreamento — instala e liga o app próprio "AcquaHub Suporte" (ex-"AcquaHub Rastreio") num celular ligado no cabo.
 # Nada se configura no celular: este script deixa tudo pronto e o tempo entre pulsos vem do AcquaHub
 # (Piloto › Gerenciar aparelhos). Roteiro: docs/rastreio_roteiro_celular.md.
 #
