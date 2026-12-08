@@ -4,8 +4,11 @@
 # O adb NÃO vai no kit (licença do Google): o Instalar.ps1 baixa o Platform-Tools oficial na 1ª vez, com o aceite de quem usa.
 #
 # Uso (Git Bash, na raiz do repositório; antes: android/rastreio/build.sh):
-#   scripts/rastreio/montar_kit.sh [pasta de saída]      # padrão: ../Rastreio (fora do repositório)
+#   scripts/rastreio/montar_kit.sh [--publicar] [pasta de saída]      # padrão: ../Rastreio (fora do repositório)
+# --publicar: copia também o .zip para public/rastreio/ (botão "Baixar o kit" no Gerenciar do Piloto; o link usa
+#   RT_APP_ATUAL do index.html) e apaga os kits de versões anteriores de lá. Vai pro ar no próximo PR (suba coleta-vN).
 set -euo pipefail
+PUBLICAR=0; [ "${1:-}" = "--publicar" ] && { PUBLICAR=1; shift; }
 RAIZ="$(cd "$(dirname "$0")/../.." && pwd)"
 APK="$RAIZ/android/rastreio/out/acquahub-rastreio.apk"
 VER="$(grep -o 'versionName="[^"]*"' "$RAIZ/android/rastreio/AndroidManifest.xml" | cut -d'"' -f2)"
@@ -27,3 +30,10 @@ rm -f "$SAIDA/$NOME.zip"
 (cd "$TMP" && /c/Windows/System32/tar.exe -a -cf "$ZIP" "$NOME")
 rm -rf "$TMP"
 echo "Kit: $ZIP"
+if [ "$PUBLICAR" = 1 ]; then
+  PUB="$RAIZ/public/rastreio"; mkdir -p "$PUB"
+  rm -f "$PUB"/AcquaHub-Suporte-kit-v*.zip
+  cp "$SAIDA/$NOME.zip" "$PUB/"
+  grep -q "RT_APP_ATUAL='$VER'" "$RAIZ/public/index.html" || echo "ATENÇÃO: RT_APP_ATUAL no index.html não é '$VER' — o botão de download vai apontar para outro arquivo."
+  echo "Publicado: public/rastreio/$NOME.zip"
+fi
