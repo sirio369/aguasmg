@@ -5062,6 +5062,20 @@ Lista os **dias estranhos** do ponto para o gestor dizer o que aconteceu; a RH f
     duas (`rhvAlmoco` no front, `"18 - rh".rh_ajuste_almoco` no servidor — a `app_rh_val_tratar` normaliza sempre, mesmo vindo de
     app em cache com 4 batidas). Os 3 ajustes já gravados sem almoço foram corrigidos (evento `almoco_auto` em `tratativa_evento`).
     Antes, o ajuste 06:46–17:00 contava o dia corrido (10:14 em vez de 9:14).
+  - **Jornada que passa da meia-noite** (sw v572, `docs/migracao_rh_val_virada_fds.sql`, pedido do usuário 08/12/2026): saída
+    **antes** da entrada = saída no dia seguinte (ex.: 08:00 → 02:00). As marcações seguem `text[] 'HH:MM'`; a virada é a única vez
+    em que um horário é menor que o anterior (`rhSeq` no front, `app_rh_val_tratar` no servidor; 2 viradas ou jornada ≥ 24h são
+    recusadas). `calc_marcacoes` e `marc_info` já somavam 1440 nesse ponto, então H.trab/HE/noturno/interjornada da Validação e da
+    Análise saem certos. O almoço automático (`rh_ajuste_almoco`/`rhvAlmoco`) também considera a virada. Na tela, os horários do dia
+    seguinte aparecem com "(+1)" (`rhMkTxt`, também no Excel). ⚠️ O Kairos grava a saída da madrugada como **1ª batida do dia
+    seguinte** e os dois dias ficam com batida ímpar: no dia da entrada o Tratar sugere essa saída (+1); no dia seguinte sugere sem ela
+    (regra: os dois dias ímpares e a 1ª batida do dia seguinte antes das 06:00).
+  - **Dia sem inconsistência / folga trabalhada sem ponto** (mesma versão): na aba **Todo o período**, dia sem inconsistência ganha o
+    botão **Ajustar** (só Ajustar ou Justificar). Quando o horário previsto não tem intervalo (Descanso Semanal, Compensado, Feriado),
+    o gestor pode informar o **intervalo** (4 marcações; a `app_rh_val_tratar` mantém as 4 só quando o horário não tem intervalo).
+    Depois de tratado, o dia entra nas abas A tratar/Aguardando RH/Validados e no Exportar (`rhvConta` = inconsistência **ou**
+    tratativa), com a etiqueta "Incluído pelo gestor"; a tratativa fica com `tipos = '{}'`, então não conta no funil de
+    inconsistências da Análise, mas o ajuste validado vale na aba Horas (HE 100% em DSR).
   - Depois que a RH **valida** um ajuste, a linha mostra as **batidas ajustadas** com o selo verde "✓ validado" (as do Kairos ficam
     riscadas embaixo) e **H.trab / HE / Falta / Atraso recalculados** com elas, em verde (o valor do Kairos fica no tooltip). Quando
     uma carga nova do Kairos substitui o dia **sem** trazer as batidas validadas, os números validados continuam valendo. Quando a carga
