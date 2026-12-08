@@ -146,9 +146,11 @@ while ($true) {
       Escrever-Linha '  1. Configurações › Sobre o telefone › toque 7 vezes em "Número da versão" (Samsung: Informações do software › Número de compilação)'
       Escrever-Linha '  2. Configurações › Opções do desenvolvedor › ligue "Depuração USB"'
       Escrever-Linha '  3. Conecte o cabo (de dados, não só de carga), desbloqueie a tela e toque em PERMITIR'
+      Escrever-Linha '  Se o celular nem reage ao cabo (não aparece "Transferência de arquivos"), troque o cabo: muitos só carregam.' 'Yellow'
     }
     $r = Read-Host 'Enter para procurar de novo · S para sair'
-    if ($r -match '^[sS]') { break }
+    # $null = entrada fechada (rodado sem teclado): sai em vez de repetir para sempre
+    if ($null -eq $r -or $r -match '^[sS]') { break }
     continue
   }
 
@@ -162,5 +164,5 @@ while ($true) {
   Write-Host ''
   Write-Host 'Pronto. Pode desconectar. Anotado em registro.txt (pasta do kit).' -ForegroundColor Green
   $r = Read-Host 'Enter para instalar em OUTRO celular · S para sair'
-  if ($r -match '^[sS]') { break }
+  if ($null -eq $r -or $r -match '^[sS]') { break }
 }
