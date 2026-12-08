@@ -522,7 +522,7 @@ acompanhamento de perdas por DMC. Card `#cardPerdas` na categoria **🚧 Em dese
 `homeGate()` por **`ME.dev_acesso`** (controle de acesso por engrenagem — ver abaixo); opaco (`.mod soon`) + 🔒
 para quem não tem. A página tem guarda própria pela sessão Supabase.
 Dados ainda em snapshot estático (futuro: RPCs `app_nrw_*`). Detalhe em `docs/MODULOS.md §11`.
-**Menu (2026-10-22):** `hdpri`/`mm`/`macro` voltaram ao `#nav` do cockpit (Dados & diagnóstico / Execução — comercial); saíram Painel, Componentes IWA, OS/reparos, Parque, Recuperação, Grandes consumidores e Performance contratual (ver `docs/MODULOS.md §11`).
+**Menu (2026-10-22):** `hdpri`/`mm`/`macro` voltaram ao `#nav` do cockpit (Dados & diagnóstico / Execução — comercial); saíram Painel, Componentes IWA, OS/reparos, Parque, Recuperação, Grandes consumidores e Performance contratual (ver `docs/MODULOS.md §11`). **2026-12-08 (sw v569):** `hdpri`/`fraudepri`/`situacao` saíram do `#nav` — só pelo Auxiliar de Programação (sempre em `aux-solo`); "Voltar" virou `‹ AcquaHub` sem ícone.
 **Balanço hídrico (2026-10-22, `s-nrw_balanco`, real):** checklist dinâmico de dados do balanço IWA (ZA inteira) — quadro IWA clicável com rastreio da origem de cada componente; itens em `"11 - perdas_nrw".bh_checklist_item` verificados ao vivo por `app_nrw_checklist()`; ajuste manual (admin, nota obrigatória, histórico em `bh_checklist_log`) via `app_nrw_checklist_salvar`.
 **Histórico fechado por ZA (2026-10-29, `s-historico`, real):** série dez/2023 → hoje de macro/micro/VP/IP/IRVP — fechamento COPASA até fev/2025 em `"11 - perdas_nrw".historico_za` + meses do sistema, via `app_nrw_historico(p_consorcio)` (chama `app_nrw_resultado`); gráfico com variáveis liga/desliga, linha × coluna e visão sazonal jan–dez por ano (volumes e % em 2 gráficos com o mesmo eixo x). Botão **"📈 Adicionar previsão"** (2026-11-03, sw v327): previsão inercial de **12 meses** de VD/VC/VP/IP/IRVP calculada no navegador a partir da própria série (nível dos últimos 12 meses + sazonalidade, faixa de 80% por backtest), refeita sozinha a cada mês fechado, nas duas visões (na Sazonal = 1 linha a mais jan–dez) — sem tabela/RPC nova.
 **Reorg 2026-10:** **Priorização de troca de HD** (`s-hdpri`), **Fiscalização de irregularidades** (`s-fraudepri`,
@@ -708,6 +708,13 @@ tabela `sup_acesso_area` + RPCs `app_sup_area_listar`/`_set` + `ME.sup_areas`; f
   inclui item `ferramenta`** (fix 2026-09 — ferramenta empresta/devolve, não é custo consumido).
 
 ## 9. Regras de ouro ao alterar o app
+
+0. **Interface enxuta (2026-12-08, sw v569):** sem parágrafo explicativo abaixo do título da tela, sem emoji em
+   títulos (`h1`–`h3`), rótulos de seção (`.sec`/`.apsub`) e botões com texto. Ícone só no card de módulo (`.mod .ic`)
+   e em botão só-ícone (⚙️, ✕). Texto de ajuda só quando o campo erra sem ele (ex.: "um trecho por rua reta").
+   **Voltar** é sempre `<button class="bk">‹ Nome da tela de destino</button>` (o mesmo nome do `h1`/card de lá),
+   nunca "‹ Voltar" nem botão largo `btn ghost`; destino dinâmico → rótulo dinâmico (ex.: `#ocBack`, `_supAreaGateBackLbl`).
+   Página separada (perdas/orçamento) volta com `‹ AcquaHub`, sem ícone.
 
 1. **Nunca commite direto no `main`.** Trabalhe em branch, abra PR (o `main` deploya sozinho).
 2. **Subiu mudança em `index.html`/`sw.js`? Incremente `coleta-vN` no `sw.js`** (e `CAD_VER` se mexeu
