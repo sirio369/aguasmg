@@ -955,6 +955,8 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <label>Gestor<select id="rtGestor"><option value="">Todos</option></select></label>
       <label>Apropriação<select id="rtAprop"><option value="">Todas</option></select></label>
       <label>Área<select id="rtArea"><option value="">Todas</option></select></label>
+      <label>Trajeto das<input type="time" id="rtHi"/></label>
+      <label>Às<input type="time" id="rtHf"/></label>
       <label>ZA<select id="rtZa"><option value="">Todas</option><option value="ZA1004">ZA1004 · Contagem</option><option value="ZA0200">ZA0200 · Betim</option></select></label>
       <button class="rtlimpa" id="rtLimpa" type="button">Limpar filtros</button>
     </div>
@@ -23901,10 +23903,10 @@ async function rtBuscar(){ const {data,error}=await sb.rpc('app_rastreio_mapa',{
 async function rtInit(){
   if(!(ME&&ME.dev_acesso)){ toast('Acesso restrito'); irPara('home'); return; }
   rtParar(); rtAtivo=true; rtSemAnt=null;
-  $('#rtZa').onchange=$('#rtArea').onchange=$('#rtGestor').onchange=$('#rtAprop').onchange=()=>{ rtEnquadrou=false; rtDesenhar(); };
+  $('#rtZa').onchange=$('#rtArea').onchange=$('#rtGestor').onchange=$('#rtAprop').onchange=$('#rtHi').onchange=$('#rtHf').onchange=()=>{ rtEnquadrou=false; rtDesenhar(); };
   $('#rtFBtn').onclick=()=>{ const p=$('#rtFP'), ab=p.hidden; p.hidden=!ab; $('#rtFBtn').setAttribute('aria-expanded',String(ab)); };
   let rtBt=null; $('#rtBusca').oninput=()=>{ clearTimeout(rtBt); rtBt=setTimeout(()=>{ rtEnquadrou=false; rtDesenhar(); },250); };
-  $('#rtLimpa').onclick=()=>{ ['#rtBusca',...RT_FILTROS.map(f=>f[0])].forEach(k=>$(k).value=''); rtFst=''; rtSel=null; rtEnquadrou=false; rtDesenhar(); };
+  $('#rtLimpa').onclick=()=>{ ['#rtBusca','#rtHi','#rtHf',...RT_FILTROS.map(f=>f[0])].forEach(k=>$(k).value=''); rtFst=''; rtSel=null; rtEnquadrou=false; rtDesenhar(); };
   $('#rtTraj').onclick=()=>{ rtTraj=!rtTraj; $('#rtTraj').classList.toggle('on',rtTraj); rtDesenhar(); };
   $('#rtFit').onclick=()=>{ rtSel=null; rtEnquadrou=false; rtDesenhar(); };
   if(typeof L!=='undefined' && !rtMap){
@@ -23942,18 +23944,24 @@ function rtFiltra(a){
 }
 // Filtros do painel ☰ (rótulo do chip); a busca fica fora do painel e não vira chip.
 const RT_FILTROS=[['#rtGestor','Gestor'],['#rtAprop','Apropriação'],['#rtArea','Área'],['#rtZa','ZA']];
-function rtFiltrosAtivos(){ return !!$('#rtBusca').value || RT_FILTROS.some(f=>$(f[0]).value); }
+function rtFiltrosAtivos(){ return !!$('#rtBusca').value || !!rtJanela() || RT_FILTROS.some(f=>$(f[0]).value); }
 // chips removíveis dos filtros ativos + contador no botão ☰ Filtros
 function rtChips(){
-  const at=RT_FILTROS.filter(f=>$(f[0]).value);
-  $('#rtFN').textContent=at.length||'';
+  const at=RT_FILTROS.filter(f=>$(f[0]).value), jn=rtJanela();
+  $('#rtFN').textContent=(at.length+(jn?1:0))||'';
   $('#rtChips').innerHTML=at.map(([id,rot])=>{ const sel=$(id), o=sel.options&&sel.options[sel.selectedIndex];
-    return `<button type="button" class="rtchip" data-f="${id}" title="Tirar este filtro"><span>${rot}: ${rtEsc(o?o.text:sel.value)}</span><em>✕</em></button>`; }).join('');
+    return `<button type="button" class="rtchip" data-f="${id}" title="Tirar este filtro"><span>${rot}: ${rtEsc(o?o.text:sel.value)}</span><em>✕</em></button>`; }).join('')
+    +(jn?`<button type="button" class="rtchip" data-f="#rtHi,#rtHf" title="Tirar este filtro"><span>Horário: ${jn.txt}</span><em>✕</em></button>`:'');
   const sa=rtSel&&rtDados&&(rtDados.aparelhos||[]).find(x=>x.id===rtSel);
   if(sa) $('#rtChips').insertAdjacentHTML('afterbegin',`<button type="button" class="rtchip rtchipsel" title="Voltar a ver todas as pessoas"><span>👤 Só ${rtEsc(sa.nome)}</span><em>✕</em></button>`);
-  $('#rtChips').querySelectorAll('.rtchip').forEach(b=>b.onclick=()=>{ if(b.classList.contains('rtchipsel')) rtSel=null; else $(b.dataset.f).value=''; rtEnquadrou=false; rtDesenhar(); });
+  $('#rtChips').querySelectorAll('.rtchip').forEach(b=>b.onclick=()=>{ if(b.classList.contains('rtchipsel')) rtSel=null; else b.dataset.f.split(',').forEach(k=>$(k).value=''); rtEnquadrou=false; rtDesenhar(); });
 }
-function rtVis(a){ return rtVinc(a) && a.ult && rtFiltra(a); }
+// Faixa de horário (Das/Às, 2026-12-08): recorta o trajeto de hoje; com ela ligada o trajeto de todos aparece e só fica no mapa/lista
+// quem tem posição na faixa. O pino continua na posição atual. Início maior que o fim = atravessa a meia-noite.
+function rtJanela(){ const a=$('#rtHi').value, b=$('#rtHf').value; if(!a&&!b) return null; return {de:a?rtHm(a):0, ate:b?rtHm(b):1439, txt:(a||'00:00')+'–'+(b||'23:59')}; }
+function rtTrajDe(a){ const j=rtJanela(), t=a.traj||[]; if(!j) return t;
+  return t.filter(p=>{ const m=rtHm(p[2]); return m!=null&&(j.de<=j.ate?(m>=j.de&&m<=j.ate):(m>=j.de||m<=j.ate)); }); }
+function rtVis(a){ return rtVinc(a) && a.ult && rtFiltra(a) && (!rtJanela()||rtTrajDe(a).length>0); }
 function rtPopup(a){ const s=rtSt(a), u=a.ult||{};
   const sit=u.em_movimento===false||(u.vel_kmh!=null&&u.vel_kmh<3)?'Parada':(u.vel_kmh!=null?'Em deslocamento · '+Math.round(u.vel_kmh)+' km/h':'—');
   return `<div style="min-width:220px"><b>${rtEsc(a.nome)}</b> <span class="chip" style="background:${RT_COR[s]}22;color:${RT_COR[s]}">${RT_ROT[s]}</span>
@@ -23998,10 +24006,10 @@ function rtDesenhar(){
     if(!rtMk[a.id]){ rtMk[a.id]=L.marker(ll,{icon:ic}).bindPopup('').addTo(rtMap); rtMk[a.id].on('click',()=>{ if(rtSel!==a.id){ rtSel=a.id; rtEnquadrou=false; rtDesenhar(); rtMk[a.id]&&rtMk[a.id].openPopup(); } }); }
     rtMk[a.id].setLatLng(ll).setIcon(ic); rtMk[a.id].getPopup().setContent(rtPopup(a));
     rtMk[a.id].setOpacity(foco||!rtFst||s===rtFst?1:.25);
-    if((a.traj||[]).length>1 && (rtTraj||rtSel===a.id)){ const g=rtTrajCamada(a,RT_COR[s],rtSel===a.id,popKeep); if(g) rtLn[a.id]=g; }
+    if(rtTrajDe(a).length>1 && (rtTraj||rtJanela()||rtSel===a.id)){ const g=rtTrajCamada(a,RT_COR[s],rtSel===a.id,popKeep); if(g) rtLn[a.id]=g; }
   });
   if(!rtEnquadrou && mapa.length){ rtEnquadrou=true;
-    if(mapa.length===1){ const a=mapa[0], b=[[a.ult.lat,a.ult.lon]].concat((a.traj||[]).map(p=>[p[0],p[1]]));
+    if(mapa.length===1){ const a=mapa[0], b=[[a.ult.lat,a.ult.lon]].concat(rtTrajDe(a).map(p=>[p[0],p[1]]));
       if(b.length>1) rtMap.fitBounds(b,{padding:[30,30],maxZoom:17}); else rtMap.setView(b[0],16); }
     else rtMap.fitBounds(mapa.map(a=>[a.ult.lat,a.ult.lon]),{padding:[30,30],maxZoom:15}); }
 }
@@ -24017,7 +24025,7 @@ function rtAvisarNovos(){
 // (~12 por trajeto, no mínimo a cada 150 m), giradas pelo ângulo do trecho na tela (Mercator conserva ângulos em qualquer zoom).
 function rtHm(h){ const m=/^(\d\d):(\d\d)/.exec(h||''); return m?(+m[1])*60+(+m[2]):null; }
 function rtTrajCamada(a,cor,foco,popKeep){
-  const pts=(a.traj||[]).filter(p=>p&&p[0]!=null&&p[1]!=null); if(pts.length<2) return null;
+  const pts=rtTrajDe(a).filter(p=>p&&p[0]!=null&&p[1]!=null); if(pts.length<2) return null;
   const ll=pts.map(p=>L.latLng(p[0],p[1])), g=L.layerGroup().addTo(rtMap);
   L.polyline(ll,{color:cor,weight:foco?4:3,opacity:foco?.9:.6,interactive:false}).addTo(g);
   // setas
@@ -24040,7 +24048,7 @@ function rtTrajCamada(a,cor,foco,popKeep){
     const quando=gp.i0===gp.i1||h0===h1?`Passou às <b>${rtEsc(h0)}</b>`:`Parado das <b>${rtEsc(h0)}</b> às <b>${rtEsc(h1)}</b>${dur>0?' ('+(dur>=60?Math.floor(dur/60)+'h'+String(dur%60).padStart(2,'0'):dur+' min')+')':''}`;
     const mk=L.circleMarker(gp.n>1?L.latLng(gp.la/gp.n,gp.lo/gp.n):ll[gp.i0],{radius:ini?(foco?7:5.5):(gp.i0===gp.i1?(foco?3.5:3):(foco?5.5:4.5)),color:'#fff',weight:1.5,fillColor:ini?'#15181d':cor,fillOpacity:1}).addTo(g);
     mk.bindTooltip(rtEsc(txt),{direction:'top',offset:[0,-5]});
-    mk.bindPopup(`<div style="min-width:170px"><b>${rtEsc(a.nome)}</b>${ini?' <span class="chip" style="background:#15181d1a">início do dia</span>':''}${fim&&!ini?' <span class="chip" style="background:'+cor+'22;color:'+cor+'">último ponto</span>':''}<br>${quando}<br>
+    mk.bindPopup(`<div style="min-width:170px"><b>${rtEsc(a.nome)}</b>${ini?' <span class="chip" style="background:#15181d1a">'+(rtJanela()?'início da faixa':'início do dia')+'</span>':''}${fim&&!ini?' <span class="chip" style="background:'+cor+'22;color:'+cor+'">último ponto</span>':''}<br>${quando}<br>
       <a href="https://www.google.com/maps/search/?api=1&query=${pts[gp.i0][0]},${pts[gp.i0][1]}" target="_blank" rel="noopener">Ver no Google Maps</a></div>`);
     mk.on('popupopen',()=>{ rtPopKey=key; }); mk.on('popupclose',()=>{ if(rtPopKey===key) rtPopKey=null; });
     if(popKeep===key) setTimeout(()=>mk.openPopup(),0);
