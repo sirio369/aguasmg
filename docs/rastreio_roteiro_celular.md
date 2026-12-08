@@ -28,6 +28,17 @@ O script instala, libera localização "o tempo todo", segundo plano e bateria, 
 aviso fixo), liga o app com o ID = número de série e espera o 1º envio. `unauthorized` = falta tocar em Permitir.
 Rodar de novo no mesmo celular serve também para **corrigir** permissões que alguém tirou.
 
+### Kit para outras pessoas instalarem (sem o Claude)
+
+```bash
+android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Rastreio-kit-v<versão>.zip
+```
+
+Quem recebe extrai o .zip e dá dois cliques em `Instalar.bat` (passo a passo no `LEIA-ME.txt` do kit). O kit faz o mesmo
+que o `instalar_app.sh` (inclusive remover os apps antigos), um celular depois do outro, e anota data/modelo/série/ID/resultado
+em `registro.txt`. Na 1ª vez num computador ele baixa o Platform-Tools do Google com o aceite de quem está usando (o adb não
+pode ir dentro do kit). App novo = gerar o kit de novo e distribuir; ele atualiza por cima.
+
 ## 2. Confirmar no banco (Supabase MCP)
 
 ```sql
