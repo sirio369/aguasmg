@@ -1,4 +1,4 @@
-﻿# Kit de instalação do AcquaHub Rastreio — roda no Windows, sem Claude e sem programas instalados.
+﻿# Kit de instalação do AcquaHub Suporte (app de rastreio; nome até a 1.3: AcquaHub Rastreio) — roda no Windows, sem Claude e sem programas instalados.
 # Quem usa: dois cliques em "Instalar.bat". Repositório: scripts/rastreio/kit/ (montado por montar_kit.sh).
 # Faz o mesmo que scripts/rastreio/instalar_app.sh: instala/atualiza o app, libera localização "o tempo todo",
 # segundo plano e bateria, nega a notificação (rastreio sem aviso fixo), remove apps de rastreio antigos,
@@ -6,11 +6,13 @@
 
 $ErrorActionPreference = 'Continue'
 $Kit = $PSScriptRoot
-$P = 'br.com.aguasmg.rastreio'
-$Apk = Join-Path $Kit 'acquahub-rastreio.apk'
+# ⚠️ O PowerShell não diferencia maiúsculas de minúsculas (a variável p minúscula e a P maiúscula são a mesma);
+# o pacote do app se chama $Pacote para não ser sobrescrito por um laço qualquer — foi o defeito do kit de 07/12.
+$Pacote = 'br.com.aguasmg.rastreio'
+$Apk = Join-Path $Kit 'acquahub-suporte.apk'
 $Registro = Join-Path $Kit 'registro.txt'
 $Versao = (Get-Content (Join-Path $Kit 'versao.txt') -ErrorAction SilentlyContinue | Select-Object -First 1)
-try { $Host.UI.RawUI.WindowTitle = 'AcquaHub Rastreio — instalador' } catch {}
+try { $Host.UI.RawUI.WindowTitle = 'AcquaHub Suporte — instalador' } catch {}
 
 function Escrever-Linha($txt, $cor = 'Gray') { Write-Host $txt -ForegroundColor $cor }
 function Escrever-Ok($txt)    { Write-Host "  [ ok ] $txt" -ForegroundColor Green }
@@ -18,11 +20,11 @@ function Escrever-Aviso($txt) { Write-Host "  [aviso] $txt" -ForegroundColor Yel
 function Escrever-Falha($txt) { Write-Host "  [FALHA] $txt" -ForegroundColor Red }
 
 Write-Host ''
-Write-Host ' AcquaHub Rastreio — instalação nos celulares' -ForegroundColor Cyan
+Write-Host ' AcquaHub Suporte — instalação nos celulares' -ForegroundColor Cyan
 if ($Versao) { Write-Host " versão do app no kit: $Versao" -ForegroundColor DarkGray }
 Write-Host ''
 
-if (-not (Test-Path $Apk)) { Escrever-Falha "Arquivo acquahub-rastreio.apk não está na pasta do kit."; exit 2 }
+if (-not (Test-Path $Apk)) { Escrever-Falha "Arquivo acquahub-suporte.apk não está na pasta do kit."; exit 2 }
 
 # ---------- adb (ferramenta oficial do Google que fala com o celular pelo cabo) ----------
 $Adb = $null
@@ -62,7 +64,7 @@ function Instalar-Celular($S) {
   $fab = Invocar-Shell $S getprop ro.product.manufacturer
   $mod = Invocar-Shell $S getprop ro.product.model
   $and = Invocar-Shell $S getprop ro.build.version.release
-  $antes = ((Invocar-Shell $S dumpsys package $P) -split "`n" | Where-Object { $_ -match 'versionName=' } | Select-Object -First 1) -replace '.*versionName=', ''
+  $antes = ((Invocar-Shell $S dumpsys package $Pacote) -split "`n" | Where-Object { $_ -match 'versionName=' } | Select-Object -First 1) -replace '.*versionName=', ''
   Write-Host ''
   Write-Host "=== $fab $mod · Android $and · série $S" -ForegroundColor Cyan
   if ($antes) { Escrever-Linha "  app atual: $antes" 'DarkGray' }
@@ -70,22 +72,29 @@ function Instalar-Celular($S) {
   $out = (& $Adb -s $S install -r $Apk 2>&1 | Out-String)
   if ($out -notmatch 'Success') {
     if ($out -match 'UPDATE_INCOMPATIBLE') {
-      Escrever-Falha 'o app instalado foi assinado com outra chave. Desinstale o "AcquaHub Rastreio" do celular e rode de novo.'
+      Escrever-Falha 'o app instalado foi assinado com outra chave. Desinstale o "AcquaHub Suporte" do celular e rode de novo.'
     } else { Escrever-Falha "instalação: $($out.Trim())" }
     return @{ ok = $false; serie = $S; modelo = "$fab $mod"; motivo = 'instalação' }
   }
   Escrever-Ok "app instalado$(if ($antes) { " (era $antes)" })"
 
-  foreach ($p in 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION') {
-    Invocar-Shell $S pm grant $P "android.permission.$p" | Out-Null
+  foreach ($perm_ in 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION') {
+    Invocar-Shell $S pm grant $Pacote "android.permission.$perm_" | Out-Null
   }
-  Invocar-Shell $S pm revoke $P android.permission.POST_NOTIFICATIONS | Out-Null
-  Invocar-Shell $S cmd appops set $P RUN_ANY_IN_BACKGROUND allow | Out-Null
-  Invocar-Shell $S cmd appops set $P RUN_IN_BACKGROUND allow | Out-Null
-  Invocar-Shell $S cmd appops set $P AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore | Out-Null
-  Invocar-Shell $S dumpsys deviceidle whitelist "+$P" | Out-Null
-  $perm = Invocar-Shell $S dumpsys package $P
-  if ($perm -match 'ACCESS_BACKGROUND_LOCATION: granted=true') {
+  Invocar-Shell $S pm revoke $Pacote android.permission.POST_NOTIFICATIONS | Out-Null
+  Invocar-Shell $S cmd appops set $Pacote RUN_ANY_IN_BACKGROUND allow | Out-Null
+  Invocar-Shell $S cmd appops set $Pacote RUN_IN_BACKGROUND allow | Out-Null
+  Invocar-Shell $S cmd appops set $Pacote AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore | Out-Null
+  Invocar-Shell $S dumpsys deviceidle whitelist "+$Pacote" | Out-Null
+  $perm = Invocar-Shell $S dumpsys package $Pacote
+  if ($perm -notmatch 'ACCESS_FINE_LOCATION: granted=true' -or $perm -notmatch 'ACCESS_BACKGROUND_LOCATION: granted=true') {
+    Start-Sleep -Seconds 2
+    foreach ($perm_ in 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION') {
+      Invocar-Shell $S pm grant $Pacote "android.permission.$perm_" | Out-Null
+    }
+    $perm = Invocar-Shell $S dumpsys package $Pacote
+  }
+  if ($perm -match 'ACCESS_FINE_LOCATION: granted=true' -and $perm -match 'ACCESS_BACKGROUND_LOCATION: granted=true') {
     Escrever-Ok 'localização o tempo todo, segundo plano e bateria liberados; sem aviso fixo na barra'
   } else {
     Escrever-Aviso 'a localização "o tempo todo" não foi liberada. Xiaomi: ligue também "Depuração USB (configurações de segurança)" e rode de novo.'
@@ -105,25 +114,47 @@ function Instalar-Celular($S) {
   # ID do aparelho = número de série (Configurações › Sobre o telefone)
   $ns = Invocar-Shell $S getprop ro.serialno
   if (-not $ns) { $ns = $S }
+  # O app não tem tela: o kit abre a IniciarActivity uma vez para ligá-lo. Com a tela BLOQUEADA o Android segura essa
+  # abertura até desbloquear e o app fica instalado mas parado — então acorda a tela, confere se ligou e, se não,
+  # pede para desbloquear e tenta de novo.
   Invocar-Adb -s $S logcat -c | Out-Null
-  Invocar-Shell $S am start -n "$P/.IniciarActivity" --es id $ns | Out-Null
-  Escrever-Linha '  … aguardando o 1º envio (até 40 s)' 'DarkGray'
-  $id = ''; $ok = $false; $log = ''
-  for ($i = 0; $i -lt 20; $i++) {
-    $log = (& $Adb -s $S logcat -d -s AcquaHubRastreio 2>$null) -join "`n"
+  $ligou = $false; $log = ''
+  for ($t = 1; $t -le 3 -and -not $ligou; $t++) {
+    Invocar-Shell $S input keyevent KEYCODE_WAKEUP | Out-Null
+    Invocar-Shell $S am start -n "$Pacote/.IniciarActivity" --es id $ns | Out-Null
+    for ($i = 0; $i -lt 6; $i++) {
+      Start-Sleep -Seconds 2
+      $log = (& $Adb -s $S logcat -d -s AcquaHubRastreio 2>$null) -join "`n"
+      if ((Invocar-Shell $S dumpsys activity services $Pacote) -match 'ServiceRecord') { $ligou = $true; break }
+    }
+    if (-not $ligou -and $t -lt 3) {
+      Escrever-Aviso 'o app não ligou: a tela do celular deve estar BLOQUEADA.'
+      $r = Read-Host '        Desbloqueie o celular, deixe a tela ligada e aperte Enter (S pula este celular)'
+      if ($null -eq $r -or $r -match '^[sS]') { break }
+    }
+  }
+  $id = ''; $ok = $false
+  if ($ligou) {
+    Escrever-Ok 'app ligado'
+    Escrever-Linha '  … aguardando o 1º envio (até 40 s)' 'DarkGray'
+    for ($i = 0; $i -lt 20; $i++) {
+      $log = (& $Adb -s $S logcat -d -s AcquaHubRastreio 2>$null) -join "`n"
+      if ($log -match 'enviadas') { $ok = $true; break }
+      Start-Sleep -Seconds 2
+    }
     $m = [regex]::Matches($log, 'id=([A-Za-z0-9_-]+)')
     if ($m.Count) { $id = $m[$m.Count - 1].Groups[1].Value }
-    if ($log -match 'enviadas') { $ok = $true; break }
-    Start-Sleep -Seconds 2
   }
   if (-not $id) { $id = $ns }
   if ($ok) { Escrever-Ok "enviando · ID do aparelho: $id" }
-  else {
-    Escrever-Falha "ainda não enviou (ID: $id). Confira a internet do celular. Últimas linhas:"
-    ($log -split "`n" | Select-Object -Last 4) | ForEach-Object { Escrever-Linha "        $_" 'DarkGray' }
+  elseif (-not $ligou) {
+    Escrever-Falha 'o app foi instalado mas não ligou. Desbloqueie o celular e rode o kit de novo com ele conectado.'
+  } else {
+    Escrever-Falha "o app ligou mas ainda não enviou (ID: $id). Confira a internet do celular; ele tenta de novo sozinho."
+    ($log -split "`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 4) | ForEach-Object { Escrever-Linha "        $_" 'DarkGray' }
   }
   Write-Host "  → No AcquaHub: Piloto › Gerenciar aparelhos › vincule `"$id`" à pessoa." -ForegroundColor White
-  return @{ ok = $ok; serie = $S; modelo = "$fab $mod"; id = $id; motivo = $(if ($ok) { '' } else { 'sem envio' }) }
+  return @{ ok = $ok; serie = $S; modelo = "$fab $mod"; id = $id; motivo = $(if ($ok) { '' } elseif ($ligou) { 'sem envio' } else { 'app não ligou (tela bloqueada?)' }) }
 }
 
 # ---------- laço: conecta, instala, próximo ----------

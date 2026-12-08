@@ -1,7 +1,7 @@
 # Piloto de rastreamento — roteiro técnico com o celular no cabo
 
 Para o Claude (ou quem for instalar/diagnosticar) quando o usuário conecta um celular do piloto no computador.
-O único app aceito é o **AcquaHub Rastreio** (`android/rastreio/`); a Edge Function `rastreio-ingest` recusa (403)
+O único app aceito é o **AcquaHub Suporte** (até a 1.3 "AcquaHub Rastreio"; `android/rastreio/`, pacote `br.com.aguasmg.rastreio`); a Edge Function `rastreio-ingest` recusa (403)
 qualquer envio sem o header `x-rastreio-app`. Módulo: `docs/MODULOS.md §34`.
 
 ## 0. Pré-requisitos
@@ -31,13 +31,16 @@ Rodar de novo no mesmo celular serve também para **corrigir** permissões que a
 ### Kit para outras pessoas instalarem (sem o Claude)
 
 ```bash
-android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Rastreio-kit-v<versão>.zip
+android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Suporte-kit-v<versão>.zip
 ```
 
 Quem recebe extrai o .zip e dá dois cliques em `Instalar.bat` (passo a passo no `LEIA-ME.txt` do kit). O kit faz o mesmo
 que o `instalar_app.sh` (inclusive remover os apps antigos), um celular depois do outro, e anota data/modelo/série/ID/resultado
 em `registro.txt`. Na 1ª vez num computador ele baixa o Platform-Tools do Google com o aceite de quem está usando (o adb não
 pode ir dentro do kit). App novo = gerar o kit de novo e distribuir; ele atualiza por cima.
+O kit confere se o serviço subiu (`dumpsys activity services`); se não subiu (tela bloqueada segura a abertura do app sem
+tela), acorda a tela e pede para desbloquear antes de tentar de novo. ⚠️ No `Instalar.ps1`, lembrar que o PowerShell não
+diferencia maiúsculas: `$p` e `$P` são a mesma variável (o kit de 07/12 tinha esse defeito e ligava o app errado).
 
 ## 2. Confirmar no banco (Supabase MCP)
 
