@@ -31,7 +31,7 @@ Rodar de novo no mesmo celular serve também para **corrigir** permissões que a
 ### Kit para outras pessoas instalarem (sem o Claude)
 
 ```bash
-android/rastreio/build.sh && scripts/rastreio/montar_kit.sh   # → ../Rastreio/AcquaHub-Suporte-kit-v<versão>.zip
+android/rastreio/build.sh && scripts/rastreio/montar_kit.sh --publicar   # → ../Rastreio/AcquaHub-Suporte-kit-v<versão>.zip + cópia em public/rastreio/ (botão de download no Gerenciar)
 ```
 
 Quem recebe extrai o .zip e dá dois cliques em `Instalar.bat` (passo a passo no `LEIA-ME.txt` do kit). O kit faz o mesmo
