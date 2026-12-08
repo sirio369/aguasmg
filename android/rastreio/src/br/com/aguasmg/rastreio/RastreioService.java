@@ -122,10 +122,10 @@ public class RastreioService extends Service implements LocationListener {
 
     private void primeiroPlano() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.createNotificationChannel(new NotificationChannel("rastreio", "Rastreio", NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel("rastreio", "Suporte", NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, "rastreio")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("AcquaHub Rastreio")
+            .setContentTitle("AcquaHub Suporte")
             .setOngoing(true)
             .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
