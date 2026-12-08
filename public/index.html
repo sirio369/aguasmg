@@ -23762,7 +23762,7 @@ function acRender(){
   $('#acItens').querySelectorAll('[data-ac]').forEach(el=>el.addEventListener('click',()=>acAbrir(el.dataset.ac)));
 }
 function acVoltar(){ acEdit=null; $('#acForm').classList.add('hidden'); $('#acForm').innerHTML=''; $('#acLista').classList.remove('hidden'); }
-const acCampos=['fisc_acesso','nome','cpf','data_nascimento','genero','cargo_id','consorcio','funcao','aprovador_uuid','aprovador2_uuid','codigo_area','area','matricula','modalidade','admissao','demissao','projeto','custo_direto_indireto','frente_empresa'];
+const acCampos=['fisc_acesso','terceiro_cadastro','terceiro_suprimentos','nome','cpf','data_nascimento','genero','cargo_id','consorcio','funcao','aprovador_uuid','aprovador2_uuid','codigo_area','area','matricula','modalidade','admissao','demissao','projeto','custo_direto_indireto','frente_empresa'];
 function acAbrir(id){
   const c=id?acD.colaboradores.find(x=>x.id===id):{funcao:'campo',ativo:true}; if(!c) return;
   acEdit={id:id||null,orig:c};
@@ -23795,6 +23795,8 @@ function acAbrir(id){
       ${campo('codigo_area','Código da área',inp('codigo_area'))}
       ${campo('matricula','Matrícula',inp('matricula'))}
       ${campo('modalidade','Modalidade (TERCEIRO limita os módulos)',sel('modalidade',simples(['CLT','PJ','TERCEIRO'],c.modalidade)))}
+      <div id="acTercCad" class="hidden"><label for="ac_terceiro_cadastro">Terceiro · Cadastro técnico</label><select id="ac_terceiro_cadastro"><option value="false"${c.terceiro_cadastro?'':' selected'}>Não vê</option><option value="true"${c.terceiro_cadastro?' selected':''}>Vê o Cadastro técnico</option></select></div>
+      <div id="acTercSup" class="hidden"><label for="ac_terceiro_suprimentos">Terceiro · Almoxarifado</label><select id="ac_terceiro_suprimentos"><option value="false"${c.terceiro_suprimentos?'':' selected'}>Só com material em posse</option><option value="true"${c.terceiro_suprimentos?' selected':''}>Sempre vê o Almoxarifado</option></select></div>
       ${campo('admissao','Admissão',inp('admissao','date'))}
       ${campo('demissao','Demissão',inp('demissao','date'))}
       ${campo('projeto','Projeto',sel('projeto',simples(['Contagem','Betim','Ambos'],c.projeto)))}
@@ -23815,6 +23817,10 @@ function acAbrir(id){
   const fisc=$('#ac_fisc_acesso'), acesso=$('#ac_funcao'); let antes=acesso.value;
   const travaFisc=()=>{ if(acesso.value==='fiscal'){ fisc.value='true'; fisc.disabled=true; } else { fisc.disabled=false; if(antes==='fiscal') fisc.value='false'; } antes=acesso.value; };
   acesso.addEventListener('change',travaFisc); travaFisc();
+  // marcas do terceiro: só aparecem (e só vão ao banco) com a modalidade TERCEIRO
+  const moda=$('#ac_modalidade');
+  const mostraTerc=()=>{ const t=moda.value==='TERCEIRO'; for(const [w,k] of [['#acTercCad','terceiro_cadastro'],['#acTercSup','terceiro_suprimentos']]){ $(w).classList.toggle('hidden',!t); $('#ac_'+k).disabled=!t; } };
+  moda.addEventListener('change',mostraTerc); mostraTerc();
   $('#acVoltarBt').addEventListener('click',acVoltar);
   $('#acSalvar').addEventListener('click',acSalvar);
   if($('#acStatus')) $('#acStatus').addEventListener('click',acStatus);
@@ -23823,10 +23829,11 @@ function acAbrir(id){
 }
 const acCpfOk=v=>{ const d=String(v).replace(/\D/g,''); if(d.length!==11||/^(\d)\1+$/.test(d)) return false; return [9,10].every(n=>{ let s=0; for(let i=0;i<n;i++) s+=+d[i]*(n+1-i); return (s*10)%11%10===+d[n]; }); };
 // só vai ao banco o que mudou
+const AC_BOOL=['fisc_acesso','terceiro_cadastro','terceiro_suprimentos'];
 function acMudancas(){
   const o=acEdit.orig, out={};
   for(const k of acCampos){ const el=$('#ac_'+k); if(!el||el.disabled) continue; const v=el.value.trim(), ant=o[k]==null?'':String(o[k]);
-    if(k==='fisc_acesso'){ const b=v==='true'; if(b!==!!o.fisc_acesso) out[k]=b; continue; }
+    if(AC_BOOL.includes(k)){ const b=v==='true'; if(b!==!!o[k]) out[k]=b; continue; }
     if(k==='cpf'?v.replace(/\D/g,'')!==ant.replace(/\D/g,''):v!==ant) out[k]=v; }
   return out;
 }
