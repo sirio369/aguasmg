@@ -1009,6 +1009,8 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <select id="rpAp" aria-label="Aparelho"><option value="">Carregando…</option></select>
       <label class="rpd">De <input type="date" id="rpDe"/></label>
       <label class="rpd">Até <input type="date" id="rpAte"/></label>
+      <label class="rpd">Das <input type="time" id="rpHi"/></label>
+      <label class="rpd">Às <input type="time" id="rpHf"/></label>
       <button class="rtb" type="button" id="rpExp" title="Baixar a linha do tempo em Excel (CSV)">Exportar</button>
     </div>
     <div id="rpCab"></div>
@@ -24244,7 +24246,7 @@ function rgExportar(){
 // (intervalo alterado, aparelho apagado), os vínculos (com quem esteve), as lacunas (sem posição por mais de 3 pulsos, mín. 5 min) e
 // a 1ª/última posição de cada dia. Linha do tempo por dia com filtro por categoria + mapa do trajeto (só 48 h de posições) + CSV.
 // Sem p_aparelho a RPC lista todos os aparelhos que já existiram (inclusive apagados que deixaram histórico).
-var rpApSel=null, rpMap=null, rpCamada=null, rpMk=null, rpDados=null, rpItens=[], rpCat='';
+var rpApSel=null, rpMap=null, rpCamada=null, rpMk=null, rpDados=null, rpItens=[], rpCat='', rpTraj=[], rpDias=new Map();
 const RP_CAT={vinculo:'Vínculo',energia:'Ligar/desligar e bateria',config:'Configurações do celular',rede:'Internet',sinal:'Posições',app:'App',gestao:'Gestão'};
 const RP_EV={
   celular_ligado:['🔌','Celular ligado','energia','ok'], desligando:['⏻','Celular desligando','energia','bad'],
@@ -24269,6 +24271,13 @@ const RP_EV={
 };
 const rpDia=ts=>new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const rpHm=ts=>new Date(ts).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
+// Faixa de horário (Das/Às, 2026-12-08): vale para cada dia do período, filtrada no navegador (linha do tempo, 1ª/última
+// posição do dia, trajeto e CSV). Início maior que o fim = atravessa a meia-noite (ex.: 22:00 às 06:00). Vazio = o dia todo.
+const rpMinDia=ts=>{ const [h,m]=rpHm(ts).split(':'); return (+h)*60+(+m); };
+function rpJanela(){ const a=$('#rpHi').value, b=$('#rpHf').value; if(!a&&!b) return null;
+  const mn=v=>{ const [h,m]=v.split(':'); return (+h)*60+(+m); }; return {de:a?mn(a):0, ate:b?mn(b):1439}; }
+function rpNaJanela(ts,j){ if(!j) return true; const m=rpMinDia(ts); return j.de<=j.ate ? (m>=j.de&&m<=j.ate) : (m>=j.de||m<=j.ate); }
+function rpAplicar(){ if(!rpDados) return; if(rpCamada){ rpCamada.remove(); rpCamada=null; } if(rpMk){ rpMk.remove(); rpMk=null; } rpMontar(); rpRender(); rpMapa(); }
 const rpDur=m=>m>=60?Math.floor(m/60)+'h'+String(Math.round(m%60)).padStart(2,'0'):Math.round(m)+' min';
 async function rpInit(){
   if(!(ME&&ME.dev_acesso)){ toast('Acesso restrito'); irPara('home'); return; }
@@ -24279,6 +24288,7 @@ async function rpInit(){
   $('#rpDe').max=$('#rpAte').max=hoje;
   $('#rpAp').onchange=()=>{ rpApSel=$('#rpAp').value||null; rpCarregar(); };
   $('#rpDe').onchange=$('#rpAte').onchange=rpCarregar;
+  $('#rpHi').onchange=$('#rpHf').onchange=rpAplicar;
   $('#rpExp').onclick=rpExportar;
   if(typeof L!=='undefined' && !rpMap){ rpMap=L.map('rpMap',{zoomControl:true,preferCanvas:true}).setView([-19.94,-44.12],12); mapAddCamadaBase(rpMap); mapAddLimiteZA(rpMap); }
   setTimeout(()=>{ if(rpMap) rpMap.invalidateSize(); },80);
@@ -24324,11 +24334,20 @@ function rpMontar(){
     if(v.fim&&dentro(v.fim)) it.push({ts:v.fim,ic:'✂️',tit:'Desvinculado de '+(v.pessoa||'?'),cat:'vinculo',cls:'',det:[v.motivo?'motivo: '+v.motivo:'',v.fim_por?'por '+v.fim_por:''].filter(Boolean).join(' · '),orig:'AcquaHub'});
   });
   (d.lacunas||[]).forEach(g=>it.push({ts:g.de,ic:'⚠️',tit:'Sem posição por '+rpDur(g.min),cat:'sinal',cls:g.min>=60?'bad':'warn',det:'de '+rpHm(g.de)+' a '+rtHora(g.ate),orig:''}));
-  (d.dias||[]).forEach(x=>{
-    it.push({ts:x.primeira,ic:'🟢',tit:'Primeira posição do dia',cat:'sinal',cls:'',det:'',orig:''});
-    it.push({ts:x.ultima,ic:'🔴',tit:'Última posição do dia',cat:'sinal',cls:'',det:x.n+' posições no dia',orig:''});
+  // com faixa de horário: trajeto só dentro dela (guarda o índice original p/ quebrar a linha onde a faixa corta) e
+  // 1ª/última posição/contagem do dia recalculadas sobre ele; dias sem trajeto guardado (> 48 h) ficam com o do servidor
+  const j=rpJanela(), traj=(d.traj||[]).map((p,i)=>[p[0],p[1],p[2],i]);
+  rpTraj=j?traj.filter(p=>rpNaJanela(p[2],j)):traj;
+  rpDias=new Map((d.dias||[]).map(x=>[x.dia,x]));
+  if(j){ const comTraj=new Set(traj.map(p=>rpDia(p[2])));
+    comTraj.forEach(dd=>rpDias.delete(dd));
+    rpTraj.forEach(p=>{ const dd=rpDia(p[2]), x=rpDias.get(dd); if(!x) rpDias.set(dd,{dia:dd,primeira:p[2],ultima:p[2],n:1}); else { x.ultima=p[2]; x.n++; } }); }
+  const sufx=j?' na faixa de horário':' do dia';
+  rpDias.forEach(x=>{
+    it.push({ts:x.primeira,ic:'🟢',tit:'Primeira posição'+sufx,cat:'sinal',cls:'',det:'',orig:''});
+    it.push({ts:x.ultima,ic:'🔴',tit:'Última posição'+sufx,cat:'sinal',cls:'',det:x.n+' posições'+sufx,orig:''});
   });
-  rpItens=it.sort((p,q)=>new Date(q.ts)-new Date(p.ts));
+  rpItens=it.filter(i=>rpNaJanela(i.ts,j)).sort((p,q)=>new Date(q.ts)-new Date(p.ts));
 }
 function rpCabecalho(){
   const d=rpDados, a=d.aparelho, v=(d.vinculos||[])[0];
@@ -24346,25 +24365,26 @@ function rpRender(){
   $('#rpFil').innerHTML=`<button type="button" data-c="" class="${rpCat?'':'on'}">Tudo<b>${rpItens.length}</b></button>`
     +Object.keys(RP_CAT).filter(c=>cont[c]).map(c=>`<button type="button" data-c="${c}" class="${rpCat===c?'on':''}">${RP_CAT[c]}<b>${cont[c]}</b></button>`).join('');
   $('#rpFil').querySelectorAll('button').forEach(b=>b.onclick=()=>{ rpCat=b.dataset.c; rpRender(); });
-  const its=rpItens.filter(i=>!rpCat||i.cat===rpCat), dias=new Map((rpDados.dias||[]).map(x=>[x.dia,x])), temTraj=!!(rpDados.traj&&rpDados.traj.length);
+  const its=rpItens.filter(i=>!rpCat||i.cat===rpCat), dias=rpDias, temTraj=!!rpTraj.length;
   let html='', dAnt=null;
   its.forEach((i,k)=>{ const dia=rpDia(i.ts);
     if(dia!==dAnt){ dAnt=dia; const x=dias.get(dia), dt=new Date(dia+'T12:00:00');
       html+=`<div class="rpdia">${dt.toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'})}<small>${x?x.n+' posições, '+rpHm(x.primeira)+'–'+rpHm(x.ultima):'sem posições guardadas'}</small></div>`; }
     html+=`<div class="rpev ${i.cls} ${temTraj?'clk':''}" data-k="${k}" title="${rtEsc(RP_CAT[i.cat]+(i.orig?' · '+i.orig:''))}"><time>${rpHm(i.ts)}</time><span class="ic">${i.ic}</span><div><b>${rtEsc(i.tit)}</b>${i.det?'<small>'+rtEsc(i.det)+'</small>':''}</div></div>`; });
-  $('#rpLinha').innerHTML=html||'<p class="sub">Nada registrado nesse período'+(rpCat?' nessa categoria':'')+'.</p>';
+  $('#rpLinha').innerHTML=html||'<p class="sub">Nada registrado nesse período'+(rpJanela()?' e horário':'')+(rpCat?' nessa categoria':'')+'.</p>';
   $('#rpLinha').querySelectorAll('.rpev.clk').forEach(el=>el.onclick=()=>rpMostrar(its[+el.dataset.k]));
 }
 // trajeto do período: linhas quebradas nas lacunas (não liga o antes e o depois de um "sem posição") + pontos com a hora
 function rpMapa(){
   if(!rpMap) return;
-  const t=rpDados.traj||[], lac=new Set((rpDados.lacunas||[]).map(g=>new Date(g.ate).getTime()));
+  const t=rpTraj, lac=new Set((rpDados.lacunas||[]).map(g=>new Date(g.ate).getTime()));
   const ini=rpDados.posicoes_desde, info=$('#rpMapInfo');
+  if(!t.length&&rpJanela()&&(rpDados.traj||[]).length){ info.textContent='Sem posição nessa faixa de horário.'; return; }
   if(!t.length){ info.textContent=ini?'Sem posição nesse período. Posições guardadas desde '+rtHora(ini)+' (só as últimas 48 h).':'Sem posições guardadas (só as últimas 48 h ficam).'; return; }
   rpMap.invalidateSize();
   rpCamada=L.featureGroup().addTo(rpMap);
   let seg=[]; const segs=[seg];
-  t.forEach(p=>{ if(seg.length&&lac.has(new Date(p[2]).getTime())){ seg=[]; segs.push(seg); } seg.push([p[0],p[1]]); });
+  t.forEach((p,i)=>{ if(seg.length&&(lac.has(new Date(p[2]).getTime())||(i&&p[3]!==t[i-1][3]+1))){ seg=[]; segs.push(seg); } seg.push([p[0],p[1]]); });
   segs.forEach(s=>{ if(s.length>1) L.polyline(s,{color:'#1d6fd6',weight:3,opacity:.75,interactive:false}).addTo(rpCamada); });
   // pontos: no máximo ~1500 no mapa (7 dias a 30 s passam de 10 mil)
   const passo=Math.max(1,Math.ceil(t.length/1500));
@@ -24372,11 +24392,11 @@ function rpMapa(){
     L.circleMarker([p[0],p[1]],{radius:pont?6:2.5,color:'#fff',weight:pont?2:.5,fillColor:i===0?'#1a7f4b':pont?'#b3261e':'#1d6fd6',fillOpacity:1})
       .bindTooltip(rtHora(p[2]),{direction:'top'}).addTo(rpCamada); });
   rpMap.fitBounds(rpCamada.getBounds(),{padding:[30,30],maxZoom:17});
-  info.textContent=t.length+' posições no período (verde = primeira, vermelho = última). Posições guardadas só das últimas 48 h'+(ini?' — desde '+rtHora(ini):'')+'.';
+  info.textContent=t.length+' posições no período'+(rpJanela()?' e horário':'')+' (verde = primeira, vermelho = última). Posições guardadas só das últimas 48 h'+(ini?' — desde '+rtHora(ini):'')+'.';
 }
 // toque num item da linha do tempo: marca no mapa a posição mais próxima daquela hora
 function rpMostrar(i){
-  const t=rpDados.traj||[]; if(!t.length||!rpMap) return;
+  const t=rpTraj; if(!t.length||!rpMap) return;
   const alvo=new Date(i.ts).getTime(); let best=null, bd=Infinity;
   t.forEach(p=>{ const dd=Math.abs(new Date(p[2]).getTime()-alvo); if(dd<bd){ bd=dd; best=p; } });
   if(!best) return;
