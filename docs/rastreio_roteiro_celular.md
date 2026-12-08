@@ -38,6 +38,9 @@ Quem recebe extrai o .zip e dá dois cliques em `Instalar.bat` (passo a passo no
 que o `instalar_app.sh` (inclusive remover os apps antigos), um celular depois do outro, e anota data/modelo/série/ID/resultado
 em `registro.txt`. Na 1ª vez num computador ele baixa o Platform-Tools do Google com o aceite de quem está usando (o adb não
 pode ir dentro do kit). App novo = gerar o kit de novo e distribuir; ele atualiza por cima.
+O kit confere se o serviço subiu (`dumpsys activity services`); se não subiu (tela bloqueada segura a abertura do app sem
+tela), acorda a tela e pede para desbloquear antes de tentar de novo. ⚠️ No `Instalar.ps1`, lembrar que o PowerShell não
+diferencia maiúsculas: `$p` e `$P` são a mesma variável (o kit de 07/12 tinha esse defeito e ligava o app errado).
 
 ## 2. Confirmar no banco (Supabase MCP)
 
