@@ -11640,6 +11640,9 @@ const PRD_P=(()=>{
     if(['dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome'].every(n=>nomes.includes(n))){
       const tabelas={}; ['dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome'].forEach(n=>tabelas[n]=tabela(abas[n]));
       return {tipo:'parametros',tabelas}; }
+    // Faturado.xlsx: tabela Faturado (cabeçalho consorcio_id … valor_faturado); pode vir só com o cabeçalho
+    for(const n of nomes){ const rows=abas[n]; for(let i=0;i<Math.min(rows.length,10);i++){ const r=(rows[i]||[]).map(tx);
+      if(r.includes('consorcio_id')&&r.includes('valor_faturado')) return {tipo:'faturado',tabelas:{faturado:tabela(rows,i)}}; } }
     let esc=null, cal=null;
     for(const n of nomes){ const rows=abas[n];
       if(!esc) for(let i=0;i<Math.min(rows.length,15);i++){ const r=(rows[i]||[]).map(tx), a=r.indexOf('Consórcio'), b=r.indexOf('Ações');
@@ -11648,17 +11651,18 @@ const PRD_P=(()=>{
             const ms={}; meses.forEach(([j,m])=>{ const v=x[j]; ms[m]=(v==null||v===''||isNaN(+v))?null:+v; });
             L.push({consorcio:tx(x[a])||null,acoes:tx(x[b])||null,meses:ms}); }
           esc=L; break; } }
-      if(!cal){ const r=(rows[0]||[]).map(tx), a=r.indexOf('Data'), b=r.indexOf('Dia Útil');
-        if(a>=0&&b>=0) cal=rows.slice(1).filter(x=>x&&x[a]!=null&&x[a]!=='').map(x=>({data:dt(x[a]),dia_util:tx(x[b])})).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.data)); }
+      if(!cal){ const r=(rows[0]||[]).map(tx), a=r.indexOf('Data'), b=r.indexOf('Dia Útil'), c=r.indexOf('Dia da Semana');
+        if(a>=0&&b>=0) cal=rows.slice(1).filter(x=>x&&x[a]!=null&&x[a]!=='').map(x=>({data:dt(x[a]),dia_util:tx(x[b]),dia_semana:c>=0?tx(x[c]):null})).filter(x=>/^\d{4}-\d\d-\d\d$/.test(x.data)); }
     }
     if(esc&&cal) return {tipo:'meta',tabelas:{escopo:esc,calendario:cal}};
     return null; }
   return {ler};
 })();
-const PRD_TIPO={parametros:'Parâmetros do modelo',meta:'Meta de produção (orçado)'};
+const PRD_TIPO={parametros:'Parâmetros do modelo',meta:'Meta de produção (orçado)',faturado:'Faturado (medições)'};
 const PRD_SUB={parametros:'Parametros_Modelo.xlsx como está · abas dContrato, dItemTR, dAcaoItem, dCodigo, Regras e dAcaoNome',
-  meta:'Produção - Reformulado.xlsx como está · aba Escopo (meta mensal por consórcio × ação) e aba Calendario (dias úteis)'};
-let PRD_AC=null, PRD_AC_T=0, prdcDados=null, prdcFila={parametros:[],meta:[]}, prdcRodando={}, prdcAlvo=null;
+  meta:'Produção - Reformulado.xlsx como está · aba Escopo (meta mensal por consórcio × ação) e aba Calendario (dias úteis)',
+  faturado:'Faturado.xlsx como está · tabela Faturado, um lançamento por linha (pode ir só com o cabeçalho enquanto não houver medição)'};
+let PRD_AC=null, PRD_AC_T=0, prdcDados=null, prdcFila={parametros:[],meta:[],faturado:[]}, prdcRodando={}, prdcAlvo=null;
 async function prdAcesso(force){
   if(!force&&PRD_AC&&Date.now()-PRD_AC_T<300000) return PRD_AC;
   try{ const {data,error}=await sb.rpc('app_prod_bi_acesso'); if(error) throw error; PRD_AC=data||{}; PRD_AC_T=Date.now(); }catch(e){ PRD_AC=PRD_AC||{}; }
@@ -11723,7 +11727,7 @@ async function prdcEnviar(it,tipo){
     const L=PRD_P.ler(abas);
     if(!L) throw new Error('Não reconheci o arquivo (esperado: '+PRD_SUB[tipo]+') — nada foi alterado.');
     if(L.tipo!==tipo){ it.nota='Reconhecido como "'+PRD_TIPO[L.tipo]+'" e carregado no campo certo.'; tipo=L.tipo; }
-    const total=Object.values(L.tabelas).reduce((s,a)=>s+a.length,0); if(!total) throw new Error('Nenhuma linha no arquivo — nada foi alterado.');
+    const total=Object.values(L.tabelas).reduce((s,a)=>s+a.length,0); if(!total&&L.tipo!=='faturado') throw new Error('Nenhuma linha no arquivo — nada foi alterado.');
     it.msg='Enviando…'; prdcRender();
     const {data:ini,error:e0}=await sb.rpc('app_prod_carga_iniciar',{p_tipo:tipo,p_nome:it.file.name,p_sha256:sha}); if(e0) throw e0;
     cargaId=ini.carga_id; let env=0;
@@ -11742,10 +11746,10 @@ async function prdcEnviar(it,tipo){
   }
 }
 // ----- modelo (as tabelas e consultas M do Power BI) -----
-const PRD_ABAS=[['os','Base de O.S.'],['rd','Realizado Diário dos Serviços'],['pm','Detalhe por Atividade']];
-const PRD_FILT={os:['cat','cons','mes','pasta','st'],rd:['per','cons','acao'],pm:['acao','cons','imes']};
-const PRD_FL={cat:'Categoria',cons:'Consórcio',mes:'Mês',pasta:'Pasta de origem',st:'Status',per:'Período de medição',acao:'Serviço',imes:'Mês'};
-let PRD_R=null, prd={aba:'os',f:{cat:'',cons:'',mes:'',pasta:'',st:'',per:'Período atual',acao:'',imes:''},exp:{}};
+const PRD_ABAS=[['pmeta','Produção × Meta'],['pm','Detalhe por Atividade'],['or','Orçado × Realizado'],['fat','Faturamento'],['fd','Faturamento Diário'],['rd','Realizado Diário dos Serviços'],['os','Base de O.S.']];
+const PRD_FILT={os:['cat','cons','mes','pasta','st'],rd:['per','cons','acao'],pm:['acao','cons','imes'],pmeta:['acao','cons'],or:['ano','acao','cons'],fat:['cons','item'],fd:['per','cons','item']};
+const PRD_FL={cat:'Categoria',cons:'Consórcio',mes:'Mês',pasta:'Pasta de origem',st:'Status',per:'Período de medição',acao:'Serviço',imes:'Mês',item:'Item do TR',ano:'Ano'};
+let PRD_R=null, prd={aba:'pmeta',f:{cat:'',cons:'',mes:'',pasta:'',st:'',per:'Período atual',acao:'',imes:'',item:'',ano:''},exp:{}};
 const prdAdd=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
 const prdM1=d=>d.slice(0,8)+'01', prdAddM=(m,n)=>{ const [y,mm]=m.split('-').map(Number); const x=new Date(Date.UTC(y,mm-1+n,1)); return x.toISOString().slice(0,10); };
 const prdFimMes=d=>prdAdd(prdAddM(prdM1(d),1),-1);
@@ -11762,7 +11766,7 @@ function prdPrep(d){
   const ctNome={}; ct.forEach(c=>ctNome[c.nome]=c.id);
   const fator=+RG.fator_vc_rem_basica, gpct=+RG.gatilho_pct_escopo;
   const itr={}; tab('dItemTR').filter(r=>r.consorcio_id!=null).forEach(r=>{ const c=ct.find(x=>x.id===String(r.consorcio_id).trim()); const k=String(r.consorcio_id).trim()+'|'+String(r.item_tr).trim();
-    itr[k]={preco:c?c.vc/fator*(+r.pct_rem_basica)/(+r.divisor_formula):null,gat:Math.ceil((+r.teto_qtd)*gpct)}; });
+    itr[k]={c:String(r.consorcio_id).trim(),i:String(r.item_tr).trim(),preco:c?c.vc/fator*(+r.pct_rem_basica)/(+r.divisor_formula):null,gat:r.teto_qtd==null?null:Math.ceil((+r.teto_qtd)*gpct),teto:r.teto_qtd==null?null:+r.teto_qtd}; });
   const ai=tab('dAcaoItem').filter(r=>r.consorcio_id!=null).map(r=>({c:String(r.consorcio_id),a:String(r.acao_id).trim(),i:r.item_tr==null?null:String(r.item_tr),f:r.fator_pago==null?null:+r.fator_pago}));
   const nomeAcao={}, mapa={}; tab('dAcaoNome').forEach(r=>{ if(r.acao_id==null) return; const id=String(r.acao_id).trim(); if(r.acao_nome!=null) nomeAcao[id]=r.acao_nome;
     if(r.nome_na_planilha_meta!=null&&mapa[prdUp(r.nome_na_planilha_meta)]==null) mapa[prdUp(r.nome_na_planilha_meta)]=id; });
@@ -11770,7 +11774,7 @@ function prdPrep(d){
     const p=t.split(' ')[0]; if(p.includes('.')&&/^[0-9.]+$/.test(p)) return p; return t.toUpperCase().split(/[ \-\/,.()]/).filter(Boolean).join('_'); };
   const cod={}; tab('dCodigo').forEach(r=>{ if(r.codigo==null) return; const k=String(r.codigo).trim(); if(!cod[k]) cod[k]={desc:r.descricao}; });
   // calendário + dAcao + meta mensal/diária
-  const cal=tab('calendario').map(r=>({d:r.data,u:r.dia_util==='Sim'})).sort((a,b)=>a.d<b.d?-1:1), util={}; cal.forEach(x=>{ if(x.u) util[x.d]=1; });
+  const cal=tab('calendario').map(r=>({d:r.data,u:r.dia_util==='Sim',ds:r.dia_semana||PRD_DSEM[prdDow(r.data)]})).sort((a,b)=>a.d<b.d?-1:1), util={}; cal.forEach(x=>{ if(x.u) util[x.d]=1; });
   const duMes={}; cal.forEach(x=>{ if(x.u){ const m=prdM1(x.d); duMes[m]=(duMes[m]||0)+1; } });
   const esc=tab('escopo').filter(r=>r.acoes!=null);
   const UNI=[['2.1.1.','m'],['2.1.3.','m'],['4.2.6.','km'],['4.2.10.','un'],['4.2.1.','ligação'],['4.2.2.','ligação'],['4.2.7.','ligação'],['4.2.8.','hidrômetro'],['4.2.9.','ramal']];
@@ -11782,9 +11786,9 @@ function prdPrep(d){
     Object.entries(r.meses||{}).forEach(([m,v])=>{ if(v!=null&&v!==0) MM.push({c,a,m,b:+v,du:duMes[m]||null}); }); });
   const MD=[]; MM.forEach(x=>{ if(!x.du) return; cal.forEach(k=>{ if(k.u&&prdM1(k.d)===x.m) MD.push({d:k.d,c:x.c,a:x.a,q:x.b/x.du}); }); });
   // R$ por dia (fFaturamentoDiario): produzido = O.S./avanço que conta na medição; meta = meta do mês × fator ÷ dias úteis × preço
-  const FDr=R.filter(r=>r.m===1&&r.d&&r.i!=null).map(r=>({d:r.d,c:r.c,v:r.v}));
+  const FDr=R.filter(r=>r.m===1&&r.d&&r.i!=null).map(r=>({d:r.d,c:r.c,i:r.i,v:r.v}));
   const FDm=[]; MM.forEach(x=>{ ai.filter(k=>k.c===x.c&&k.a===x.a).forEach(k=>{ const p=(itr[x.c+'|'+k.i]||{}).preco||0;
-    cal.forEach(z=>{ if(z.u&&prdM1(z.d)===x.m){ const q=(!x.du||x.b==null)?0:x.b*(k.f==null?1:k.f)/x.du; FDm.push({d:z.d,c:x.c,v:q*p}); } }); }); });
+    cal.forEach(z=>{ if(z.u&&prdM1(z.d)===x.m){ const q=(!x.du||x.b==null)?0:x.b*(k.f==null?1:k.f)/x.du; FDm.push({d:z.d,c:x.c,i:k.i,v:q*p}); } }); }); });
   // dCalendario: período de medição 16 a 15 (1º período até 15/09/2026), "Período atual" = o que contém a data de corte
   const corte=R.reduce((m,r)=>r.d&&r.d>m?r.d:m,'')||null;
   const medM=d=>d<='2026-08-15'?'2026-09-01':(+d.slice(8,10)<=15?prdM1(d):prdAddM(prdM1(d),1));
@@ -11792,7 +11796,32 @@ function prdPrep(d){
   const perCorte=corte?medM(corte):null, fimMeta=MM.filter(x=>x.b>0).reduce((m,x)=>x.m>m?x.m:m,''), perFim=fimMeta?prdAddM(fimMeta,1):null;
   cal.forEach(k=>{ k.mm=medM(k.d); k.ml=medL(k.mm); k.sel=k.mm===perCorte?'Período atual':(perFim&&k.mm>perFim?null:k.ml); k.lab=prdSem[prdDow(k.d)]+' '+k.d.slice(8,10)+'/'+k.d.slice(5,7); });
   const pers=[]; cal.forEach(k=>{ if(k.sel&&!pers.some(p=>p.s===k.sel)) pers.push({s:k.sel,m:k.mm}); });
-  return {R,RG,ct,itr,ai,acoes,acaoDe,cod,cal,util,MM,MD,FDr,FDm,corte,pers,hoje:d.hoje,sigos_em:d.sigos_em,cargas:d.cargas||[]};
+  // ----- faturamento -----
+  // MesCorte do Power BI = 1º dia do mês de hoje: meses anteriores são "fechados"
+  const mesCorte=prdM1(d.hoje||new Date().toISOString().slice(0,10)), dMes=[...new Set(cal.map(k=>prdM1(k.d)))].sort();
+  // qMetaMensal.meta_mes: mês fechado que não bateu soma o déficit no mês seguinte (excedente não gera crédito)
+  const rmes={}; R.forEach(x=>{ if(x.e===1&&x.a!=null&&x.d){ const k=x.c+'|'+x.a+'|'+prdM1(x.d); rmes[k]=(rmes[k]||0)+(x.q||0); } });
+  const grA={}; MM.forEach(x=>{ (grA[x.c+'|'+x.a]=grA[x.c+'|'+x.a]||[]).push(x); });
+  Object.values(grA).forEach(L=>{ L.sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:0); let df=0; L.forEach(x=>{ const ef=x.b+df; x.ma=ef; df=x.m<mesCorte?Math.max(0,ef-(rmes[x.c+'|'+x.a+'|'+x.m]||0)):0; }); });
+  // qFaturado
+  const cmp=v=>{ if(v==null) return null; const s=String(v).trim(); let m=s.match(/^(\d{4})-(\d\d)-\d\d/); if(m) return m[1]+'-'+m[2]+'-01';
+    m=s.match(/^(\d\d)\/(\d\d)\/(\d{4})/); return m?m[3]+'-'+m[2]+'-01':null; };
+  const num=v=>{ if(v==null||v==='') return null; const n=typeof v==='number'?v:+String(v).replace(/\./g,'').replace(',','.'); return isNaN(n)?undefined:n; };
+  const FAT=tab('faturado').filter(x=>x.consorcio_id!=null&&String(x.consorcio_id).trim()!=='').map(x=>{ const par=x.parcela==null?'RMA':prdUp(x.parcela), it=(x.item_tr==null||String(x.item_tr).trim()==='')?null:prdUp(x.item_tr), v=num(x.valor_faturado);
+    return {c:prdUp(x.consorcio_id),m:cmp(x.competencia),i:it==null&&par==='PERFORMANCE'?'PERFORMANCE':it,v:v===undefined?0:v}; });
+  // fFaturamentoMensal: grade item do TR × mês, gatilho de 25% (retroativo pela regra) e teto = escopo mínimo
+  const k3=(c,i,m)=>c+'|'+i+'|'+m, QM={}, QA={}, QR={}, FT={}, MS=new Set();
+  MM.forEach(x=>{ ai.filter(k=>k.c===x.c&&k.a===x.a).forEach(k=>{ MS.add(x.m); if(k.f!=null){ const kk=k3(x.c,k.i,x.m); QM[kk]=(QM[kk]||0)+x.b*k.f; QA[kk]=(QA[kk]||0)+x.ma*k.f; } }); });
+  R.forEach(x=>{ if(x.m===1&&x.d){ const m=prdM1(x.d); MS.add(m); const kk=k3(x.c,x.i,m); QR[kk]=(QR[kk]||0)+(x.q||0); } });
+  FAT.forEach(x=>{ if(x.m&&x.i!=null){ MS.add(x.m); const kk=k3(x.c,x.i,x.m); FT[kk]=(FT[kk]||0)+(x.v||0); } });
+  const retro=prdUp(RG.retroativo_no_gatilho)==='SIM', mn=(a,b)=>(b==null||isNaN(b))?a:Math.min(a,b);
+  const gatF=(qs,g,te)=>{ let cum=0,pago=0; return qs.map(x=>{ const ant=cum; cum=ant+x;
+    const m=cum<g?0:retro?Math.max(0,mn(cum,te)-pago):Math.max(0,mn(x,(te==null||isNaN(te))?null:te-mn(ant,te))); pago+=m; return m; }); };
+  const meses=[...MS].sort(), FM=[];
+  Object.values(itr).forEach(it=>{ const qm=meses.map(m=>QM[k3(it.c,it.i,m)]||0), qa0=meses.map(m=>QA[k3(it.c,it.i,m)]||0), qr=meses.map(m=>QR[k3(it.c,it.i,m)]||0);
+    const qa=meses.map((m,j)=>m<mesCorte?qr[j]:qa0[j]), mm=gatF(qm,it.gat,it.teto), mr=gatF(qr,it.gat,it.teto), ma=gatF(qa,it.gat,it.teto), p=it.preco, x=v=>p==null?null:v*p;
+    meses.forEach((m,j)=>FM.push({c:it.c,i:it.i,m,qm:qm[j],qr:qr[j],vpm:x(mm[j]),vp:x(qr[j]),vfr:x(mr[j]),vpa:x(ma[j])})); });
+  return {R,RG,ct,itr,ai,acoes,acaoDe,cod,cal,util,MM,MD,FDr,FDm,FM,FAT,dMes,mesCorte,corte,pers,hoje:d.hoje,sigos_em:d.sigos_em,cargas:d.cargas||[]};
 }
 // ----- medidas -----
 const prdSum=(a,f)=>{ let s=null; for(const x of a){ const v=f(x); if(v!=null) s=(s||0)+v; } return s; };
@@ -11881,11 +11910,8 @@ function prdGatilho(r,cid,aid){ const k=r.ai.filter(x=>x.c===cid&&x.a===aid).map
   let cum=0, dg=null; for(const d of Object.keys(por).sort()){ cum+=por[d]; if(cum>=it.gat){ dg=d; break; } }
   const rq=r.R.filter(x=>x.m===1&&x.d&&x.c===cid&&x.i===k).reduce((s,x)=>s+(x.q||0),0);
   return {dg,at:rq>=it.gat?1:0}; }
-function prdPagPM(){ const r=PRD_R, f=prd.f, c=r.corte, aid=f.acao, A=r.acaoDe[aid];
-  const cons=f.cons?[f.cons]:r.ct.map(x=>x.id);
-  const nomes=r.ct.filter(x=>cons.includes(x.id)).map(x=>x.nome).sort((a,b)=>a.localeCompare(b,'pt-BR')).join(' + ');
-  let h='<p class="sub" style="margin:0 0 8px"><b>Detalhe · '+segH(A?A.nome:'selecione uma atividade')+' · '+segH(nomes)+'</b></p>';
-  if(!A){ return h+'<p class="sbvz">Escolha a atividade no filtro.</p>'; }
+// medidas PM do Power BI para uma atividade (cons = consórcios no filtro)
+function prdPMv(r,cons,aid){ const c=r.corte;
   const MDa=cid=>r.MD.filter(x=>x.a===aid&&(cid?x.c===cid:cons.includes(x.c)));
   const RA=cid=>r.R.filter(x=>x.a===aid&&(cid?x.c===cid:cons.includes(x.c)));
   const glob=cid=>prdSum(MDa(cid),x=>x.q);
@@ -11908,6 +11934,13 @@ function prdPagPM(){ const r=PRD_R, f=prd.f, c=r.corte, aid=f.acao, A=r.acaoDe[a
   const pdA=(G==null&&rMes==null)?null:prdDiv((rMes||0),duAte);
   const mm=r.MM.filter(x=>x.a===aid&&cons.includes(x.c)&&x.m===m0).reduce((s,x)=>s==null?x.b:s+x.b,null), duM=r.cal.filter(k=>k.u&&prdM1(k.d)===m0).length;
   const pdM=G==null?null:(prdDiv(mm,duM)||0);
+  return {MDa,RA,G,mAte,rAteV,p,sit,pdA,pdM,reaj,baseTx,dif:G==null?null:rAteV-mAte}; }
+function prdPagPM(){ const r=PRD_R, f=prd.f, c=r.corte, aid=f.acao, A=r.acaoDe[aid];
+  const cons=f.cons?[f.cons]:r.ct.map(x=>x.id);
+  const nomes=r.ct.filter(x=>cons.includes(x.id)).map(x=>x.nome).sort((a,b)=>a.localeCompare(b,'pt-BR')).join(' + ');
+  let h='<p class="sub" style="margin:0 0 8px"><b>Detalhe · '+segH(A?A.nome:'selecione uma atividade')+' · '+segH(nomes)+'</b></p>';
+  if(!A){ return h+'<p class="sbvz">Escolha a atividade no filtro.</p>'; }
+  const {MDa,RA,G,mAte,rAteV,p,sit,pdA,pdM,reaj,baseTx}=prdPMv(r,cons,aid);
   h+=sbKs([spbK('Base do reajuste',baseTx?segH(baseTx):'—'),spbK('Meta diária reajustada',prdF1(reaj),A.un),
     spbK('Atingimento',p==null?'Sem meta até a data':prdPct1(p)+' da meta · '+sit),
     spbK('Produção diária atual',prdF1(pdA),pdM==null?'':'Meta diária: '+prdF1(pdM)+' '+A.un),
@@ -11933,7 +11966,122 @@ function prdPagPM(){ const r=PRD_R, f=prd.f, c=r.corte, aid=f.acao, A=r.acaoDe[a
   t+='</table></div>';
   h+=spbBox('Previsto × realizado por período · clique no mês para abrir os dias',vivos.length?t:'<p class="sbvz">Sem meta nem realizado no filtro.</p>');
   return h; }
-const PRD_PAG={os:prdPagOS,rd:prdPagRD,pm:prdPagPM};
+// ----- Produção × Meta, Orçado × Realizado, Faturamento, Faturamento Diário -----
+const PRD_ITEM=[['REDE','Redes (m)'],['RAMAL','Ramais'],['DMC_VRP','DMCs/VRPs'],['HIDRO','Hidrômetros'],['CADASTRO','Cadastro comercial'],['PERFORMANCE','Performance (Parcela 2)']];
+const PRD_DSEM=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
+const PRD_VERDE='#2E7D32', PRD_AMB='#B26A00', PRD_VERM='#C62828', PRD_CINZA='#6B7280';
+const prdCor=p=>p==null?PRD_CINZA:p>=1?PRD_VERDE:p>=0.9?PRD_AMB:PRD_VERM;
+const prdF1h=v=>v==null?'':(Math.abs(v)<0.05?'-':prdF1(v));   // formato #,##0.0;-#,##0.0;"-"
+const prdRS2=v=>v==null?'':'R$ '+(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const prdAbrev=v=>Math.abs(v)>=1e6?(v/1e6).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mi':Math.abs(v)>=1e3?Math.round(v/1e3).toLocaleString('pt-BR')+' mil':Math.round(v).toLocaleString('pt-BR');
+const prdTab=(cab,linhas)=>'<div class="sbtw"><table class="sgtab"><tr>'+cab.map(([l,n])=>'<th'+(n?' class="n"':'')+'>'+l+'</th>').join('')+'</tr>'+linhas.join('')+'</table></div>';
+const prdTd=(v,n,cor,b)=>'<td'+(n?' class="n"':'')+(cor?' style="color:'+cor+(b?';font-weight:700':'')+'"':'')+'>'+(v==null?'':v)+'</td>';
+// colunas e/ou linhas em R$ num eixo só (ks = meses 'aaaa-mm-01' ou dias)
+function prdGraf(ks,cols,lins,lab){ if(!ks.length) return '<p class="sbvz">Sem dados no filtro.</p>';
+  const vals=[...cols,...lins].flatMap(s=>s.v).filter(v=>v!=null), mx=Math.max(1,...vals), mn=Math.min(0,...vals);
+  const W=Math.max(360,Math.min(1100,ks.length*(cols.length?36:22)+90)), H=240, pl=64, pr=12, pt=14, pb=30, iw=W-pl-pr, ih=H-pt-pb, bw=iw/ks.length;
+  const Y=v=>pt+ih-(v-mn)/(mx-mn)*ih; let g='';
+  for(let j=0;j<=4;j++){ const v=mn+(mx-mn)*j/4; g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pl-5}" y="${Y(v)+3}" text-anchor="end" class="sbax">${prdAbrev(v)}</text>`; }
+  const every=Math.max(1,Math.ceil(46/bw));
+  ks.forEach((k,i)=>{ const x0=pl+i*bw; if(i%every===0) g+=`<text x="${x0+bw/2}" y="${H-pb+15}" text-anchor="middle" class="sbax">${segH(lab(k))}</text>`;
+    const w=Math.min(bw*.75/Math.max(1,cols.length),40), x1=x0+(bw-w*cols.length)/2;
+    cols.forEach((s,j)=>{ const v=s.v[i]; if(v==null) return; g+=`<rect x="${x1+j*w}" y="${Math.min(Y(v),Y(0))}" width="${Math.max(1,w-1)}" height="${Math.abs(Y(v)-Y(0))}" fill="${s.cor}" rx="2"><title>${segH(lab(k)+' · '+s.nome+': '+prdRS(v))}</title></rect>`; }); });
+  lins.forEach(s=>{ let seg=[]; const fl=()=>{ if(seg.length>1) g+=`<polyline points="${seg.join(' ')}" fill="none" stroke="${s.cor}" stroke-width="2.2"/>`; seg=[]; };
+    s.v.forEach((v,i)=>{ if(v==null){ fl(); return; } const x=pl+i*bw+bw/2, y=Y(v); seg.push(x.toFixed(1)+','+y.toFixed(1));
+      g+=`<circle cx="${x}" cy="${y}" r="3" fill="${s.cor}"><title>${segH(lab(ks[i])+' · '+s.nome+': '+prdRS(v))}</title></circle>`; }); fl(); });
+  return `<div class="sbchart"><svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto;display:block">${g}</svg></div>`+sbLeg([...cols,...lins.map(s=>({...s,linha:1}))]); }
+const prdConsSel=(r,f)=>r.ct.filter(x=>!f.cons||x.id===f.cons).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+const prdAcoesSel=(r,f)=>r.acoes.filter(a=>!f.acao||a.id===f.acao).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+// Produção × Meta (acumulado): consórcio › atividade
+function prdPagPMeta(){ const r=PRD_R, f=prd.f, L=[];
+  prdConsSel(r,f).forEach(ct=>{ L.push('<tr><td colspan="10"><b>'+segH(ct.label)+'</b></td></tr>');
+    prdAcoesSel(r,f).forEach(A=>{ const v=prdPMv(r,[ct.id],A.id), corD=(!v.mAte&&v.rAteV>0)?PRD_VERDE:!v.mAte?PRD_CINZA:prdCor(v.p);
+      L.push('<tr><td style="padding-left:20px">'+segH(A.nome)+'</td>'+prdTd(segH(A.un))+prdTd(v.G==null?null:prdF1(v.G),1)+prdTd(v.mAte==null?null:prdF1(v.mAte),1)+prdTd(v.rAteV==null?null:prdF1(v.rAteV),1)
+        +prdTd(v.dif==null?null:prdF1(v.dif),1,v.dif==null?null:corD,1)+prdTd(v.pdA==null?null:prdF1(v.pdA),1)+prdTd(v.pdM==null?null:prdF1(v.pdM),1)+prdTd(v.G==null?null:prdF1(v.reaj),1)+prdTd(v.baseTx?segH(v.baseTx):null)+'</tr>'); }); });
+  const cab=[['Consórcio › atividade'],['Unidade'],['Meta global',1],['Meta até a data',1],['Realizado até a data',1],['Diferença',1],['Prod. diária atual',1],['Prod. diária meta',1],['Meta diária reajustada',1],['Base do reajuste']];
+  return spbBox('Meta × realizado acumulado por consórcio e atividade (cada atividade na sua unidade)',prdTab(cab,L)
+    +'<p class="sub" style="margin:8px 0 0">Meta global = orçado do contrato · meta até a data = orçado acumulado até a data de corte ('+spbDia(r.corte)+') · prod. diária atual = realizado do mês ÷ dias úteis decorridos · prod. diária meta = meta do mês ÷ dias úteis do mês · meta diária reajustada = o que falta ÷ dias úteis restantes (até o gatilho de 25% quando ele ainda não foi atingido). Diferença: verde ≥ meta · âmbar até 10% abaixo · vermelho mais de 10% abaixo.</p>'); }
+// Orçado × Realizado (quantidades por mês)
+function prdPagOR(){ const r=PRD_R, f=prd.f, cons=prdConsSel(r,f).map(x=>x.id), mc=r.corte?prdM1(r.corte):'';
+  const meses=r.dMes.filter(m=>!f.ano||m.slice(0,4)===f.ano), mset=new Set(meses);
+  const acs=prdAcoesSel(r,f).map(a=>({id:a.id,nome:a.nome}));
+  const ids=new Set(r.acoes.map(a=>a.id)); if(!f.acao&&r.R.some(x=>x.e===1&&x.a!=null&&!ids.has(x.a)&&cons.includes(x.c))) acs.push({id:null,nome:'(Em branco)'});
+  const okA=(a,id)=>id==null?(a!=null&&!ids.has(a)):a===id, okM=m=>f.ano?mset.has(m):true;
+  const prev=(id,ms)=>prdSum(r.MM.filter(x=>(id===undefined||okA(x.a,id))&&cons.includes(x.c)&&(ms?ms.includes(x.m):okM(x.m))),x=>x.b);
+  const real=(id,ms)=>prdReal(r.R.filter(x=>(id===undefined||okA(x.a,id))&&cons.includes(x.c)&&(ms?ms.includes(x.d?prdM1(x.d):''):(f.ano?(x.d&&mset.has(prdM1(x.d))):true))));
+  const cel=(id,ms)=>{ const p=prev(id,ms), m0=ms?ms[0]:(meses[0]||''), rr=real(id,ms), rv=(m0>mc)?null:(p==null&&rr==null?null:(rr||0)); return [p,rv]; };
+  // O.S. executadas sem data caem na coluna em branco do mês (como no Power BI)
+  const vivos=(f.ano?meses:[...meses,'']).filter(m=>acs.some(a=>cel(a.id,[m]).some(v=>v!=null)));
+  const linhas=acs.map(a=>({a,v:vivos.map(m=>cel(a.id,[m])),t:cel(a.id,null)})).filter(l=>l.v.some(c=>c.some(v=>v!=null))||l.t.some(v=>v!=null));
+  // OR Cor Realizado: sem realizado cinza; sem previsto verde; senão verde ≥ 100%, âmbar ≥ 90%, vermelho
+  const corR=(p,rv)=>rv==null?null:prdDiv(rv,p)==null?PRD_VERDE:prdCor(prdDiv(rv,p));
+  const td=([p,rv])=>prdTd(prdF1h(p),1)+prdTd(prdF1h(rv),1,corR(p,rv));
+  let h='<div class="sbtw"><table class="sgtab"><tr><th rowspan="2">Ação</th>'+vivos.map(m=>'<th colspan="2" class="n">'+(m?prdRot(m):'(Em branco)')+'</th>').join('')+'<th colspan="2" class="n">Total</th></tr><tr>'+[...vivos,'t'].map(()=>'<th class="n">Previsto</th><th class="n">Realizado</th>').join('')+'</tr>';
+  linhas.forEach(l=>{ h+='<tr><td>'+segH(l.a.nome)+'</td>'+l.v.map(td).join('')+td(l.t)+'</tr>'; });
+  if(linhas.length) h+='<tr><td><b>Total</b></td>'+vivos.map(m=>td(cel(f.acao||undefined,[m]))).join('')+td(cel(f.acao||undefined,null))+'</tr>';
+  h+='</table></div>';
+  const nomes=f.cons?'Consórcio: '+r.ct.filter(x=>x.id===f.cons).map(x=>x.nome).join(' + '):'Consolidado (Contagem + Betim)';
+  return '<p class="sub" style="margin:0 0 8px">Previsto = orçado do mês (planilha Produção - Reformulado, aba Escopo) · Realizado = O.S. executadas + metros de rede do avanço de obra + lançamentos manuais, até '+spbDia(r.corte)+' (mês corrente em andamento) · Cor do realizado: verde ≥ previsto · âmbar até 10% abaixo · vermelho mais de 10% abaixo · '+segH(nomes)+'</p>'
+    +spbBox('Previsto × realizado por ação e mês (cada ação na sua unidade; o Total, no fim, é o contrato inteiro no previsto e o acumulado no realizado)',linhas.length?h:'<p class="sbvz">Sem previsto nem realizado no filtro.</p>'); }
+// Faturamento (previsão × faturado)
+function prdFatBase(r,f){ const okC=c=>!f.cons||c===f.cons, okI=i=>!f.item||i===f.item;
+  return {FM:r.FM.filter(x=>okC(x.c)&&okI(x.i)), FAT:r.FAT.filter(x=>okC(x.c)&&okI(x.i))}; }
+function prdPagFat(){ const r=PRD_R, f=prd.f, {FM,FAT}=prdFatBase(r,f);
+  const S=(a,k,fl)=>prdSum(fl?a.filter(fl):a,x=>x[k]);
+  const semFat=!r.cargas.some(k=>k.tipo==='faturado');
+  let h=sbKs([spbK('Previsto pela meta (R$)',prdRS(S(FM,'vpm')),'Previsão ajustada: '+prdRS(S(FM,'vpa')||0)),spbK('Produzido (R$)',prdRS(S(FM,'vp'))),
+    spbK('Faturável pelo realizado (R$)',prdRS(S(FM,'vfr'))),spbK('Faturado total (R$)',prdRS(S(FAT,'v')||0),semFat?'Faturado.xlsx ainda não carregado':'')]);
+  const mes=m=>({p:S(FM,'vpm',x=>x.m===m),pr:S(FM,'vp',x=>x.m===m),fr:S(FM,'vfr',x=>x.m===m),fa:S(FAT,'v',x=>x.m===m),pa:S(FM,'vpa',x=>x.m===m)});
+  const M=r.dMes.map(m=>({m,...mes(m)}));
+  const ac=m=>({p:S(FM,'vpm',x=>x.m<=m),pa:S(FM,'vpa',x=>x.m<=m),fa:m>=r.mesCorte?null:S(FAT,'v',x=>x.m&&x.m<=m)});
+  const A=r.dMes.map(m=>({m,...ac(m)})).filter(x=>x.p!=null||x.pa!=null||x.fa!=null);
+  h+=spbBox('Acumulado: meta × previsão ajustada (realizado nos meses fechados + meta) × faturado',prdGraf(A.map(x=>x.m),[],[{nome:'Previsto pela meta acum.',cor:SB_COR[0],v:A.map(x=>x.p)},{nome:'Previsão ajustada acum.',cor:SB_COR[1],v:A.map(x=>x.pa)},{nome:'Faturado acum.',cor:SB_COR[2],v:A.map(x=>x.fa)}],prdRot));
+  const C=M.filter(x=>x.p!=null||x.fr!=null||x.fa!=null);
+  h+=spbBox('Por mês de competência',prdGraf(C.map(x=>x.m),[{nome:'Previsto pela meta',cor:SB_COR[0],v:C.map(x=>x.p)},{nome:'Faturável pelo realizado',cor:SB_COR[1],v:C.map(x=>x.fr)},{nome:'Faturado',cor:SB_COR[2],v:C.map(x=>x.fa)}],[],prdRot));
+  // gatilho de 25% por item
+  const its=PRD_ITEM.filter(([i])=>!f.item||i===f.item), cs=prdConsSel(r,f).slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')), G=[];
+  const gat=(cids,iids)=>{ const its2=Object.values(r.itr).filter(x=>cids.includes(x.c)&&iids.includes(x.i)), F=r.FM.filter(x=>cids.includes(x.c)&&iids.includes(x.i));
+    const preco=its2.reduce((m,x)=>x.preco!=null&&(m==null||x.preco>m)?x.preco:m,null), teto=prdSum(its2,x=>x.teto), g=prdSum(its2,x=>x.gat), ra=(prdSum(F,x=>x.qr)||0);
+    let mp=null; if(g!=null&&cids.length===1&&iids.length===1){ let cum=0; for(const m of r.dMes){ cum+=F.filter(x=>x.m===m).reduce((s,x)=>s+x.qm,0); if(cum>=g){ mp=m; break; } } }
+    return {preco,ra,pct:prdDiv(ra,teto),g,falta:Math.max(0,(g||0)-ra),sit:g==null?null:ra>=g?'Atingido':'Abaixo de 25%',mp}; };
+  const gl=(rot1,rot2,v,b)=>'<tr>'+prdTd(b?'<b>'+rot1+'</b>':segH(rot1))+prdTd(segH(rot2))+prdTd(prdRS2(v.preco),1)+prdTd(prdF0(v.ra),1)+prdTd(v.pct==null?null:prdPct1(v.pct),1)+prdTd(v.g==null?null:prdF0(v.g),1)+prdTd(prdF0(v.falta),1)
+    +prdTd(v.sit,0,v.sit==null?null:v.sit==='Atingido'?PRD_VERDE:PRD_VERM)+prdTd(v.mp?prdRot(v.mp):null)+'</tr>';
+  cs.forEach(c=>its.forEach(([i,n])=>G.push(gl(c.nome,n,gat([c.id],[i])))));
+  G.push(gl('Total','',gat(cs.map(c=>c.id),its.map(x=>x[0])),1));
+  h+=spbBox('Gatilho de 25% por item (TR 8.5)',prdTab([['Consórcio'],['Item'],['Preço unitário',1],['Realizado acumulado (qtd)',1],['% do escopo',1],['Gatilho 25% (qtd)',1],['Faltam p/ gatilho',1],['Situação gatilho'],['Mês previsto p/ gatilho (meta)']],G));
+  const MV=M.filter(x=>['p','pr','fr','fa','pa'].some(k=>x[k]!=null)), T=['vpm','vp','vfr'].map(k=>S(FM,k));
+  const ml=(rot,x,b)=>'<tr>'+prdTd(b?'<b>'+rot+'</b>':rot)+[x.p,x.pr,x.fr,x.fa,x.pa].map(v=>prdTd(v==null?null:prdRS(v),1)).join('')+'</tr>';
+  h+=spbBox('Mês a mês',prdTab([['Mês'],['Previsto pela meta (R$)',1],['Produzido (R$)',1],['Faturável pelo realizado (R$)',1],['Faturado (R$)',1],['Previsão ajustada (R$)',1]],
+    MV.map(x=>ml(prdRot(x.m),x)).concat(MV.length?[ml('Total',{p:T[0],pr:T[1],fr:T[2],fa:S(FAT,'v'),pa:S(FM,'vpa')},1)]:[])));
+  return '<p class="sub" style="margin:0 0 8px">Remuneração Mínima do Ativo (TR 8.5): preço = (VC ÷ 1,2) × % ÷ escopo; gatilho de 25% e teto do escopo por item. Previsão ajustada = realizado nos meses fechados (antes de '+prdRot(r.mesCorte)+') + meta com déficit acumulado nos demais.'+(semFat?' <b>Faturado.xlsx ainda não foi carregado: faturado = 0.</b>':'')+'</p>'+h; }
+// Faturamento Diário (produção em R$ no período de medição)
+function prdPagFD(){ const r=PRD_R, f=prd.f, c=r.corte, okC=x=>!f.cons||x.c===f.cons, okI=x=>!f.item||x.i===f.item;
+  const K=r.cal.filter(k=>k.sel&&k.sel===f.per), ds=K.map(k=>k.d), dset=new Set(ds);
+  const P=r.FDr.filter(x=>dset.has(x.d)&&okC(x)&&okI(x)), Mt=r.FDm.filter(x=>dset.has(x.d)&&okC(x)&&okI(x));
+  const pd={}, md={}; P.forEach(x=>pd[x.d]=(pd[x.d]||0)+x.v); Mt.forEach(x=>md[x.d]=(md[x.d]||0)+x.v);
+  const prod=prdSum(P,x=>x.v), metaC=prdSum(Mt.filter(x=>x.d<=c),x=>x.v)||0, meta=prdSum(Mt,x=>x.v);
+  const duAte=K.filter(k=>k.u&&k.d<=c).length, duRest=K.filter(k=>k.u&&k.d>c).length, nec=duRest?Math.max(0,(meta||0)-(prod||0))/duRest:null;
+  let h='<p class="sub" style="margin:0 0 8px">Período de medição '+segH([...new Set(K.map(k=>k.ml))].sort().join(' + '))+' · O.S./avanço até '+spbDia(c)+' · R$ = quantidade × preço unitário do TR (antes do gatilho de 25% e do teto); meta = orçado do mês ÷ dias úteis × preço</p>';
+  h+=sbKs([spbK('Produzido no período (R$)',prdRS(prod||0),'No dia de corte ('+(c?c.slice(8,10)+'/'+c.slice(5,7):'')+'): '+prdRS(prdSum(r.FDr.filter(x=>x.d===c&&okC(x)&&okI(x)),x=>x.v)||0)),spbK('Meta até o corte (R$)',prdRS(metaC)),
+    spbK('Atingimento',prdDiv(prod,metaC)==null?'—':prdPct1(prdDiv(prod,metaC))),spbK('Média diária produzida (R$)',prdRS(prdDiv(prod,duAte)),nec==null?'Necessário por dia útil: sem dias úteis restantes':'Necessário por dia útil: '+prdRS(nec))]);
+  const ini=ds[0], cumP=d=>d>c?null:prdSum(ds.filter(x=>x>=ini&&x<=d),x=>pd[x]==null?null:pd[x]), cumM=d=>prdSum(ds.filter(x=>x>=ini&&x<=d),x=>md[x]==null?null:md[x]);
+  const lab=d=>d.slice(8,10)+'/'+d.slice(5,7), V=ds.map(d=>({d,p:d>c?null:(pd[d]==null?null:pd[d]),m:md[d]==null?null:md[d],pa:cumP(d),ma:cumM(d)}));
+  h+=spbBox('O acumulado do período está acompanhando a meta?',prdGraf(ds,[],[{nome:'Produzido acumulado',cor:SB_COR[0],v:V.map(x=>x.pa)},{nome:'Meta acumulada',cor:SB_COR[1],v:V.map(x=>x.ma)}],lab));
+  h+=spbBox('Quanto foi produzido em R$ a cada dia, contra a meta do dia?',prdGraf(ds,[{nome:'Produzido no dia',cor:SB_COR[0],v:V.map(x=>x.p)}],[{nome:'Meta do dia',cor:SB_COR[1],v:V.map(x=>x.m)}],lab));
+  const VD=V.filter(x=>x.p!=null||x.m!=null||x.pa!=null||x.ma!=null), dsem={}; K.forEach(k=>dsem[k.d]=k.ds);
+  h+=spbBox('Dia a dia do período',prdTab([['Data'],['Dia da semana'],['Produzido no dia (R$)',1],['Meta (R$)',1],['Produzido acumulado (R$)',1],['Meta acumulada (R$)',1]],
+    VD.map(x=>'<tr>'+prdTd(spbDia(x.d))+prdTd(segH(dsem[x.d]||''))+[x.p,x.m,x.pa,x.ma].map(v=>prdTd(v==null?null:prdRS(v),1)).join('')+'</tr>')
+    .concat(VD.length?['<tr>'+prdTd('<b>Total</b>')+prdTd('')+prdTd(prdRS(prod),1)+prdTd(prdRS(meta),1)+prdTd(prdRS(cumP(ds[ds.length-1])),1)+prdTd(prdRS(cumM(ds[ds.length-1])),1)+'</tr>']:[])));
+  // itens do TR no período
+  const its=PRD_ITEM.filter(([i])=>!f.item||i===f.item), cids=prdConsSel(r,f).map(x=>x.id);
+  const sitI=iids=>{ const g=prdSum(Object.values(r.itr).filter(x=>cids.includes(x.c)&&iids.includes(x.i)),x=>x.gat), ra=prdSum(r.FM.filter(x=>cids.includes(x.c)&&iids.includes(x.i)),x=>x.qr)||0; return g==null?null:ra>=g?'Atingido':'Abaixo de 25%'; };
+  const IL=its.map(([i,n])=>{ const p=prdSum(P.filter(x=>x.i===i),x=>x.v), mc=prdSum(Mt.filter(x=>x.i===i&&x.d<=c),x=>x.v)||0, m=prdSum(Mt.filter(x=>x.i===i),x=>x.v); return {n,p,mc,at:prdDiv(p,mc),m,s:sitI([i])}; })
+    .sort((a,b)=>(b.p==null?-Infinity:b.p)-(a.p==null?-Infinity:a.p));
+  const il=(x,b)=>'<tr>'+prdTd(b?'<b>'+x.n+'</b>':segH(x.n))+prdTd(x.p==null?null:prdRS(x.p),1)+prdTd(prdRS(x.mc),1)+prdTd(x.at==null?null:prdPct1(x.at),1,prdCor(x.at),1)+prdTd(x.m==null?null:prdRS(x.m),1)+prdTd(x.s,0,x.s==null?null:x.s==='Atingido'?PRD_VERDE:PRD_VERM)+'</tr>';
+  h+=spbBox('Quais itens do TR puxam (ou seguram) o faturamento do período?',prdTab([['Item'],['Produzido (R$)',1],['Meta até o corte (R$)',1],['Atingimento',1],['Meta do período (R$)',1],['Situação gatilho']],
+    IL.map(x=>il(x)).concat([il({n:'Total',p:prod,mc:metaC,at:prdDiv(prod,metaC),m:meta,s:sitI(its.map(x=>x[0]))},1)])));
+  return h; }
+const PRD_PAG={os:prdPagOS,rd:prdPagRD,pm:prdPagPM,pmeta:prdPagPMeta,or:prdPagOR,fat:prdPagFat,fd:prdPagFD};
 function prdNav(){ const n=$('#prdNav'); if(!n) return;
   n.innerHTML=PRD_ABAS.map(([k,l])=>`<button type="button" data-prda="${k}" class="${k===prd.aba?'sel':''}">${l}</button>`).join('');
   n.querySelectorAll('[data-prda]').forEach(b=>b.onclick=()=>{ prd.aba=b.dataset.prda; prdNav(); prdFiltros(); prdRender(); }); }
@@ -11941,7 +12089,7 @@ function prdFiltros(){ const box=$('#prdFil'), r=PRD_R; if(!box||!r) return; con
   const U=a=>[...new Set(a.filter(v=>v!=null&&v!==''))].sort((x,y)=>String(x).localeCompare(String(y),'pt-BR'));
   const vals=k=>k==='cat'?U(r.R.map(x=>x.cat)).map(v=>[v,v]):k==='cons'?r.ct.map(x=>[x.id,x.label]):k==='mes'?[...new Set(r.cal.map(x=>prdM1(x.d)))].sort().map(m=>[m,prdRot(m)])
     :k==='pasta'?U(r.R.map(x=>x.p)).map(v=>[v,v]):k==='st'?U(r.R.map(x=>x.s)).map(v=>[v,v]):k==='per'?r.pers.map(p=>[p.s,p.s])
-    :k==='acao'?r.acoes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(a=>[a.id,a.nome]):k==='imes'?[...new Set(r.cal.map(x=>prdM1(x.d)))].sort().map(m=>[m,prdRot(m)]):[];
+    :k==='acao'?r.acoes.slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')).map(a=>[a.id,a.nome]):k==='imes'?[...new Set(r.cal.map(x=>prdM1(x.d)))].sort().map(m=>[m,prdRot(m)]):k==='item'?PRD_ITEM.map(x=>[x[0],x[1]]):k==='ano'?[...new Set(r.dMes.map(m=>m.slice(0,4)))].map(a=>[a,a]):[];
   need.forEach(k=>{ const vs=vals(k), todos=k!=='per'&&!(k==='acao'&&prd.aba==='pm'); h+=`<div class="sbf"><label class="sbfl" for="prdF_${k}">${PRD_FL[k]}</label><select id="prdF_${k}" data-prdf="${k}" class="${f[k]?'on':''}">${todos?'<option value="">Todos</option>':(k==='acao'?'<option value="">Escolha…</option>':'')}${vs.map(([v,l])=>`<option value="${segH(v)}"${f[k]===v?' selected':''}>${segH(l)}</option>`).join('')}</select></div>`; });
   h+='<div class="sbf sbf-clr"><button type="button" class="sbclr" id="prdLimpa">Limpar filtros</button></div>'; box.innerHTML=h;
   box.querySelectorAll('[data-prdf]').forEach(el=>el.addEventListener('change',()=>{ prd.f[el.dataset.prdf]=el.value; el.classList.toggle('on',!!el.value); prdRender(); }));

@@ -24,7 +24,7 @@ $$;
 -- ───────────── tabelas (app-only) ─────────────
 create table if not exists "17 - sigos".prod_bi_carga (
   id bigserial primary key,
-  tipo text not null check (tipo in ('parametros','meta')),
+  tipo text not null constraint prod_bi_carga_tipo_check check (tipo in ('parametros','meta','faturado')),
   nome_original text, sha256 text, linhas int,
   status text not null default 'pendente' check (status in ('pendente','ok','erro')),
   ativa boolean not null default false, aviso text, erro text,
@@ -36,6 +36,9 @@ create table if not exists "17 - sigos".prod_bi_linha (
   tabela text not null, ordem int not null, dados jsonb not null
 );
 create index if not exists prod_bi_linha_c on "17 - sigos".prod_bi_linha (carga_id, tabela);
+-- tipo 'faturado' (Faturado.xlsx) entrou depois: refaz o check se a tabela já existia
+alter table "17 - sigos".prod_bi_carga drop constraint if exists prod_bi_carga_tipo_check;
+alter table "17 - sigos".prod_bi_carga add constraint prod_bi_carga_tipo_check check (tipo in ('parametros','meta','faturado'));
 alter table "17 - sigos".prod_bi_carga enable row level security;
 alter table "17 - sigos".prod_bi_linha enable row level security;
 revoke all on "17 - sigos".prod_bi_carga, "17 - sigos".prod_bi_linha from public, anon, authenticated;
@@ -58,7 +61,7 @@ returns jsonb language plpgsql security definer set search_path to 'public' as $
 declare v_id bigint; v_aviso text; v_ant timestamptz;
 begin
   if not "17 - sigos".prod_carga_pode(auth.uid()) then raise exception 'sem permissão para carregar as planilhas da Produção'; end if;
-  if p_tipo not in ('parametros','meta') then raise exception 'tipo de arquivo inválido'; end if;
+  if p_tipo not in ('parametros','meta','faturado') then raise exception 'tipo de arquivo inválido'; end if;
   select max(concluido_em) into v_ant from "17 - sigos".prod_bi_carga where tipo = p_tipo and status = 'ok' and sha256 is not null and sha256 = p_sha256;
   if v_ant is not null then v_aviso := 'idêntico ao já enviado em ' || to_char(v_ant at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'); end if;
   insert into "17 - sigos".prod_bi_carga (tipo, nome_original, sha256, aviso) values (p_tipo, left(p_nome, 300), p_sha256, v_aviso) returning id into v_id;
@@ -75,7 +78,8 @@ begin
   if not found then raise exception 'carga não encontrada ou já encerrada'; end if;
   if jsonb_typeof(p_linhas) <> 'array' then raise exception 'lote inválido'; end if;
   if not ((c.tipo = 'parametros' and p_tabela in ('dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome'))
-       or (c.tipo = 'meta' and p_tabela in ('escopo','calendario'))) then
+       or (c.tipo = 'meta' and p_tabela in ('escopo','calendario'))
+       or (c.tipo = 'faturado' and p_tabela = 'faturado')) then
     raise exception 'aba % não pertence a esse tipo de carga', p_tabela; end if;
   insert into "17 - sigos".prod_bi_linha (carga_id, tabela, ordem, dados)
     select p_carga, p_tabela, coalesce(p_inicio, 0) + x.o::int, x.d from jsonb_array_elements(p_linhas) with ordinality as x(d, o);
@@ -92,7 +96,8 @@ begin
   select * into c from "17 - sigos".prod_bi_carga where id = p_carga and status = 'pendente' for update;
   if not found then raise exception 'carga não encontrada ou já encerrada'; end if;
   select string_agg(t, ', ') into falta from unnest(case c.tipo when 'parametros' then array['dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome']
-                                                                else array['escopo','calendario'] end) t
+                                                                when 'meta' then array['escopo','calendario']
+                                                                else array[]::text[] end) t   -- Faturado.xlsx pode vir sem lançamento (só o cabeçalho)
    where not exists (select 1 from "17 - sigos".prod_bi_linha l where l.carga_id = p_carga and l.tabela = t);
   if falta is not null then
     update "17 - sigos".prod_bi_carga set status = 'erro', erro = 'faltam abas: ' || falta, concluido_em = now() where id = p_carga;
@@ -203,7 +208,7 @@ begin
     'hoje', (now() at time zone 'America/Sao_Paulo')::date,
     'sigos_em', (select max(carregado_em) from "17 - sigos".bi_producao_os),
     'tab', (select coalesce(jsonb_object_agg(t, (select coalesce(jsonb_agg(d), '[]'::jsonb) from "17 - sigos".prod_tab(t) d)), '{}'::jsonb)
-              from unnest(array['dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome','escopo','calendario']) t),
+              from unnest(array['dContrato','dItemTR','dAcaoItem','dCodigo','Regras','dAcaoNome','escopo','calendario','faturado']) t),
     -- colunas: n_os, consórcio, código, categoria, ação, item TR, status, executada, quantidade, conta medição, data, matrícula, endereço, ocorrência, pasta, origem, preço, valor
     'real', coalesce((select jsonb_agg(jsonb_build_array(r.n_os, r.consorcio_id, r.codigo, r.categoria, r.acao_id, r.item_tr, r.status, r.executada, r.quantidade,
                        r.conta_medicao, r.data, r.matricula, r.endereco, r.ocorrencia, r.pasta_origem, r.origem, r.preco_unitario, r.valor_produzido))

@@ -5783,13 +5783,15 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Frota › Detalhe do item** (drill-through oculto do BI): clique no item na tabela Área › item de Orçado × Realizado → cartões Orçado/Ativos/Diferença, gráfico orçado × ativos na janela e veículos do item; "‹ Voltar" retorna. Leva consórcio, grupo e mês da página.
 - **Frota › Qualidade:** "Itens por de-para" passou a contar como a medida atual do BI (TREATAS Fonte + Descrição na planilha → descrição do item; antes contava pelo item do orçamento). Medidas alteradas em 25/11 revisadas: Diferença em branco no futuro, pendência sem desmobilizados, gasto do mês de referência e 10 maiores já estavam no app; as de custo orçado e avaria saíram do BI e não existiam no app.
 - Testes: `%TEMP%\supbi\t_ponto.mjs` (SQL), `t_mx.mjs`/`t_mx2.mjs` (matriz × DAX), `t_pon_ui.mjs`, `t_frt_det.mjs`.
-## 39. Gestão da Produção — Base de O.S., Realizado Diário dos Serviços e Detalhe por Atividade como no Power BI "Dashboard Producao" (2026-12-07, sw v566) · `docs/migracao_prod_bi.sql`
+## 39. Gestão da Produção — as 7 páginas visíveis do Power BI "Dashboard Producao" (2026-12-08, sw v567) · `docs/migracao_prod_bi.sql`
 
-Tela `prod_bi` (Auxiliar › Planejamento › BI › Gestão da Produção), cargas em `prod_carga` (Carga dos BIs › Produção) e acesso em `prod_acesso` (admin). As outras páginas do Power BI (Produção × Meta, Faturamento, Faturamento Diário, Orçado × Realizado) dependem do Faturado.xlsx e ficam para depois.
+Tela `prod_bi` (Auxiliar › Planejamento › BI › Gestão da Produção), cargas em `prod_carga` (Carga dos BIs › Produção) e acesso em `prod_acesso` (admin). Páginas, na ordem do Power BI: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário dos Serviços, Base de O.S.
 
 - **Realizado** = consulta `qRealizado` do Power BI, em SQL (`"17 - sigos".prod_realizado()`): O.S. de `bi_producao_os` + avanço de redes (`bi_producao_redes`, só tubulação em metros) + pesquisa (`bi_producao_pesquisa`). Consórcio pela empresa contratada (ou pelo município do endereço), código "999 99 99", de-para da aba dCodigo, fiscalização 152 05 00 até a data da aba Regras, status extra só na fiscalização, preço = valor do contrato ÷ fator × % ÷ divisor.
-- **Planilhas** sobem como estão: Parametros_Modelo.xlsx (dContrato, dItemTR, dAcaoItem, dCodigo, Regras, dAcaoNome) e Produção - Reformulado.xlsx (aba Escopo e aba Calendario). Cada arquivo novo substitui o anterior do mesmo tipo; arquivo sem todas as abas é recusado.
+- **Planilhas** sobem como estão: Parametros_Modelo.xlsx (dContrato, dItemTR, dAcaoItem, dCodigo, Regras, dAcaoNome) e Produção - Reformulado.xlsx (aba Escopo e aba Calendario). e Faturado.xlsx (tabela Faturado; pode ir só com o cabeçalho, como hoje — faturado = 0). Cada arquivo novo substitui o anterior do mesmo tipo; arquivo sem todas as abas é recusado.
 - **Medidas** (RD …, PM …, PS …, O.S. …) calculadas no aparelho a partir do realizado + meta: meta diária = meta do mês ÷ dias úteis; período de medição de 16 a 15 ("Período atual" = o que contém a última data com O.S.); gatilho de 25% por item do TR; R$ do dia só com os itens do TR (o filtro de serviço não muda o R$, como no Power BI).
+- **Faturamento** = `fFaturamentoMensal` do Power BI no aparelho: grade item do TR × mês, meta × fator pago, realizado medível, gatilho de 25% (retroativo pela aba Regras) e teto do escopo; previsão ajustada = realizado nos meses antes do mês de hoje + meta com déficit acumulado nos demais. Faturamento Diário = `fFaturamentoDiario` (R$ por dia e meta do dia útil); o "dia de corte" do cartão ignora o período (dCalendario é tabela de datas no Power BI).
+- **Orçado × Realizado**: O.S. executadas sem data entram na coluna "(Em branco)", como no Power BI.
 - **Acesso**: `perfil.prod_bi_acesso` (ver) e `perfil.prod_carga_acesso` (subir as planilhas); admin e Auxiliar sempre veem.
 
 Conferência lado a lado com o Power BI atualizado em 07/12/2026 (O.S. até 05/12):
@@ -5798,4 +5800,11 @@ Conferência lado a lado com o Power BI atualizado em 07/12/2026 (O.S. até 05/1
 - Realizado Diário (Período atual e EH × nov/26): cartões, 205 células da matriz com as cores, totais, resumo com a ordem e gráfico de O.S. por dia: iguais.
 - Detalhe por Atividade: cartões dos 14 serviços × (todos, AI, EH) = 42 cenários, tabela por mês (4.2.8) e por dia (2.1.3 · EH · nov/26): iguais.
 
-Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 27 verificações), `cmp_prod.mjs` e `cmp_pm.mjs` (páginas × DAX).
+Conferência em 08/12/2026 (Power BI de teste atualizado na hora, O.S. até 07/12), 763 valores, 0 divergências:
+- Faturamento: 4 cartões (previsto R$ 73.335.085, produzido R$ 11.052.237, faturável R$ 8.056.269, faturado R$ 0), tabela mês a mês, 3 curvas acumuladas, tabela do gatilho (12 linhas + total) e EH × Hidrômetros.
+- Faturamento Diário: cartões, dia a dia e itens (Período atual) e EH × nov/26.
+- Produção × Meta: 28 linhas consórcio × atividade, 9 colunas, com o texto da base do reajuste.
+- Orçado × Realizado: todas as células ação × mês, totais por ação, por mês e geral, e AI × 2026.
+- As 3 páginas anteriores conferidas de novo com os dados de 08/12: iguais.
+
+Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações), `cmp_prod.mjs`, `cmp_pm.mjs` e `cmp_novas.mjs` (páginas × DAX).
