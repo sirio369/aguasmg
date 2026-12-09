@@ -5850,3 +5850,4 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Almoxarifado em "Só com material em posse" não tira o Almoxarifado de quem tem material: a regra de `terceiro_com_material` continua valendo.
 
 - 2026-12-09 (sw v574): Validação gestor (RH) — cada colaborador tem botão －/＋ na faixa para ocultar/mostrar os dias dele, e "Recolher/Expandir todos" acima da tabela (estado só na tela, `rhvFech`).
+- 2026-12-09 (sw v574): Validação gestor avisa (faixa amarela) quem está ativo no app mas ainda não está no Kairos — recém-contratado; o app não inventa ponto. RPC `app_rh_sem_kairos` em `docs/migracao_rh_sem_kairos.sql` (SQL pendente: aplicar antes do merge; sem ela a faixa simplesmente não aparece).

@@ -2617,7 +2617,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     <div class="rhv-per"><select id="rhvGestor"><option value="">Todos os gestores</option></select><select id="rhvTipo"><option value="">Todas as inconsistências</option></select>
       <input id="rhvBusca" placeholder="Buscar colaborador…" autocomplete="off"/></div>
     <div id="rhvExp" class="hidden"></div>
-    <div id="rhvLista"style="margin-top:8px"><p class="sub">Carregando…</p></div>
+    <div id="rhvSemKairos"></div><div id="rhvLista"style="margin-top:8px"><p class="sub">Carregando…</p></div>
   </main>
 
   <main id="rh_analise" class="hidden">
@@ -22704,7 +22704,15 @@ async function rhvCarregar(){
   $('#rhvLista').innerHTML='<p class="sub">Carregando…</p>';
   try{ const {data,error}=await sb.rpc('app_rh_val_lista',{p_ini:ini,p_fim:fim,p_todos:true}); if(error) throw error; rhvDados=data||{itens:[]}; }
   catch(e){ rhvDados=null; $('#rhvSt').innerHTML=''; $('#rhvCons').innerHTML=''; $('#rhvLista').innerHTML='<div class="banner bad">Não foi possível carregar: '+vEsc(e.message||e)+'</div>'; return; }
-  rhvAberto=null; rhvForm=null; rhvDev=null; rhvRender();
+  rhvAberto=null; rhvForm=null; rhvDev=null; rhvRender(); rhvSemKairos();
+}
+// Quem está ativo no app mas ainda não está na base do Kairos (recém-contratado): não inventamos ponto, só avisamos (2026-12-09)
+async function rhvSemKairos(){
+  const bx=$('#rhvSemKairos'); if(!bx) return; bx.innerHTML='';
+  try{ const {data,error}=await sb.rpc('app_rh_sem_kairos'); if(error||!(data||[]).length) return;
+    bx.innerHTML=`<div class="banner warn" style="margin:8px 0"><div><b>⚠ ${data.length} colaborador${data.length===1?'':'es'} ainda não ${data.length===1?'está':'estão'} no Kairos</b> — falta incluir lá (o app não cria ponto para eles):<br>`
+      +data.map(x=>`${vEsc(x.nome)}${x.admissao?' <span class="sub" style="margin:0">(adm. '+fmtData(x.admissao)+')</span>':''}`).join(' · ')+'</div></div>'; }
+  catch(e){}
 }
 const rhvKey=it=>it.fid+'|'+it.data;
 const rhvConta=it=>it.inc!==false||!!it.trat;
