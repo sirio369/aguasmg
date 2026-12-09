@@ -1,4 +1,5 @@
--- Projetos › corrigir um lançamento de avanço já feito (2026-12-09)
+-- Projetos › corrigir um lançamento de avanço já feito (2026-12-09) — APLICADO em produção 09/12/2026 (migração proj_avanco_editar;
+-- backup das 3 funções do Consolidador em "12 - retaguarda"._bkp_funcdef_20261209)
 -- Pedido: liberar a edição dos lançamentos para os responsáveis de obras corrigirem dados lançados errado,
 -- e garantir que o Consolidador avise ("mudou") quando um lançamento de um dia já validado for corrigido.
 --
@@ -178,6 +179,7 @@ as $function$
     left join lateral (select x.antes from "13 - projetos_obra".intervencao_avanco_edicao x where x.avanco_id = a.id order by x.id limit 1) e0 on true
    where a.id = p_id and a.edicoes > 0;
 $function$;
+revoke all on function public.fisc_avanco_editado(bigint) from public, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.fisc_projetos(p_de date, p_ate date, p_za text)
  RETURNS TABLE(dia date, za text, chave text, kind text, gid bigint, codigo text, tipo text, local text, inicio date, pct numeric, pct_ant numeric, concluida boolean, avancos jsonb, fotos text[], geo jsonb, hash text)
