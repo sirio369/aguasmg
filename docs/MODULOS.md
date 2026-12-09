@@ -3121,6 +3121,15 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   (assinatura deste não mudou). **Lançamentos antigos:** no histórico da etapa cada puxamento mostra `Ø … mm · 📍 rua` ou
   "⚠️ Sem diâmetro e rua", com **✏️ Informar/Editar** (Obras) que grava pela mesma RPC. ⚠️ Se a 2ª chamada falhar o avanço fica
   lançado sem diâmetro/rua (toast avisa; corrige pelo ✏️). Sem histórico de versões das edições (só quem/quando editou por último).
+- **Corrigir lançamento de avanço (2026-12-09, sw v576, `docs/migracao_proj_avanco_editar.sql`):** no histórico de cada etapa
+  ("Ver lançamentos") os responsáveis de obras (`proj_obras_pode`) têm **Corrigir** em cada lançamento: avanço (% ou m), data/hora
+  em que foi feito e observação, com **motivo obrigatório**. RPC **`app_proj_avanco_editar(p_id,p_valor,p_executado_em,p_obs,p_motivo)`**
+  atualiza `intervencao_avanco` (novas colunas `edicoes`/`editado_em`/`editado_por`/`editado_nome`), grava antes/depois/motivo em
+  **`intervencao_avanco_edicao`** (append-only, RLS deny-all; `app_proj_avanco_edicoes(kind,gid)` lê) e, se o valor muda, **ajusta a
+  árvore no servidor** na mesma transação (delta no nó do caminho via `fisc_arv_ajusta`; etapa de topo pela chave `etapa`, legado
+  "Valas de entrada e saída › X" → "Valas de perfuração › Vala 1 › X"; recusa passar de 100%/negativo e caminho que não acha o nó).
+  O front grava antes a árvore pendente (`pjSaveNow`) e aplica o mesmo delta na memória. Lançamento corrigido mostra a etiqueta
+  "corrigido". Fotos não são editáveis.
 - **Data de execução livre (2026-11-18, sw v422, `docs/migracao_proj_avanco_data_livre.sql`):** a pergunta virou **"Esse avanço foi
   realizado em outra data?"** — Sim abre um campo de **data e hora** (`datetime-local`, `max` = agora) e aceita **qualquer data**
   que não esteja no futuro (front e `app_proj_avanco_registrar`, tolerância de 5 min). O texto abaixo (só ontem) é o histórico.
@@ -4817,6 +4826,13 @@ origem"** (`fscOrigemHtml`: OS + serviço + situação; **não mostra como a ori
 o `fonte` segue no banco só p/ auditoria) e resumo "origem: Ramal predial N · Correção de vazamento N · sem origem N" na
 linha; Excel (aba Execuções) + colunas Status SIGOS / OS de origem / Serviço de origem (sem a fonte). Chaves de `extra` começando com `_` não são listadas no "chave: valor". Avanços de obra **sem "equipe"** (sw v381): a coluna `intervencao_avanco.equipe` é só o responsável do cadastro da intervenção (ex.: INOVA), não quem executou — sai da tela do Consolidador/Execução Física. bloco **Obras em andamento** (% no dia, barra, avanços do
 dia, acumulado recolhível, anexos) (o botão "Excel do mês" foi removido em 13/11, sw v396; o texto explicativo do topo sai no Consolidador, sw v398, e também na Execução Física e no Relatório consolidado · Fiscalização (`fiscv_rel`), sw v470 — o Excel é o Relatório consolidado, §21.6.1). Desempenho: dia ~1,5 s, mês ~1,4 s por ZA.
+
+**Avanço de obra corrigido (2026-12-09, sw v576, `docs/migracao_proj_avanco_editar.sql`):** cada avanço em `fisc_projetos`/
+`app_fisc_proj_detalhe` leva `editado` {n, em, por, motivo, antes:{valor,dia,hora}} (`fisc_avanco_editado`) e o hash da linha da obra
+ganha `|e<id:n,…>` **só** quando o dia tem avanço corrigido — linhas sem correção mantêm o hash antigo (testado: 0 de 1.731 mudaram).
+Assim qualquer correção num dia validado (valor, horário, só a observação, ou mudança de dia — os dois dias) deixa a linha **mudou**;
+`fisc_val_resumo` passou a guardar `obs` e `ed` do avanço e o detalhe do "mudou" (`fscMudou`) lista o avanço **alterado** (avanço/
+horário/observação antes → agora) com quem corrigiu e o motivo (`fscAvEd`, também no detalhe do dia).
 
 **Cuidados:** o feed é independente do `rdo_eventos` (RDO e Vitrine ainda têm a dupla leitura — migrar depois). Se o
 corte da Fiscalização mudar no BI, mudar `sigos_fisc_corte()` (vale aqui também). Nova fonte de execução = novo CTE em
