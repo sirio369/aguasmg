@@ -22583,6 +22583,7 @@ const rhDia=iso=>{ try{ return new Date(iso+'T12:00:00').toLocaleDateString('pt-
 function rhStatus(it){ const t=it.trat; if(!t) return it.inc===false?'sem':'pend'; return t.status==='devolvido'?'dev':(t.status==='validado'?'val':'trat'); }
 function rhPeriodo(ini,fim,dias){ const a=$(ini), b=$(fim); if(!a.value||!b.value){ b.value=rhHoje(); a.value=rhAddDias(b.value,-dias); } return [a.value,b.value]; }
 
+let rhvFech=new Set();   // colaboradores recolhidos (fid) na lista da Validação gestor
 let rhvDados=null, rhvF={st:'pend',tipo:'',cons:'',q:'',gestor:''}, rhvAberto=null, rhvForm=null, rhvDev=null;
 function rhvCss(){
   if(document.getElementById('rhvCss')) return;
@@ -22613,6 +22614,8 @@ function rhvCss(){
 .rhv-t th{color:var(--mut);font-weight:600;font-size:11.5px;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
 .rhv-t td{padding:4px 8px;border-top:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .rhv-t tr.gp td{background:var(--bg);border-top:1px solid var(--line);padding:6px 8px;white-space:normal}
+.rhv-tg{width:22px;height:22px;padding:0;margin:0 8px 0 0;border:1px solid var(--line);border-radius:5px;background:var(--card);color:var(--ink);font-size:13px;line-height:1;cursor:pointer;vertical-align:middle}
+.rhv-t tr.gp{cursor:default}
 .rhv-t tr.gp b{font-size:13px} .rhv-t tr.gp .sub{font-size:11.5px;margin:0 0 0 6px}
 .rhv-t tbody tr:first-child td{border-top:0}
 .rhv-t .n{text-align:right;font-variant-numeric:tabular-nums}
@@ -22681,6 +22684,11 @@ function rhvInit(){
     $('#rhvBusca').addEventListener('input',()=>{ rhvF.q=$('#rhvBusca').value; rhvRender(); });
     $('#rhvTipo').addEventListener('change',()=>{ rhvF.tipo=$('#rhvTipo').value; rhvRender(); });
     $('#rhvGestor').addEventListener('change',()=>{ rhvF.gestor=$('#rhvGestor').value; rhvAberto=null; rhvRender(); });
+    lst.addEventListener('click',e=>{ const g=e.target.closest('[data-rhvtg]'); if(!g) return;
+      const v=g.dataset.rhvtg;
+      if(v==='*'){ const todos=[...lst.querySelectorAll('tr.gp[data-fid]')].map(r=>r.dataset.fid); if(rhvFech.size<todos.length) todos.forEach(f=>rhvFech.add(f)); else rhvFech.clear(); }
+      else if(rhvFech.has(v)) rhvFech.delete(v); else rhvFech.add(v);
+      rhvRender(); });
     lst.addEventListener('click',rhvClique);
     lst.addEventListener('change',e=>{ if(['rhvEnt','rhvSai','rhvIi','rhvIf'].includes(e.target.id)){ rhvSync(); rhvRender(); } });   // atualiza o almoço automático
     lst.addEventListener('input',e=>{ if(e.target.closest('.rhv-form')) rhvSync(); });
@@ -22730,15 +22738,17 @@ function rhvRender(){
   if(!its.length){ $('#rhvLista').innerHTML=tudo?'<p class="sub">Nenhum ponto carregado no período.</p>':'<p class="sub">Nenhuma inconsistência no período. 🎉</p>'; return; }
   if(!lista.length){ $('#rhvLista').innerHTML='<p class="sub">Nada nesse filtro.</p>'; return; }
   let ant=null; const nDias={}; lista.forEach(it=>nDias[it.fid]=(nDias[it.fid]||0)+1);
-  $('#rhvLista').innerHTML='<div class="rhv-tw"><table class="rhv-t rhv-tv"><colgroup><col class="c-dt"><col class="c-inc"><col class="c-mk"><col class="c-hr">'
+  const nFid=Object.keys(nDias).length, todosFech=rhvFech.size>=nFid&&nFid>0;
+  $('#rhvLista').innerHTML='<div style="margin:0 0 6px"><button class="lk" data-rhvtg="*" style="margin:0">'+(todosFech?'＋ Expandir todos':'－ Recolher todos')+'</button></div><div class="rhv-tw"><table class="rhv-t rhv-tv"><colgroup><col class="c-dt"><col class="c-inc"><col class="c-mk"><col class="c-hr">'
     +'<col class="c-n"><col class="c-n"><col class="c-n"><col class="c-n"><col class="c-st"></colgroup><thead><tr><th>Data</th><th>Inconsistência</th><th>Batidas</th><th>Horário previsto</th>'
     +'<th class="n">H.trab</th><th class="n">HE</th><th class="n">Falta</th><th class="n">Atraso</th><th>Situação</th></tr></thead><tbody>'
-    +lista.map(it=>{ const novo=it.fid!==ant; ant=it.fid; return (novo?rhvFaixa(it,nDias[it.fid]):'')+rhvLinha(it); }).join('')+'</tbody></table></div>';
+    +lista.map(it=>{ const novo=it.fid!==ant; ant=it.fid; return (novo?rhvFaixa(it,nDias[it.fid]):'')+(rhvFech.has(String(it.fid))?'':rhvLinha(it)); }).join('')+'</tbody></table></div>';
 }
 // Faixa do colaborador (nome, empresa, matrícula, gestores) acima dos dias dele
 function rhvFaixa(it,n){
   const gest=it.gestor||'';
-  return `<tr class="gp"><td colspan="9"><b>${vEsc(it.nome)}</b><span class="sub">${vEsc(it.sigla||'')}${it.matricula?' · mat. '+vEsc(it.matricula):''}${gest?' · gestor: '+vEsc(gest):''}${it.sem_usuario?' · <span style="color:var(--warn)">sem usuário no app</span>':''} · ${n} dia${n===1?'':'s'}</span></td></tr>`;
+  const fe=rhvFech.has(String(it.fid));
+  return `<tr class="gp" data-fid="${vEsc(String(it.fid))}"><td colspan="9"><button class="rhv-tg" data-rhvtg="${vEsc(String(it.fid))}" title="${fe?'Mostrar':'Ocultar'} os dias" aria-expanded="${!fe}">${fe?'＋':'－'}</button><b>${vEsc(it.nome)}</b><span class="sub">${vEsc(it.sigla||'')}${it.matricula?' · mat. '+vEsc(it.matricula):''}${gest?' · gestor: '+vEsc(gest):''}${it.sem_usuario?' · <span style="color:var(--warn)">sem usuário no app</span>':''} · ${n} dia${n===1?'':'s'}</span></td></tr>`;
 }
 // Uma linha por dia (o colaborador vem na faixa acima); formulário abre numa linha logo abaixo
 function rhvLinha(it){
