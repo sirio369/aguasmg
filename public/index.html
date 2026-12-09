@@ -3915,10 +3915,13 @@ async function pjLoad(force){
   ivs.forEach(iv=>{ const s=byKey[iv.kind+'|'+iv.gid]; if(s){ if(s.arv) iv.arv=s.arv; iv.locked=!!s.locked; if(s.status) iv.status=s.status; } else iv.locked=false; });
   // ramais (2026-12): vivem em "13 - projetos_obra".ramal, fora da árvore e do % da rede; iv.ram = resumo {total,feitos,andamento,pct}
   // (null = resumo indisponível → a árvore fica como veio do banco, que já a grava sem o bloco)
-  let ram=null; try{ const x=await sb.rpc('app_proj_ramais_resumo'); if(!x.error&&Array.isArray(x.data)) ram=x.data; }catch(_){}
-  const byRam={}; (ram||[]).forEach(x=>byRam[x.kind+'|'+x.gid]=x);
-  ivs.forEach(iv=>{ if(!ram||!pjTemRamais(iv)){ iv.ram=null; return; }
+  // fase 7: troca de ramal ligada/desligada por rede + quantos imóveis estão ligados na rede antiga substituída (iv.troca = {ativo,afetados,trechos})
+  let ram=null, trc=null; try{ const [x,t]=await Promise.all([sb.rpc('app_proj_ramais_resumo'),sb.rpc('app_proj_troca_ramal_lista')]);
+    if(!x.error&&Array.isArray(x.data)) ram=x.data; if(!t.error&&Array.isArray(t.data)) trc=t.data; }catch(_){}
+  const byRam={}, byTrc={}; (ram||[]).forEach(x=>byRam[x.kind+'|'+x.gid]=x); (trc||[]).forEach(x=>byTrc[x.kind+'|'+x.gid]=x);
+  ivs.forEach(iv=>{ if(!ram||!pjTemRamais(iv)){ iv.ram=null; iv.troca=null; return; }
     iv.ram=byRam[iv.kind+'|'+iv.gid]||{total:0,feitos:0,andamento:0,pct:0};
+    iv.troca=trc?(byTrc[iv.kind+'|'+iv.gid]||{ativo:false,afetados:0,trechos:0}):null;
     if(Array.isArray(iv.arv)) iv.arv=iv.arv.filter(n=>n&&n.c!=='av_ramais'&&!/^ramais$/i.test(n.n||'')); });
   // reconciliação valas HDD (2026-10): snapshots antigos têm "Valas de entrada e saída" com subs planas (Escavação…) → converte p/ o bloco replicável (Vala 1 = subs antigas, preserva % lançado; Vala 2 Saída nova vazia). Só HDD; some ao regravar.
   ivs.forEach(iv=>{ if(iv.tipo==='rede_hdd' && Array.isArray(iv.arv)){
@@ -3944,24 +3947,29 @@ async function pjLoad(force){
 const pjTemRamais=iv=>!!iv&&iv.kind==='linha'&&(iv.tipo==='rede_vca'||iv.tipo==='rede_hdd');
 // andamento dos ramais, à parte do % da rede
 function pjRamHtml(iv){ const r=iv&&iv.ram; if(!r) return '';
-  if(!r.total) return pjPodeObras()?`<div class="pjram"><div class="h"><b>🚰 Ramais</b><span>nenhum previsto</span><button class="btn ghost pjmini" data-ramopen>Abrir ramais</button></div></div>`:'';
+  if(iv.troca&&!iv.troca.ativo&&!r.total) return `<div class="pjram"><div class="h"><b>🚰 Ramais</b><span>sem troca de ramal nesta rede</span></div></div>`;
+  if(!r.total) return `<div class="pjram"><div class="h"><b>🚰 Ramais</b><span>nenhum imóvel ligado na rede antiga substituída</span></div></div>`;
   const p=pjIvPct(iv), pc=Math.max(0,Math.min(r.pct||0,100));
   return `<div class="pjram"><div class="h"><b>🚰 Ramais</b><span>${r.feitos} de ${r.total} concluído${r.total>1?'s':''}${r.andamento?` · ${r.andamento} em andamento`:''}</span><b>${pc}%</b></div>
     <div class="pjgtrack"><div class="pjgbar ${pc>=100?'ok':''}" style="width:${pc}%"></div></div>
     <div class="pjhint">${p>=100&&pc<100?`<b>Rede concluída · ramais ${pc}%.</b> `:''}Não entra no % da intervenção.</div><button class="btn ghost pjmini" data-ramopen style="margin-top:9px">Abrir ramais</button></div>`; }
-// Configuração: quantidade prevista (Engenharia, antes de liberar). Reduzir tira os últimos e o banco recusa se tiverem dado lançado
-function pjRamCfgHtml(iv){ if(!iv.ram) return '';
-  return `<div class="pjram"><div class="h"><b>🚰 Ramais previstos</b><span>${iv.locked?'reabra a configuração para mudar':'não entram no % da intervenção'}</span>${iv.locked||!pjPodeEng()?`<b>${iv.ram.total}</b>`:`<input type="number" id="pjRamQ" inputmode="numeric" min="0" max="500" step="1" value="${iv.ram.total}" aria-label="Ramais previstos"><button class="btn ghost pjmini" id="pjRamOk">Salvar</button>`}</div></div>`; }
-function pjRamCfgWire(d,iv){ const b=d.querySelector('#pjRamOk'), q=d.querySelector('#pjRamQ'); if(!b||!q) return;
-  b.onclick=async()=>{ const n=Number(q.value); if(q.value.trim()===''||!Number.isInteger(n)||n<0||n>500) return toast('Informe de 0 a 500 ramais');
-    if(n===iv.ram.total) return toast('A quantidade já é '+n);
-    if(n<iv.ram.total&&!confirm(`Remover ${iv.ram.total-n} ramal(is)? Saem os últimos da lista.`)) return;
-    b.disabled=true;
-    try{ const {error}=await sb.rpc('app_proj_ramais_qtd',{p_kind:iv.kind,p_gid:iv.gid,p_qtd:n}); if(error) throw error;
-      try{ const x=await sb.rpc('app_proj_ramais_resumo'), y=!x.error&&(x.data||[]).find(z=>z.kind===iv.kind&&z.gid===iv.gid); iv.ram=y||{...iv.ram,total:n}; }catch(_){ iv.ram={...iv.ram,total:n}; }
-      toast('Ramais previstos: '+n);
-      if(pjCur===iv.id&&d.querySelector('#pjRamQ')) pjRenderCfg(pjSnapOpen(d));
-    }catch(e){ b.disabled=false; q.value=iv.ram.total; toast('Erro: '+(e.message||e)); } }; }
+// Configuração (fase 7): a Engenharia só diz se haverá troca de ramal. A lista vem da rede antiga substituída:
+// cada imóvel ligado nela (Real ou Inativo) vira um ramal, com a matrícula. Desligar com ramal lançado o banco recusa.
+function pjRamCfgHtml(iv){ if(!iv.ram||!iv.troca) return ''; const t=iv.troca, on=!!t.ativo, ed=!iv.locked&&pjPodeEng();
+  const info=t.trechos?`${t.afetados} imóve${t.afetados===1?'l ligado':'is ligados'} na rede antiga que esta rede substitui (${t.trechos} trecho${t.trechos>1?'s':''} do cadastro).`:'Nenhum trecho da rede antiga do cadastro sob esta rede.';
+  return `<div class="pjram"><div class="h"><b>Haverá troca de ramal?</b><span>${iv.locked?'reabra a configuração para mudar':'os ramais não entram no % da intervenção'}</span></div>
+    ${ed?`<div class="pjseg" style="margin:8px 0 0"><button type="button" data-troca="1" class="${on?'sel':''}" aria-pressed="${on}">Sim</button><button type="button" data-troca="0" class="${on?'':'sel'}" aria-pressed="${!on}">Não</button></div>`:`<p style="margin:6px 0 0"><b>${on?'Sim':'Não'}</b></p>`}
+    <p class="pjhint">${info}${on?` <b>${iv.ram.total} ramal${iv.ram.total===1?'':'is'}</b> na lista.`:''}</p></div>`; }
+function pjRamCfgWire(d,iv){ const bs=d.querySelectorAll('[data-troca]'); if(!bs.length) return;
+  bs.forEach(b=>b.onclick=async()=>{ const on=b.dataset.troca==='1'; if(on===!!iv.troca.ativo) return;
+    if(!on&&iv.ram.total&&!confirm(`Desligar a troca de ramal? Os ${iv.ram.total} ramais da lista saem.`)) return;
+    bs.forEach(x=>x.disabled=true);
+    try{ const {data,error}=await sb.rpc('app_proj_troca_ramal_set',{p_kind:iv.kind,p_gid:iv.gid,p_ativo:on}); if(error) throw error;
+      iv.troca={...iv.troca,ativo:on};
+      try{ const x=await sb.rpc('app_proj_ramais_resumo'), y=!x.error&&(x.data||[]).find(z=>z.kind===iv.kind&&z.gid===iv.gid); iv.ram=y||{...iv.ram,total:data.total}; }catch(_){ iv.ram={...iv.ram,total:data.total}; }
+      toast(on?`Troca de ramal ligada: ${data.total} ramal(is)`:'Troca de ramal desligada');
+      if(pjCur===iv.id&&d.querySelector('[data-troca]')) pjRenderCfg(pjSnapOpen(d));
+    }catch(e){ bs.forEach(x=>x.disabled=false); toast('Erro: '+(e.message||e)); } }); }
 // reconciliação dos snapshots salvos com o modelo do pipeline (2026-11). Não mexe em avanço lançado; some ao regravar.
 function pjReconcilia(iv){ if(!Array.isArray(iv.arv)) return;
   // OS SIGOS, Autorização de Intervenção de Via e documentos (As Built, RTQ, Furo, Solda) viraram etapas do pipeline — o banco já migrou os valores
@@ -5015,7 +5023,7 @@ async function pjRamaisInit(){ const b=$('#pjRms'); if(!b) return; b.innerHTML='
   b.innerHTML=`<div class="pjfilt rmfilt">
       <select id="rmCons" aria-label="Consórcio">${o('','Todos os consórcios',F.cons)}${un('cons').map(c=>o(c,c,F.cons)).join('')}</select>
       <select id="rmDmc" aria-label="DMC">${o('','Todos os DMCs',F.dmc)}${un('dmc').map(c=>o(c,c,F.dmc)).join('')}</select>
-      <select id="rmSt" aria-label="Situação">${o('','Redes com ramais',F.sit)}${o('nao','Não iniciados',F.sit)}${o('and','Em andamento',F.sit)}${o('fim','Concluídos',F.sit)}${o('sem','Sem ramais previstos',F.sit)}</select>
+      <select id="rmSt" aria-label="Situação">${o('','Redes com ramais',F.sit)}${o('nao','Não iniciados',F.sit)}${o('and','Em andamento',F.sit)}${o('fim','Concluídos',F.sit)}${o('sem','Sem ramais (sem troca)',F.sit)}</select>
       <select id="rmOs" aria-label="OS SIGOS">${o('','OS SIGOS: todas',F.os)}${o('falta','Com ramal sem OS',F.os)}${o('ok','Todos com OS',F.os)}</select>
       <input id="rmQ" type="search" aria-label="Buscar" placeholder="Buscar código, local ou rua" value="${pjEsc(F.q)}">
     </div><div id="rmOut"></div>`;
@@ -5034,7 +5042,7 @@ function pjRamaisRender(){ const b=$('#rmOut'); if(!b) return; const F=rmF, q=F.
         <h3>${pjEsc(iv.local)}</h3><div class="pjmono">${pjEsc(iv.cod)} · ${pjEsc(iv.cons)}${iv.dmc?' · DMC '+pjEsc(iv.dmc):''}</div>
         ${x.total?`<div style="display:flex;align-items:center;gap:8px;margin-top:8px"><div class="pjgtrack"><div class="pjgbar ${x.pct>=100?'ok':''}" style="width:${x.pct}%"></div></div><b style="font-size:13px">${x.pct}%</b></div>
         <div class="rmmini"><span><b>${x.feitos}</b> de ${x.total} concluído${x.total>1?'s':''}${x.andamento?` · ${x.andamento} em andamento`:''}</span>${x.habil!=null?`<span>Cadastro ${x.habil}/${x.total}</span>`:''}<span>OS ${x.com_os||0}/${x.total}</span>${x.final?`<span style="color:var(--ok);font-weight:600">${x.final} finalizado${x.final>1?'s':''}</span>`:''}${x.ens_definir?`<span class="pjxw">${x.ens_definir} com ensaio a definir</span>`:''}${x.ens_reprovado?`<span style="color:var(--bad);font-weight:600">${x.ens_reprovado} reprovado${x.ens_reprovado>1?'s':''} no ensaio</span>`:''}</div>
-        ${(x.feitos||x.andamento)?`<div class="rmmini">${RM_ET.map(([k,n])=>`<span>${n} ${e[k]||0}</span>`).join('')}</div>`:''}`:'<div class="rmmini">Sem ramais previstos</div>'}</div>`; }).join(''):'<p class="sub">Nenhuma rede nesse filtro.</p>');
+        ${(x.feitos||x.andamento)?`<div class="rmmini">${RM_ET.map(([k,n])=>`<span>${n} ${e[k]||0}</span>`).join('')}</div>`:''}`:`<div class="rmmini">${iv.troca&&!iv.troca.ativo?'Sem troca de ramal':'Nenhum imóvel na rede antiga substituída'}</div>`}</div>`; }).join(''):'<p class="sub">Nenhuma rede nesse filtro.</p>');
   b.querySelectorAll('[data-rmiv]').forEach(x=>{ x.onclick=()=>pjRmOpen(x.dataset.rmiv,'lista'); x.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); x.onclick(); } }; }); }
 // uma rede
 let rm=null;   // {iv,lista,volta,et (etapa da sequência),sit,ab (fichas abertas),busy ('id|etapa' salvando),pular}
@@ -5047,24 +5055,28 @@ async function pjRmOpen(id,volta,so,de){ const iv=PJ_IVS.find(i=>i.id===id); if(
   const ok=await pjRmCarrega(me); if(rm!==me) return;
   if(!ok){ $('#pjRm').innerHTML='<p class="sub">Não foi possível carregar os ramais. Verifique a conexão e tente de novo.</p><button class="btn ghost" id="rmTenta">Tentar de novo</button>'; $('#rmTenta').onclick=()=>pjRmOpen(id,volta,so,de); return; }
   pjRmRender(); }
-async function pjRmCarrega(me){ try{ const {data,error}=await sb.rpc('app_proj_ramais_listar',{p_kind:me.iv.kind,p_gid:me.iv.gid}); if(error||!Array.isArray(data)) return false; me.lista=data; return true; }catch(_){ return false; } }
+async function pjRmCarrega(me){ try{ const {data,error}=await sb.rpc('app_proj_ramais_listar',{p_kind:me.iv.kind,p_gid:me.iv.gid}); if(error||!Array.isArray(data)) return false; me.lista=me.exec?data.filter(rmAtivo):data; return true; }catch(_){ return false; } }
+// fase 7: ramal desativado (motivo obrigatório, Engenharia ou Obras) fica só no painel de Projetos; não conta no resumo nem vai para o campo
+const rmAtivo=r=>r.ativo!==false;
+const rmPodeAtivar=()=>pjPodeObras()||pjPodeEng();
 const rmPode=()=>!!(rm&&pjAberta(rm.iv,4)&&pjPodeObras());
 const rmN=r=>RM_ET.filter(([k])=>r.etapas[k]).length;
 const rmEnsDef=r=>!!(r.etapas.reaterro&&!r.etapas.recomposicao&&!r.ensaio);
 const rmOsTxt=r=>(r.os_sigos?'OS '+r.os_sigos:'Sem OS SIGOS')+(r.matricula?' · matr. '+r.matricula:'')+(r.num_imovel?' · nº '+r.num_imovel:'');
 // resumo a partir da lista aberta (a faixa da intervenção e a lista de redes usam o mesmo objeto)
-function pjRmResumo(){ const L=rm.lista, n=L.map(rmN), e={}; RM_ET.forEach(([k])=>e[k]=L.filter(r=>r.etapas[k]).length);
+function pjRmResumo(){ const L=rm.lista.filter(rmAtivo), n=L.map(rmN), e={}; RM_ET.forEach(([k])=>e[k]=L.filter(r=>r.etapas[k]).length);
   return rm.iv.ram={kind:rm.iv.kind,gid:rm.iv.gid,total:L.length,feitos:n.filter(x=>x===5).length,andamento:n.filter(x=>x>0&&x<5).length,pct:L.length?Math.round(n.reduce((a,c)=>a+c,0)/L.length*20):0,
-    com_os:L.filter(r=>(r.os_sigos||'').trim()).length,etapas:e,ens_definir:L.filter(rmEnsDef).length,ens_aguardando:L.filter(r=>r.ensaio&&r.ensaio.status==='aguardando').length,ens_reprovado:L.filter(r=>r.ensaio&&r.ensaio.status==='reprovado').length,habil:L.filter(rmCad).length,final:L.filter(rmFim).length}; }
+    com_os:L.filter(r=>(r.os_sigos||'').trim()).length,etapas:e,ens_definir:L.filter(rmEnsDef).length,ens_aguardando:L.filter(r=>r.ensaio&&r.ensaio.status==='aguardando').length,ens_reprovado:L.filter(r=>r.ensaio&&r.ensaio.status==='reprovado').length,habil:L.filter(rmCad).length,final:L.filter(rmFim).length,desativados:rm.lista.length-L.length}; }
 // fase 6: cadastro do imóvel (matrícula + fotos da fachada, cavalete e HD + nº do HD) libera as etapas; finalizado = OS da substituição e da recomposição executadas no SIGOS
 const RM_CF=[['fachada','Fachada'],['cavalete','Cavalete'],['hd','HD']];
 const rmCad=r=>!r.cad_falta;   // banco sem a fase 6 não manda cad_falta → não trava
 const rmSgEx=x=>!!(x&&x.sit==='executada');
 const rmFim=r=>!!(r.sg&&rmSgEx(r.sg.os)&&rmSgEx(r.sg.rec));
-const rmSt=r=>{ const n=rmN(r); return rmFim(r)?'Finalizado':(!rmCad(r)?'Cadastro pendente':(n===5?'Executado · aguardando SIGOS':(n?n+' de 5':'Habilitado'))); };
+const rmSt=r=>{ const n=rmN(r); return !rmAtivo(r)?'Desativado':rmFim(r)?'Finalizado':(!rmCad(r)?'Cadastro pendente':(n===5?'Executado · aguardando SIGOS':(n?n+' de 5':'Habilitado'))); };
 const rmLoc=r=>(r.lig&&r.lig.lat!=null)?[r.lig.lat,r.lig.lon]:(r.cad_gps||r.gps||null);
 function rmCadCalc(r){ if(!('cad_falta' in r)) return; const f=[!r.matricula&&'matrícula',!r.foto_fachada&&'foto da fachada',!r.foto_cavalete&&'foto do cavalete',!r.foto_hd&&'foto do HD',!(r.hidrometro||'').trim()&&'nº do HD'].filter(Boolean); r.cad_falta=f.length?f.join(', '):null; }
 const RM_SIT={cad:['Cadastro do imóvel pendente',r=>!rmCad(r)],nao:['Habilitados sem etapa',r=>rmCad(r)&&rmN(r)===0],and:['Em andamento',r=>rmN(r)>0&&rmN(r)<5],fim:['Executados (5 etapas)',r=>rmN(r)===5],sgx:['Executados · aguardando SIGOS',r=>rmN(r)===5&&!rmFim(r)],final:['Finalizados (2 OS executadas no SIGOS)',rmFim],os:['Sem OS SIGOS',r=>!(r.os_sigos||'').trim()],mat:['Sem matrícula',r=>!r.matricula],ens:['Ensaio a definir',rmEnsDef],rep:['Reprovados no ensaio',r=>!!(r.ensaio&&r.ensaio.status==='reprovado')]};
+Object.values(RM_SIT).forEach(v=>{ const f=v[1]; v[1]=r=>rmAtivo(r)&&f(r); }); RM_SIT.des=['Desativados',r=>!rmAtivo(r)];
 function pjRmRender(){ const el=$('#pjRm'); if(!el||!rm||!rm.lista) return; const iv=rm.iv, x=pjRmResumo(), pode=rmPode(), t=PJ_TIPOS[iv.tipo]||{n:iv.tipo,c:'var(--acc)'};
   el.innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
     <h1>Ramais · ${pjEsc(iv.local)}</h1><p class="pjmono" style="margin:2px 0 0">${pjEsc(iv.cod)} · ${pjEsc(iv.cons)}${iv.dmc?' · DMC '+pjEsc(iv.dmc):''}</p>${pjEndHtml(iv)}
@@ -5076,18 +5088,20 @@ function pjRmRender(){ const el=$('#pjRm'); if(!el||!rm||!rm.lista) return; cons
     ${pode&&x.total&&!rm.so&&rm.exec?'<div class="pjhint" style="margin:8px 0 4px">Registrar em sequência</div><div class="rmseq" id="rmSeq"></div>':''}
     ${x.total&&!rm.so?`<div class="pjfilt" id="rmFl"><select id="rmSit" aria-label="Filtrar ramais"><option value="">Todos os ramais</option>${Object.entries(RM_SIT).map(([k,v])=>`<option value="${k}"${rm.sit===k?' selected':''}>${v[0]}</option>`).join('')}</select></div>`:''}
     <div id="rmLista"></div>
-    ${pode&&!rm.so?'<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><input id="rmAddN" type="number" inputmode="numeric" min="1" max="50" value="1" aria-label="Quantos ramais adicionar" style="width:76px;margin:0;text-align:center"><button class="btn ghost" id="rmAdd" style="flex:1;margin:0">+ Adicionar ramal</button></div>':''}`;
+    ${!rm.so?`<p class="pjhint" style="margin:10px 0 0">${iv.troca&&!iv.troca.ativo?'A Engenharia marcou esta rede <b>sem troca de ramal</b>.':'Painel de acompanhamento: os ramais são os imóveis ligados na rede antiga que esta rede substitui (cadastro COPASA). O cadastro do imóvel (fotos e nº do HD) e as etapas são feitos em campo, no 🚰 Ramal de intervenções. Aqui só se desativa ou reativa um ramal, com motivo.'}</p>${pjPodeObras()&&!(iv.troca&&!iv.troca.ativo)?'<button class="btn ghost pjmini" id="rmSync" style="margin:6px 0 0">↻ Atualizar com o cadastro</button>':''}`:''}`;
   const mb=$('#rmMapBt'); if(mb){ mb.onclick=()=>{ rm.mapOn=!rm.mapOn; pjRmMapa(); }; if(rm.mapOn) pjRmMapa(); }
   const bi=$('#rmIv'); if(bi) bi.onclick=()=>pjOpen(iv.id,'projeto_ramais');
   const sl=$('#rmSit'); if(sl) sl.onchange=()=>{ rm.sit=sl.value; pjRmLista(); };
-  const ad=$('#rmAdd'); if(ad) ad.onclick=async()=>{ const n=Number($('#rmAddN').value); if(!Number.isInteger(n)||n<1||n>50) return toast('Informe de 1 a 50');
-    if(n>1&&!confirm('Adicionar '+n+' ramais?')) return; ad.disabled=true; const me=rm;
-    try{ const {error}=await sb.rpc('app_proj_ramal_add',{p_kind:iv.kind,p_gid:iv.gid,p_qtd:n}); if(error) throw error; toast(n>1?n+' ramais adicionados':'Ramal adicionado'); await pjRmCarrega(me); if(rm===me) pjRmRender(); }
-    catch(e){ toast('Erro: '+(e.message||e)); ad.disabled=false; } };
+  // ligação nova na rede antiga entra; a que saiu do cadastro sai se não tiver nada lançado (a com dado fica)
+  const sy=$('#rmSync'); if(sy) sy.onclick=async()=>{ sy.disabled=true; const me=rm;
+    try{ const {data,error}=await sb.rpc('app_proj_ramais_sync',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error;
+      toast(data.entraram||data.sairam?`Lista atualizada: ${data.entraram} entr${data.entraram===1?'ou':'aram'}, ${data.sairam} sa${data.sairam===1?'iu':'íram'}`:'A lista já está igual ao cadastro');
+      me.lig=null; await pjRmCarrega(me); if(rm===me) pjRmRender(); }
+    catch(e){ toast('Erro: '+(e.message||e)); sy.disabled=false; } };
   pjRmLista(); }
 function pjRmTopo(){ const b=$('#rmTopo'), x=pjRmResumo(); if(!b) return;
-  b.innerHTML=x.total?`<div class="pjram"><div class="h"><b>${x.pct}%</b><span>${x.feitos} de ${x.total} concluído${x.total>1?'s':''}${x.andamento?` · ${x.andamento} em andamento`:''}</span><span style="flex:none;min-width:0">cadastro ${x.habil}/${x.total} · OS ${x.com_os}/${x.total}${x.final?' · '+x.final+' finalizado'+(x.final>1?'s':''):''}</span></div><div class="pjgtrack"><div class="pjgbar ${x.pct>=100?'ok':''}" style="width:${x.pct}%"></div></div></div>`
-    :'<div class="pjram"><div class="h"><span>Nenhum ramal nesta rede.</span></div></div>';
+  b.innerHTML=x.total?`<div class="pjram"><div class="h"><b>${x.pct}%</b><span>${x.feitos} de ${x.total} concluído${x.total>1?'s':''}${x.andamento?` · ${x.andamento} em andamento`:''}</span><span style="flex:none;min-width:0">cadastro ${x.habil}/${x.total} · OS ${x.com_os}/${x.total}${x.final?' · '+x.final+' finalizado'+(x.final>1?'s':''):''}${x.desativados?' · '+x.desativados+' desativado'+(x.desativados>1?'s':''):''}</span></div><div class="pjgtrack"><div class="pjgbar ${x.pct>=100?'ok':''}" style="width:${x.pct}%"></div></div></div>`
+    :`<div class="pjram"><div class="h"><span>Nenhum ramal ativo nesta rede${x.desativados?' ('+x.desativados+' desativado'+(x.desativados>1?'s':'')+')':''}.</span></div></div>`;
   const sq=$('#rmSeq'); if(sq){ const sc=sq.scrollLeft; sq.innerHTML=`<button type="button" data-seq="" class="${rm.et?'':'on'}" aria-pressed="${!rm.et}">Todas as etapas</button>`+RM_ET.map(([k,n])=>`<button type="button" data-seq="${k}" class="${rm.et===k?'on':''}" aria-pressed="${rm.et===k}">${n} ${x.etapas[k]}/${x.total}</button>`).join(''); sq.scrollLeft=sc; const on=sq.querySelector('.on'); if(on&&(on.offsetLeft<sq.scrollLeft||on.offsetLeft+on.offsetWidth>sq.scrollLeft+sq.clientWidth)) sq.scrollLeft=on.offsetLeft-40;
     sq.querySelectorAll('[data-seq]').forEach(c=>c.onclick=()=>{ rm.et=c.dataset.seq; rm.pular.clear(); pjRmLista(); }); }
   const fl=$('#rmFl'); if(fl) fl.style.display=rm.et?'none':''; }
@@ -5114,11 +5128,14 @@ function pjRmCard(r){ const n=rmN(r), pode=rmPode(), ab=rm.ab.has(r.id);
     return (e||!pode)?`<button type="button" class="rmst ${e?'f':''}" data-rmab="${r.id}" aria-label="${nm}: ${e?'feita':'a fazer'}. Ver ficha">${in_}</button>`
       :`<label class="rmst ${en?'at':''} ${bz?'busy':''}">${in_}<input class="rmin" type="file" accept="image/*" capture="environment" data-rmft="${r.id}|${k}" aria-label="Foto: ${nm} do Ramal ${r.num}"></label>`; }).join('');
   // vinculação (fora do módulo Ramal de intervenções): sem etapas, só o cadastro do imóvel e as OS
-  const cad=rmCad(r), rms=!cad?`<button type="button" class="rmcad" data-rmab="${r.id}">Cadastro do imóvel pendente — falta ${pjEsc(r.cad_falta)}.${rm.exec?' As etapas liberam com o cadastro completo.':''}</button>`
+  const cad=rmCad(r), rms=!rmAtivo(r)?`<div class="rmcad" style="cursor:default">Desativado${r.desat&&r.desat.motivo?': “'+pjEsc(r.desat.motivo)+'”':''}${r.desat&&r.desat.por?' · '+pjEsc(r.desat.por):''}${r.desat&&r.desat.em?' · '+rmDH(r.desat.em):''}</div>`
+    :!cad?(rm.exec?`<button type="button" class="rmcad" data-rmab="${r.id}">Cadastro do imóvel pendente — falta ${pjEsc(r.cad_falta)}. As etapas liberam com o cadastro completo.</button>`
+      :`<div class="rmok" style="background:var(--warn-bg);color:var(--warn)"><span>Cadastro do imóvel pendente — falta ${pjEsc(r.cad_falta)}</span><button type="button" class="pjlk" data-rmexec="${r.id}">Abrir no campo ›</button></div>`)
     :(rm.exec?`<div class="rms">${st}</div>`:`<div class="rmok"><span>✓ Cadastro completo · ${n?n+' de 5 etapas':'habilitado para execução'}</span><button type="button" class="pjlk" data-rmexec="${r.id}">Abrir na execução ›</button></div>`);
-  return `<div class="rmc ${rmFim(r)?'dn':''}" data-rmc="${r.id}"><div class="rmh"><b>Ramal ${r.num}</b><span class="os">${pjEsc(rmOsTxt(r))}</span><span class="pjhint" style="margin:0">${rmSt(r)}</span><button type="button" class="pjxb m" data-rmab="${r.id}" aria-expanded="${ab}">${ab?'Fechar':'Ficha'}</button></div>
+  return `<div class="rmc ${rmFim(r)||!rmAtivo(r)?'dn':''}" data-rmc="${r.id}"><div class="rmh"><b>Ramal ${r.num}</b><span class="os">${pjEsc(rmOsTxt(r))}</span><span class="pjhint" style="margin:0">${rmSt(r)}</span><button type="button" class="pjxb m" data-rmab="${r.id}" aria-expanded="${ab}">${ab?'Fechar':'Ficha'}</button></div>
     ${rms}${ab?pjRmFicha(r):''}</div>`; }
-function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras();
+// fase 7: Projetos › Ramais é só painel; o lançamento (cadastro, OS, etapas) é no campo
+function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras()&&!!rm.exec&&rmAtivo(r);
   const c=(k,l,o={})=>`<label class="${o.w?'w':''}">${l}${o.os?`<span data-rmsel="${k}">${sgxS(r[k])}</span>`:''}${ed?(o.ta?`<textarea rows="2" maxlength="500" data-rmd="${k}">${pjEsc(r[k]||'')}</textarea>`:`<input data-rmd="${k}" class="${o.os?'rmos':''}" maxlength="60" ${o.os?'inputmode="numeric"':''} value="${pjEsc(r[k]||'')}">`):`<span class="ro">${pjEsc(r[k]||'—')}</span>`}</label>`;
   const fe=RM_ET.filter(([k])=>r.etapas[k]), fa=RM_ET.filter(([k])=>!r.etapas[k]);
   pjExecOk=pode; const ens=pjReatBox({rot:'r'+r.id,rea:{p:r.etapas.reaterro?100:0},rec:{p:r.etapas.recomposicao?100:0},req:r.ensaio});
@@ -5139,19 +5156,22 @@ function pjRmFicha(r){ const pode=rmPode(), ed=pjPodeObras();
     <p class="pjhint" style="margin:6px 0 0">${rmFim(r)?'<b style="color:var(--ok)">✓ Finalizado</b>: as duas OS constam executadas no SIGOS.':'Fica <b>finalizado</b> quando as duas OS (substituição e recomposição) constarem executadas no SIGOS.'}</p>
     ${ed?'<div class="pjhint" style="margin:6px 0 0" data-rmsv aria-live="polite">A ficha salva sozinha ao sair de cada campo.</div>':''}
     ${ex&&ens?`<h4>Ensaio de compactação</h4>${ens}`:''}
-    ${!ex&&cad?`<p class="pjhint" style="margin:8px 0 0">Etapas, as-built e ensaio ficam na execução (Home › 🚰 Ramal de intervenções).</p><button type="button" class="btn ghost pjmini" data-rmexec="${r.id}" style="margin:6px 0 0">Abrir na execução ›</button>`:''}
+    ${!ex&&rmAtivo(r)?`<p class="pjhint" style="margin:8px 0 0">Cadastro do imóvel, etapas, as-built e ensaio são lançados em campo (Home › 🚰 Ramal de intervenções).</p><button type="button" class="btn ghost pjmini" data-rmexec="${r.id}" style="margin:6px 0 0">Abrir no campo ›</button>`:''}
+    ${!ex&&rmPodeAtivar()?`<h4>Controle</h4>${rmAtivo(r)?(Object.keys(r.etapas).length||r.ensaio?'<p class="pjhint" style="margin:0">Ramal com etapa ou ensaio: não pode ser desativado.</p>':`<p class="pjhint" style="margin:0 0 6px">Desative se não haverá troca neste imóvel (ex.: ramal já novo, imóvel demolido, ligado em outra rede). Sai do campo e do resumo.</p><button type="button" class="btn ghost pjmini" data-rmativo="0" style="color:var(--bad)">Desativar ramal…</button>`)
+      :`<p class="pjhint" style="margin:0 0 6px">Desativado${r.desat&&r.desat.motivo?': “'+pjEsc(r.desat.motivo)+'”':''}${r.desat&&r.desat.por?' · '+pjEsc(r.desat.por):''}${r.desat&&r.desat.em?' · '+rmDH(r.desat.em):''}.</p><button type="button" class="btn ghost pjmini" data-rmativo="1">Reativar ramal…</button>`}`:''}
     ${ex&&fe.length?`<h4>Etapas feitas</h4>${fe.map(([k,nm])=>{ const e=r.etapas[k]; return `<div class="rmet"><div class="t"><b>${nm}</b><small>${rmDH(e.em)} · ${pjEsc(e.por||'—')}${e.ret?' · lançado em '+rmDH(e.reg):''}</small>${e.obs?`<div style="font-size:12.5px">“${pjEsc(e.obs)}”</div>`:''}<div class="rmph">${(e.fotos||[]).map(rmFoto).join('')}</div></div>${ed?`<button type="button" class="pjlk" data-rmund="${k}">Desfazer</button>`:''}</div>`; }).join('')}`:''}
     ${ex&&pode&&cad&&fa.length?`<details class="pjmais"><summary>Registrar com data, observação ou foto da galeria</summary><div class="rmg" style="margin-top:8px"><label>Etapa<select data-rmx="et">${fa.map(([k,nm])=>`<option value="${k}">${nm}</option>`).join('')}</select></label><label>Quando foi feito<input type="datetime-local" data-rmx="dt" step="300"></label><label class="w">Fotos (até 5)<input type="file" accept="image/*" multiple data-rmx="ft"></label><label class="w">Observação<textarea rows="2" maxlength="300" data-rmx="ob"></textarea></label></div><p class="pjlerr" role="alert"></p><button class="btn" data-rmxsv style="margin:0">Salvar etapa</button></details>`:''}
     <details class="pjmais" data-rmhist><summary>Histórico do ramal</summary><div></div></details>
-    ${ed&&!fe.length&&!r.ensaio?'<button type="button" class="pjlk" data-rmdel style="color:var(--bad)">Remover ramal</button>':''}</div>`; }
+    </div>`; }
 // ----- matrícula do ramal (fase 4): ligações do cadastro perto da rede, na ficha e no mapa -----
 // fase 5: o mapa mostra todas as ligações até 80 m da rede (lig.area). O banco ainda manda lig.prov, mas o app não usa (critério não ficou bom)
 const rmSitL=v=>RC_SIT[v]||v||'sem situação';
 async function rmLigs(me){ if(me.lig) return me.lig; const {data,error}=await sb.rpc('app_proj_ramal_ligacoes',{p_kind:me.iv.kind,p_gid:me.iv.gid}); if(error) throw error; return me.lig=data; }
 const rmDist=(a,b)=>{ const k=Math.PI/180, x=(b[1]-a[1])*k*Math.cos((a[0]+b[0])/2*k), y=(b[0]-a[0])*k; return Math.sqrt(x*x+y*y)*6371000; };
 const rmDono=m=>rm.lista.find(x=>x.matricula===m);
-function rmLigHtml(r){ const ed=pjPodeObras(), l=r.lig||{}, ab=rm.pk===r.id;
-  return `<div class="l"><div class="t">${r.matricula?`<b>Matrícula ${r.matricula}</b><small>${l.end?pjEsc(l.end)+(l.comp?' '+pjEsc(l.comp):'')+(l.bairro?' · '+pjEsc(l.bairro):'')+' · '+pjEsc(rmSitL(l.sit))+(l.hd?' · HD do cadastro '+pjEsc(l.hd):''):'Não está mais no cadastro de ligações'}</small>`:'<b>Sem matrícula</b><small>Imóvel atendido por este ramal</small>'}</div>
+// fase 7: a matrícula vem da rede antiga substituída — sem Vincular/Trocar/Desvincular
+function rmLigHtml(r){ const ed=false, l=r.lig||{}, ab=false, c=r.cli;
+  return `<div class="l"><div class="t">${r.matricula?`<b>Matrícula ${r.matricula}</b><small>${l.end?pjEsc(l.end)+(l.comp?' '+pjEsc(l.comp):'')+(l.bairro?' · '+pjEsc(l.bairro):'')+' · '+pjEsc(rmSitL(l.sit))+(l.hd?' · HD do cadastro '+pjEsc(l.hd):''):'Não está mais no cadastro de ligações'}</small>${c&&c.nome?`<small>👤 <b>${pjEsc(c.nome)}</b> — nome no cadastro COPASA${c.fonte?' de '+pjEsc(String(c.fonte).slice(5,7)+'/'+String(c.fonte).slice(0,4)):''}. Pergunte pelo responsável do imóvel.</small>`:''}${l.lat!=null?`<small>📍 ${rxCoord([l.lat,l.lon])} <button type="button" class="pjlk" data-rmcopia="${rxCoord([l.lat,l.lon])}">Copiar</button></small>`:''}`:'<b>Sem matrícula</b><small>Ramal antigo, de antes da lista vir da rede antiga</small>'}</div>
     ${ed?`<button type="button" class="pjlk" data-rmpk aria-expanded="${ab}">${ab?'Fechar':(r.matricula?'Trocar':'Vincular')}</button>${r.matricula?'<button type="button" class="pjlk" data-rmun style="color:var(--bad)">Desvincular</button>':''}`:''}</div>${ed&&ab?'<div class="rmpk"><p class="sub" style="margin:0">Carregando as ligações…</p></div>':''}`; }
 function rmLigWire(me,r,b){ if(!b) return; const bt=b.querySelector('[data-rmpk]'), un=b.querySelector('[data-rmun]'), pk=b.querySelector('.rmpk');
   if(bt) bt.onclick=()=>{ const ant=me.pk; me.pk=ant===r.id?null:r.id; if(ant&&ant!==r.id) pjRmCardAtual(ant); pjRmCardAtual(r.id); };
@@ -5186,16 +5206,18 @@ async function pjRmMapa(){ const me=rm, bx=$('#rmMapBox'), bt=$('#rmMapBt'); if(
   bx.innerHTML='<p class="sub">Carregando o mapa…</p>';
   try{ if(typeof L==='undefined') throw new Error('mapa indisponível sem internet'); await rmLigs(me); }catch(e){ if(rm===me&&me.mapOn&&bx.isConnected) bx.innerHTML='<p class="sub">Não foi possível carregar o mapa: '+pjEsc(e.message||e)+'</p>'; return; }
   if(rm!==me||!me.mapOn||!bx.isConnected) return;
-  bx.innerHTML=`<div id="rmMap"></div><div class="rmleg"><span><i style="background:#16a34a"></i>com ramal</span><span><i style="background:#2563eb"></i>ativa</span><span><i style="background:#ea580c"></i>inativa</span><span><i style="background:#a855f7"></i>factível/potencial</span><span><i style="background:#64748b"></i>em outra rede</span><span><i style="background:#b45309;border-radius:3px"></i>foto do ramal sem matrícula</span></div>
+  bx.innerHTML=`<div id="rmMap"></div><div class="rmleg"><span><i style="background:#0ea5e9;border-radius:2px;height:4px"></i>rede nova</span><span><i style="background:#dc2626;border-radius:2px;height:4px"></i>rede antiga substituída</span><span><i style="background:#8b5cf6;opacity:.45;border-radius:2px;height:4px"></i>rede existente (cadastro técnico)</span><span><i style="background:#16a34a"></i>com ramal</span><span><i style="background:#64748b"></i>fora da lista</span><span><i style="background:#b45309;border-radius:3px"></i>foto do ramal sem matrícula</span></div>
     <p class="sub" id="rmProvN" style="margin:-4px 0 10px"></p>`;
   const map=me.map=L.map('rmMap',{maxZoom:21}); mapAddCamadaBase(map,{maxZoom:21,maxNativeZoom:19});
+  if(me.lig.existente) L.geoJSON(me.lig.existente,{style:{color:'#8b5cf6',weight:3,opacity:.4},onEachFeature:(f,l)=>{ const p=f.properties||{}; l.bindTooltip('Rede existente · trecho '+p.t+(p.d?' · Ø '+Math.round(p.d):'')+(p.mat?' · '+p.mat:'')+(p.dist!=null?' · a '+String(p.dist).replace('.',',')+' m da rede nova':'')); }}).addTo(map);
+  if(me.lig.antiga) L.geoJSON(me.lig.antiga,{style:{color:'#dc2626',weight:3,opacity:.85,dashArray:'6 5'},onEachFeature:(f,l)=>{ const p=f.properties||{}; l.bindTooltip('Rede antiga · trecho '+p.t+(p.d?' · Ø '+Math.round(p.d):'')+(p.mat?' · '+p.mat:'')); }}).addTo(map);
   const ln=L.geoJSON(me.lig.linha,{style:{color:'#0ea5e9',weight:5,opacity:.8}}).addTo(map); me.pts=L.layerGroup().addTo(map);
   const bb=ln.getBounds(); me.lig.lig.forEach(l=>bb.extend([l.lat,l.lon])); map.fitBounds(bb,{padding:[24,24],maxZoom:19}); pjRmPontos(); }
 function pjRmPontos(){ const me=rm; if(!me||!me.map||!me.lig) return; me.pts.clearLayers();
-  const nl=$('#rmProvN'); if(nl) nl.textContent=me.lig.lig.length+' ligações até '+(me.lig.area||30)+' m da rede · '+me.lista.length+' ramais previstos';
+  const nl=$('#rmProvN'); if(nl) nl.textContent=me.lig.antiga?me.lig.lig.length+' imóve'+(me.lig.lig.length===1?'l ligado':'is ligados')+' na rede antiga substituída · '+me.lista.length+' ramais na lista':me.lig.lig.length+' ligações até '+(me.lig.area||30)+' m da rede · '+me.lista.length+' ramais previstos';
   // as com ramal por último, para ficarem por cima
   [...me.lig.lig].sort((a,c)=>(!!rmDono(a.m)-!!rmDono(c.m))).forEach(l=>{ const o=rmDono(l.m);
-    const c=o?'#16a34a':(l.outro?'#64748b':(l.sit==='R'?'#2563eb':(l.sit==='I'?'#ea580c':'#a855f7')));
+    const c=o?'#16a34a':'#64748b';
     const mk=L.circleMarker([l.lat,l.lon],{radius:o?9:7,weight:2,color:'#fff',fillColor:c,fillOpacity:.95}).addTo(me.pts);
     if(o) mk.bindTooltip('R'+o.num,{permanent:true,direction:'right',offset:[6,0],className:'rmtip'});
     mk.on('click',()=>pjRmPop(l)); });
@@ -5205,8 +5227,7 @@ function pjRmIr(id){ const me=rm; me.et=''; me.sit=''; const sl=$('#rmSit'); if(
 function pjRmPop(l){ const me=rm, o=rmDono(l.m), ed=pjPodeObras(), liv=me.lista.filter(x=>!x.matricula).sort((a,c)=>(a.gps?rmDist(a.gps,[l.lat,l.lon]):1e6+a.num)-(c.gps?rmDist(c.gps,[l.lat,l.lon]):1e6+c.num));
   const d=document.createElement('div'); d.className='rmpop';
   d.innerHTML=`<b>${pjEsc(l.end||'Sem endereço')}</b><br>Matrícula ${l.m} · ${pjEsc(rmSitL(l.sit))}${l.hd?'<br>HD '+pjEsc(l.hd):''}<br>a ${Math.round(l.d)} m da rede${l.outro?'<br>Também em '+pjEsc(l.outro):''}`
-    +(o?`<br><b>Ramal ${o.num}</b><button type="button" data-ir>Abrir ficha</button>${ed?'<button type="button" data-un>Desvincular</button>':''}`
-      :(ed?(liv.length?`<select aria-label="Ramal">${liv.map(x=>`<option value="${x.id}">Ramal ${x.num}${x.gps?' · foto a '+Math.round(rmDist(x.gps,[l.lat,l.lon]))+' m':''}</option>`).join('')}</select><button type="button" class="p" data-vi>Vincular</button>`:'<br><i>Todos os ramais já têm matrícula.</i>'):''));
+    +(o?`<br><b>Ramal ${o.num}</b><button type="button" data-ir>Abrir ficha</button>`:'<br><i>Fora da lista de ramais.</i>');
   const q=x=>d.querySelector(x);
   if(q('[data-ir]')) q('[data-ir]').onclick=()=>pjRmIr(o.id);
   if(q('[data-un]')) q('[data-un]').onclick=()=>{ if(confirm('Tirar a matrícula '+l.m+' do Ramal '+o.num+'?')) pjRmVinc(me,o,null); };
@@ -5259,6 +5280,9 @@ function pjRmWire(b){ const me=rm, acha=id=>me.lista.find(x=>x.id===+id);
       if(rec){ if(!confirm('Desfazer '+RM_N[k]+' do Ramal '+r.num+'?')) return; } else { mot=prompt('Por que desfazer '+RM_N[k]+' do Ramal '+r.num+'?'); if(mot==null) return; if(mot.trim().length<3) return toast('Informe o motivo'); }
       x.disabled=true; try{ const {error}=await sb.rpc('app_proj_ramal_etapa_desfazer',{p_id:r.id,p_etapa:k,p_motivo:mot}); if(error) throw error; delete r.etapas[k]; toast(RM_N[k]+': desfeito'); if(rm===me) pjRmCardAtual(r.id); }catch(e2){ x.disabled=false; erro(e2); } });
     rmLigWire(me,r,q('[data-rmlig]'));
+    f.querySelectorAll('[data-rmcopia]').forEach(x=>x.onclick=async()=>{ try{ await navigator.clipboard.writeText(x.dataset.rmcopia); toast('Coordenadas copiadas'); }catch(_){ prompt('Coordenadas do imóvel:',x.dataset.rmcopia); } });
+    f.querySelectorAll('[data-rmativo]').forEach(x=>x.onclick=async()=>{ const at=x.dataset.rmativo==='1', mot=prompt((at?'Por que reativar':'Por que desativar')+' o Ramal '+r.num+(r.matricula?' (matr. '+r.matricula+')':'')+'?'); if(mot==null) return; if(mot.trim().length<5) return toast('Informe o motivo (pelo menos 5 letras)');
+      x.disabled=true; try{ const {data,error}=await sb.rpc('app_proj_ramal_ativo',{p_id:r.id,p_ativo:at,p_motivo:mot.trim()}); if(error) throw error; Object.assign(r,data); toast('Ramal '+r.num+': '+(at?'reativado':'desativado')); if(rm===me) pjRmCardAtual(r.id); }catch(e2){ x.disabled=false; erro(e2); } });
     f.querySelectorAll('[data-rmcf]').forEach(i=>i.onchange=()=>{ const fl=i.files&&i.files[0]; if(fl) pjRmCadFoto(me,r,i.dataset.rmcf,fl); });
     const rl=async()=>{ await pjRmCarrega(me); if(rm===me) pjRmLista(); };
     f.querySelectorAll('[data-reatdec]').forEach(x=>x.onclick=async()=>{ const sim=x.dataset.v==='1'; if(!sim&&!confirm('Dispensar o ensaio de compactação do Ramal '+r.num+'?')) return; x.disabled=true;
@@ -5277,11 +5301,13 @@ function pjRmWire(b){ const me=rm, acha=id=>me.lista.find(x=>x.id===+id);
     const dl=q('[data-rmdel]'); if(dl) dl.onclick=async()=>{ if(!confirm('Remover o Ramal '+r.num+'?')) return; dl.disabled=true;
       try{ const {error}=await sb.rpc('app_proj_ramal_remover',{p_id:r.id}); if(error) throw error; me.lista=me.lista.filter(x=>x!==r); me.ab.delete(r.id); toast('Ramal removido'); if(rm===me) pjRmRender(); }catch(e){ dl.disabled=false; erro(e); } };
   }); }
-// ---------- RAMAL DE INTERVENÇÕES (2026-12, fase 6): ramais com o cadastro do imóvel completo, de todas as redes ----------
-// A equipe acha o imóvel pelas fotos (fachada/HD), endereço, matrícula e 🧭 Navegar; "Executar" abre a ficha do ramal (projeto_ramal, só ele).
+// ---------- RAMAL DE INTERVENÇÕES (2026-12): tela de campo — todos os ramais ATIVOS das redes com troca de ramal ----------
+// fase 7: o cadastro do imóvel (fotos da fachada, cavalete e HD + nº do HD) é feito aqui ("Cadastrar"); depois "Executar".
+// A equipe acha o imóvel pelo endereço, nome do cliente no cadastro COPASA (perguntar pelo responsável), coordenadas, 🧭 Navegar e distância do GPS.
 const rxF={cons:'',sit:'',q:'',mapa:false}; let rxL=null, rxMap=null;
-const RX_SIT={exec:['A executar',r=>rmN(r)===0],and:['Em execução',r=>rmN(r)>0&&rmN(r)<5],sgx:['Aguardando SIGOS',r=>rmN(r)===5&&!rmFim(r)],fim:['Finalizados',rmFim]};
-const rxCor=r=>rmFim(r)?'#16a34a':(rmN(r)===5?'#a855f7':(rmN(r)?'#ea580c':'#2563eb'));
+const RX_SIT={cad:['Cadastro pendente',r=>!rmCad(r)],exec:['A executar',r=>rmCad(r)&&rmN(r)===0],and:['Em execução',r=>rmN(r)>0&&rmN(r)<5],sgx:['Aguardando SIGOS',r=>rmN(r)===5&&!rmFim(r)],fim:['Finalizados',rmFim]};
+const rxCor=r=>rmFim(r)?'#16a34a':(rmN(r)===5?'#a855f7':(rmN(r)?'#ea580c':(rmCad(r)?'#2563eb':'#d97706')));
+const rxCoord=p=>p?p[0].toFixed(6)+', '+p[1].toFixed(6):'';
 function rxMapFora(){ if(rxMap){ try{ rxMap.remove(); }catch(_){} rxMap=null; } }
 async function rxInit(){ const b=$('#rxOut'); if(!b) return; rxMapFora(); b.innerHTML='<p class="sub">Carregando…</p>';
   let res; try{ [,res]=await Promise.all([pjLoad().catch(()=>{}),sb.rpc('app_proj_ramais_exec')]); }catch(e){ res={error:e}; }
@@ -5289,7 +5315,7 @@ async function rxInit(){ const b=$('#rxOut'); if(!b) return; rxMapFora(); b.inne
   rxL=res.data; rxRender(); }
 function rxVis(){ const F=rxF, q=F.q.trim().toLowerCase(), g=(gps&&gps.lat&&Date.now()-new Date(gps.ts).getTime()<600e3)?[gps.lat,gps.lon]:null;
   const V=rxL.filter(r=>(!F.cons||r.cons===F.cons)&&(F.sit?RX_SIT[F.sit][1](r):!rmFim(r))
-      &&(!q||[r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.bairro,r.hidrometro,r.iv,r.os_sigos,r.os_recomp,'ramal '+r.num].join(' ').toLowerCase().includes(q)))
+      &&(!q||[r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.bairro,r.cli&&r.cli.nome,r.hidrometro,r.iv,r.os_sigos,r.os_recomp,'ramal '+r.num].join(' ').toLowerCase().includes(q)))
     .map(r=>{ const p=rmLoc(r); return {r,p,d:g&&p?rmDist(g,p):null}; });
   V.sort((a,c)=>g?((a.d==null?1e9:a.d)-(c.d==null?1e9:c.d)):(String(a.r.iv).localeCompare(String(c.r.iv),'pt-BR',{numeric:true})||a.r.num-c.r.num));
   return {V,g}; }
@@ -5300,18 +5326,20 @@ function rxRender(){ const b=$('#rxOut'); if(!b||!rxL) return; rxMapFora(); cons
   b.innerHTML=`<div class="pjfilt rmfilt">
       <select id="rxCons" aria-label="Consórcio">${o('','Todos os consórcios',F.cons)}${cons.map(c=>o(c,c,F.cons)).join('')}</select>
       <select id="rxSit" aria-label="Situação">${o('','Não finalizados',F.sit)}${Object.entries(RX_SIT).map(([k,v])=>o(k,v[0]+' ('+n(k)+')',F.sit)).join('')}</select>
-      <input id="rxQ" type="search" aria-label="Buscar" placeholder="Rua, bairro, matrícula, HD, OS ou rede" value="${pjEsc(F.q)}">
+      <input id="rxQ" type="search" aria-label="Buscar" placeholder="Rua, bairro, nome, matrícula, HD, OS ou rede" value="${pjEsc(F.q)}">
     </div>
-    <div class="pdkpi"><div><b>${n('exec')}</b><span>a executar</span></div><div class="and"><b>${n('and')}</b><span>em execução</span></div><div><b>${n('sgx')}</b><span>aguardando SIGOS</span></div><div class="ok"><b>${n('fim')}</b><span>finalizados</span></div></div>
-    <button class="btn ghost pjmini" id="rxMapBt" aria-expanded="${F.mapa}" style="margin:0 0 10px">${F.mapa?'Fechar mapa':'🗺️ Ver no mapa'}</button>${F.mapa?'<div id="rxMap"></div><div class="rmleg"><span><i style="background:#2563eb"></i>a executar</span><span><i style="background:#ea580c"></i>em execução</span><span><i style="background:#a855f7"></i>aguardando SIGOS</span><span><i style="background:#16a34a"></i>finalizado</span><span><i style="background:#dc2626"></i>você</span></div>':''}
+    <div class="pdkpi"><div class="and"><b>${n('cad')}</b><span>cadastro pendente</span></div><div><b>${n('exec')}</b><span>a executar</span></div><div class="and"><b>${n('and')}</b><span>em execução</span></div><div><b>${n('sgx')}</b><span>aguardando SIGOS</span></div><div class="ok"><b>${n('fim')}</b><span>finalizados</span></div></div>
+    <button class="btn ghost pjmini" id="rxMapBt" aria-expanded="${F.mapa}" style="margin:0 0 10px">${F.mapa?'Fechar mapa':'🗺️ Ver no mapa'}</button>${F.mapa?'<div id="rxMap"></div><div class="rmleg"><span><i style="background:#d97706"></i>cadastro pendente</span><span><i style="background:#2563eb"></i>a executar</span><span><i style="background:#ea580c"></i>em execução</span><span><i style="background:#a855f7"></i>aguardando SIGOS</span><span><i style="background:#16a34a"></i>finalizado</span><span><i style="background:#dc2626"></i>você</span></div>':''}
     <p class="pjhint" style="margin:0 0 8px">${V.length} ramal${V.length===1?'':'is'}${g?' · do mais perto para o mais longe':' · ligue o GPS para ordenar pelo mais perto'}</p>
     ${V.length?V.map(({r,p,d})=>{ const l=r.lig||{}, iv=PJ_IVS.find(i=>i.kind===r.kind&&i.gid===r.gid);
       return `<div class="rxc"><div class="rxph">${ph(r.foto_fachada,'Fachada')}${ph(r.foto_hd,'HD')}</div><div class="rxt">
         <b>${pjEsc(l.end||'Sem endereço')}${l.comp?' '+pjEsc(l.comp):''}</b>
-        <small>${l.bairro?pjEsc(l.bairro)+' · ':''}matr. ${pjEsc(String(r.matricula||'—'))} · HD ${pjEsc(r.hidrometro||'—')}</small>
+        ${r.cli&&r.cli.nome?`<small>👤 <b>${pjEsc(r.cli.nome)}</b> <span class="sub">(nome no cadastro COPASA — pergunte pelo responsável)</span></small>`:''}
+        <small>${l.bairro?pjEsc(l.bairro)+' · ':''}matr. ${pjEsc(String(r.matricula||'—'))} · HD ${pjEsc(r.hidrometro||(l.hd?l.hd+' (cadastro)':'—'))}</small>
+        ${p?`<small>📍 ${rxCoord(p)}</small>`:''}
         <small>${pjEsc(r.iv||'')}${iv?' · '+pjEsc(iv.local):''} · Ramal ${r.num} · <b style="color:${rxCor(r)}">${pjEsc(rmSt(r))}</b>${d!=null?' · a '+dm(d):''}</small>
-        <div class="rxb">${p?`<a class="btn ghost" href="${pjNavUrl(p)}" target="_blank" rel="noopener">🧭 Navegar</a>`:''}<button type="button" class="btn" data-rxgo="${r.id}">${rmFim(r)?'Ver ›':'Executar ›'}</button></div></div></div>`; }).join('')
-      :`<p class="sub">${rxL.length?'Nenhum ramal nesse filtro.':'Nenhum ramal habilitado ainda. O ramal aparece aqui quando o cadastro do imóvel (matrícula, fotos da fachada, cavalete e HD e nº do HD) é completado em Projetos › Ramais.'}</p>`}`;
+        <div class="rxb">${p?`<a class="btn ghost" href="${pjNavUrl(p)}" target="_blank" rel="noopener">🧭 Navegar</a>`:''}<button type="button" class="btn" data-rxgo="${r.id}">${rmFim(r)?'Ver ›':(rmCad(r)?'Executar ›':'Cadastrar ›')}</button></div></div></div>`; }).join('')
+      :`<p class="sub">${rxL.length?'Nenhum ramal nesse filtro.':'Nenhum ramal ainda. Os ramais aparecem aqui quando a Engenharia marca "Haverá troca de ramal?" numa rede (são os imóveis ligados na rede antiga substituída).'}</p>`}`;
   $('#rxCons').onchange=e=>{ F.cons=e.target.value; rxRender(); };
   $('#rxSit').onchange=e=>{ F.sit=e.target.value; rxRender(); };
   $('#rxQ').oninput=e=>{ F.q=e.target.value; clearTimeout(rxRender.t); rxRender.t=setTimeout(()=>{ rxRender(); const i=$('#rxQ'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } },300); };
@@ -5323,7 +5351,7 @@ function rxAbre(id){ const r=rxL&&rxL.find(x=>x.id===id), iv=r&&PJ_IVS.find(i=>i
 function rxMapa(V){ if(typeof L==='undefined'){ const m=$('#rxMap'); if(m) m.innerHTML='<p class="sub">Mapa indisponível sem internet.</p>'; return; }
   const map=rxMap=L.map('rxMap',{maxZoom:21}); mapAddCamadaBase(map,{maxZoom:21,maxNativeZoom:19}); const bb=[];
   V.forEach(({r,p})=>{ if(!p) return; bb.push(p); const l=r.lig||{}, d=document.createElement('div'); d.className='rmpop';
-    d.innerHTML=`${r.foto_fachada?`<img src="${SBASE+pjEsc(r.foto_fachada)}" alt="Fachada" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px">`:''}<b>${pjEsc(l.end||'Sem endereço')}</b><br>${l.bairro?pjEsc(l.bairro)+'<br>':''}Matrícula ${pjEsc(String(r.matricula||'—'))} · HD ${pjEsc(r.hidrometro||'—')}<br>${pjEsc(r.iv||'')} · Ramal ${r.num} · ${pjEsc(rmSt(r))}<br><a href="${pjNavUrl(p)}" target="_blank" rel="noopener">🧭 Navegar</a> <button type="button" class="p" data-x>Executar ›</button>`;
+    d.innerHTML=`${r.foto_fachada?`<img src="${SBASE+pjEsc(r.foto_fachada)}" alt="Fachada" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px;margin-bottom:6px">`:''}<b>${pjEsc(l.end||'Sem endereço')}${l.comp?' '+pjEsc(l.comp):''}</b><br>${r.cli&&r.cli.nome?'👤 '+pjEsc(r.cli.nome)+'<br>':''}${l.bairro?pjEsc(l.bairro)+'<br>':''}Matrícula ${pjEsc(String(r.matricula||'—'))} · HD ${pjEsc(r.hidrometro||'—')}<br>${pjEsc(r.iv||'')} · Ramal ${r.num} · ${pjEsc(rmSt(r))}<br><a href="${pjNavUrl(p)}" target="_blank" rel="noopener">🧭 Navegar</a> <button type="button" class="p" data-x>${rmCad(r)?'Executar ›':'Cadastrar ›'}</button>`;
     d.querySelector('[data-x]').onclick=()=>rxAbre(r.id);
     L.circleMarker(p,{radius:8,weight:2,color:'#fff',fillColor:rxCor(r),fillOpacity:.95}).addTo(map).bindPopup(d,{maxWidth:240}); });
   if(gps&&gps.lat){ L.circleMarker([gps.lat,gps.lon],{radius:6,weight:3,color:'#fff',fillColor:'#dc2626',fillOpacity:1,interactive:false}).addTo(map); bb.push([gps.lat,gps.lon]); }
