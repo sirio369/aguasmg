@@ -786,6 +786,13 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       .rtgeo{display:flex;flex-direction:column;gap:12px} .rtside{display:contents} .rtfil{order:1} .rtmapw{order:2} .rtpes{order:3} .rtside .msacts{order:4}
       #rtMap{height:70vh;min-height:360px;border-radius:12px;isolation:isolate;border:1px solid var(--line)}
       .rthr{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)} .rthr input{flex:1 1 0;min-width:0;margin:0;font-size:13px;padding:5px 6px}
+      /* v580: sem o contorno azul fixo dos select (regra global input:focus,select), filtros mais baixos, situação em 2 colunas, limpar = ícone ao lado da busca */
+      #piloto_mon select{outline:none} #piloto_mon select:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+      .rtbq{display:flex;gap:6px} .rtbq input{flex:1 1 auto;min-width:0}
+      .rtlimpa{flex:0 0 auto;width:38px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--mut);cursor:pointer;padding:0}
+      .rtlimpa:hover{color:var(--acc);border-color:var(--acc)}
+      .rtfbox{gap:6px} #piloto_mon .rtfbox select{padding:6px 10px}
+      .rtkg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px}
       #rtKpi .msck i{width:11px;height:11px;border-radius:50%;flex:0 0 auto}
       .rtph{display:flex;align-items:center;justify-content:space-between;gap:8px} .rtph b{font-weight:600;color:var(--ink);margin-left:4px;text-transform:none;letter-spacing:0}
       .rtpt button{border:0;background:none;color:var(--acc);font:inherit;font-size:12px;cursor:pointer;padding:2px 4px;text-transform:none;letter-spacing:0;font-weight:600}
@@ -944,19 +951,17 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     <div class="rtgeo">
       <aside class="rtside">
         <div class="msfil rtfil">
-          <input type="search" id="rtBusca" placeholder="Buscar pessoa, gestor, área…" autocomplete="off"/>
-          <div class="msbox"><div class="mshd">Filtros</div>
+          <div class="rtbq"><input type="search" id="rtBusca" placeholder="Buscar pessoa, gestor, apropriação…" autocomplete="off"/><button class="rtlimpa" id="rtLimpa" type="button" title="Limpar filtros" aria-label="Limpar filtros"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/><path d="M3 3l18 18"/></svg></button></div>
+          <div class="msbox rtfbox"><div class="mshd">Filtros</div>
             <select id="rtGestor" aria-label="Gestor"><option value="">Todos os gestores</option></select>
             <select id="rtAprop" aria-label="Apropriação"><option value="">Todas as apropriações</option></select>
-            <select id="rtArea" aria-label="Área"><option value="">Todas as áreas</option></select>
             <select id="rtZa" aria-label="ZA"><option value="">Todas as ZAs</option><option value="ZA1004">ZA1004 · Contagem</option><option value="ZA0200">ZA0200 · Betim</option></select>
             <div class="rthr"><span>Trajeto das</span><input type="time" id="rtHi" aria-label="Trajeto das"/><span>às</span><input type="time" id="rtHf" aria-label="Trajeto até"/></div>
           </div>
-          <div class="msbox"><div class="mshd">Situação do sinal</div><div id="rtKpi" role="group" aria-label="Situação do sinal"></div></div>
+          <div class="msbox"><div class="mshd">Situação do sinal</div><div id="rtKpi" class="rtkg" role="group" aria-label="Situação do sinal"></div></div>
         </div>
         <div class="msbox rtpes"><div class="mshd rtph"><span>Pessoas <b id="rtLCount"></b></span><span class="rtpt"><button type="button" id="rtPTodas">Todas</button><button type="button" id="rtPNenhuma">Nenhuma</button></span></div>
           <div class="rtl" id="rtLista"></div></div>
-        <div class="msacts"><button class="btn ghost" id="rtLimpa" type="button">Limpar filtros</button></div>
       </aside>
       <div class="rtmapw">
         <div id="rtMap"></div>
@@ -24075,7 +24080,7 @@ async function rtBuscar(){ const {data,error}=await sb.rpc('app_rastreio_mapa',{
 async function rtInit(){
   if(!(ME&&ME.dev_acesso)){ toast('Acesso restrito'); irPara('home'); return; }
   rtParar(); rtAtivo=true; rtSemAnt=null;
-  $('#rtZa').onchange=$('#rtArea').onchange=$('#rtGestor').onchange=$('#rtAprop').onchange=$('#rtHi').onchange=$('#rtHf').onchange=()=>{ rtEnquadrou=false; rtDesenhar(); };
+  $('#rtZa').onchange=$('#rtGestor').onchange=$('#rtAprop').onchange=$('#rtHi').onchange=$('#rtHf').onchange=()=>{ rtEnquadrou=false; rtDesenhar(); };
   $('#rtPTodas').onclick=()=>{ rtOff.clear(); rtEnquadrou=false; rtDesenhar(); };
   $('#rtPNenhuma').onclick=()=>{ (rtDados&&rtDados.aparelhos||[]).filter(rtVis).forEach(a=>rtOff.add(a.id)); rtSel=null; rtDesenhar(); };
   let rtBt=null; $('#rtBusca').oninput=()=>{ clearTimeout(rtBt); rtBt=setTimeout(()=>{ rtEnquadrou=false; rtDesenhar(); },250); };
@@ -24100,7 +24105,6 @@ async function rtCarregar(){
   $('#rtUpd').innerHTML='<i></i>ao vivo · '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
   const vs=(rtDados.aparelhos||[]).filter(rtVinc);
   const fill=(id,todos,pares)=>{ const sel=$(id), cur=sel.value; sel.innerHTML=`<option value="">${todos}</option>`+pares.map(([v,t])=>`<option value="${rtEsc(v)}" ${v===cur?'selected':''}>${rtEsc(t)}</option>`).join(''); };
-  fill('#rtArea','Todas as áreas',[...new Set(vs.map(a=>a.area).filter(Boolean))].sort().map(x=>[x,x]));
   const gm=new Map(); vs.forEach(a=>{ if(a.gestor_id) gm.set(a.gestor_id,a.gestor||'?'); if(a.gestor2_id) gm.set(a.gestor2_id,a.gestor2||'?'); });
   fill('#rtGestor','Todos os gestores',[...gm].sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).concat(vs.some(a=>!a.gestor_id&&!a.gestor2_id)?[['__sem','(sem gestor)']]:[]));
   const am=new Map(); vs.forEach(a=>{ if(a.apropriacao&&!am.has(a.apropriacao)) am.set(a.apropriacao,a.apropriacao+(a.area?' · '+a.area:'')); });
@@ -24108,14 +24112,14 @@ async function rtCarregar(){
   rtDesenhar();
 }
 function rtFiltra(a){
-  const za=$('#rtZa').value, ar=$('#rtArea').value, ge=$('#rtGestor').value, ap=$('#rtAprop').value, q=$('#rtBusca').value.trim().toLowerCase();
-  if(za&&a.za!==za) return false; if(ar&&a.area!==ar) return false;
+  const za=$('#rtZa').value, ge=$('#rtGestor').value, ap=$('#rtAprop').value, q=$('#rtBusca').value.trim().toLowerCase();
+  if(za&&a.za!==za) return false;
   if(ge&&(ge==='__sem'?(a.gestor_id||a.gestor2_id):(a.gestor_id!==ge&&a.gestor2_id!==ge))) return false;
   if(ap&&a.apropriacao!==ap) return false;
   if(q&&![a.nome,a.gestor,a.gestor2,a.area,a.apropriacao,a.cargo,a.id].join(' ').toLowerCase().includes(q)) return false;
   return true;
 }
-const RT_FILTROS=[['#rtGestor','Gestor'],['#rtAprop','Apropriação'],['#rtArea','Área'],['#rtZa','ZA']];
+const RT_FILTROS=[['#rtGestor','Gestor'],['#rtAprop','Apropriação'],['#rtZa','ZA']];
 function rtFiltrosAtivos(){ return !!$('#rtBusca').value || !!rtJanela() || RT_FILTROS.some(f=>$(f[0]).value); }
 // Faixa de horário (Das/Às, 2026-12-08): recorta o trajeto de hoje; com ela ligada o trajeto de todos aparece e só fica no mapa/lista
 // quem tem posição na faixa. O pino continua na posição atual. Início maior que o fim = atravessa a meia-noite.
