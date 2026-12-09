@@ -11,7 +11,7 @@ import android.util.Log;
 /**
  * Vigia (1.5): tarefa do Android a cada 15 min que religa o serviço se ele não estiver rodando. Cobre o caso visto no
  * piloto em 08–09/12/2026: o Android mata o app por falta de memória e não o reabre sozinho. Persistida (sobrevive a
- * reiniciar). Não resolve o app "parado à força" (stopped): aí o Android cancela tudo e só um toque no ícone religa.
+ * reiniciar). Não resolve o app "parado" (stopped, depois de restrito em segundo plano): aí o Android cancela tudo e só o cabo religa.
  */
 public class Vigia extends JobService {
     static final int JOB_ID = 15;

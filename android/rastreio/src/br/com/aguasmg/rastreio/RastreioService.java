@@ -174,7 +174,6 @@ public class RastreioService extends Service implements LocationListener {
         if (origem != null && (origem.contains("BOOT_COMPLETED") || origem.contains("QUICKBOOT"))) tipo = "celular_ligado";
         else if (origem != null && origem.contains("MY_PACKAGE_REPLACED")) tipo = "app_atualizado";
         else if ("instalacao".equals(origem)) tipo = "app_iniciado";
-        else if ("icone".equals(origem)) tipo = "app_aberto_no_celular";
         else if ("vigia".equals(origem)) tipo = "app_religado_pelo_vigia";
         else tipo = "app_reaberto";
         try {
