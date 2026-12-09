@@ -69,6 +69,8 @@ public class RastreioService extends Service implements LocationListener {
     private BroadcastReceiver receptor;
     private ContentObserver observador;
     private ConnectivityManager.NetworkCallback redeCb;
+    /** true enquanto o serviço está de pé neste processo (o Vigia confere; processo morto = volta a false). */
+    static volatile boolean rodando;
 
     static void iniciar(Context ctx, String origem) {
         try {
@@ -160,6 +162,8 @@ public class RastreioService extends Service implements LocationListener {
         h.post(this::pedirGps);
         h.post(this::ouvirMudancas);
         h.postDelayed(pulso, 10_000L);
+        rodando = true;
+        Vigia.agendar(this);
     }
 
     /** Como o app (re)começou: celular ligado, app atualizado, instalação ou o sistema reabriu depois de matar. */
@@ -170,6 +174,8 @@ public class RastreioService extends Service implements LocationListener {
         if (origem != null && (origem.contains("BOOT_COMPLETED") || origem.contains("QUICKBOOT"))) tipo = "celular_ligado";
         else if (origem != null && origem.contains("MY_PACKAGE_REPLACED")) tipo = "app_atualizado";
         else if ("instalacao".equals(origem)) tipo = "app_iniciado";
+        else if ("icone".equals(origem)) tipo = "app_aberto_no_celular";
+        else if ("vigia".equals(origem)) tipo = "app_religado_pelo_vigia";
         else tipo = "app_reaberto";
         try {
             JSONObject d = new JSONObject().put("versao", BuildInfo.VERSAO);
@@ -399,6 +405,7 @@ public class RastreioService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         Log.i(TAG, "serviço parado");
+        rodando = false;
         try { if (fila != null) evento("servico_parado", null); } catch (Exception ignorada) {}
         try { if (receptor != null) unregisterReceiver(receptor); } catch (Exception ignorada) {}
         if (observador != null) getContentResolver().unregisterContentObserver(observador);
