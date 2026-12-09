@@ -196,7 +196,8 @@ create or replace function public.app_proj_ramal_matricula(p_id bigint, p_matric
  language plpgsql security definer set search_path to 'public' as $f$
 begin raise exception 'a matrícula do ramal vem da rede antiga substituída e não pode ser trocada: atualize o app'; end $f$;
 
--- mapa da tela de ramais: rede nova, trechos antigos substituídos e só as ligações afetadas (+ as que ficaram com dado fora da relação)
+-- mapa da tela de ramais: rede nova, trechos antigos substituídos, demais redes existentes do cadastro técnico até 80 m
+-- (para julgar a relação, ex.: rede da outra calçada) e só as ligações afetadas
 create or replace function public.app_proj_ramal_ligacoes(p_kind text, p_gid bigint) returns jsonb
  language plpgsql stable security definer set search_path to 'public', 'extensions' as $f$
 declare g geometry;
@@ -212,6 +213,14 @@ begin
                   'properties', jsonb_build_object('t', r.nu_trecho, 'd', r.diametro, 'mat', r.material))), '[]'::jsonb))
                  from "13 - projetos_obra".iv_rede_antiga a join "2 - infra_agua".rede r on r.consorcio = a.consorcio and r.nu_trecho = a.nu_trecho
                 where a.kind = 'linha' and a.gid = p_gid),
+    'existente', (select jsonb_build_object('type', 'FeatureCollection', 'features', coalesce(jsonb_agg(jsonb_build_object('type', 'Feature',
+                  'geometry', st_asgeojson(st_transform(r.geom, 4326), 6)::jsonb,
+                  'properties', jsonb_build_object('t', r.nu_trecho, 'd', r.diametro, 'mat', r.material,
+                                                   'dist', round(st_distance(r.geom, g)::numeric, 1)))), '[]'::jsonb))
+                 from "2 - infra_agua".rede r
+                where st_dwithin(r.geom, g, 80)
+                  and not exists (select 1 from "13 - projetos_obra".iv_rede_antiga a
+                                   where a.kind = 'linha' and a.gid = p_gid and a.consorcio = r.consorcio and a.nu_trecho = r.nu_trecho)),
     'lig', coalesce((
       select jsonb_agg(jsonb_build_object('m', c.matricula, 'end', c.endereco, 'num', c.numero, 'comp', nullif(btrim(c.complemento), ''), 'sit', c.situacao,
                'hd', (select nullif(btrim(h.num_hidr), '') from "11 - perdas_nrw".hd_cadastro h where h.matricula = c.matricula limit 1),
