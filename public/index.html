@@ -367,6 +367,10 @@ body.pjcheio{overflow:hidden}
 .pjhdelta{color:var(--ok);font-weight:700;flex:0 0 auto}
 .pjhacc{color:var(--mut);margin-left:auto;text-align:right;font-family:ui-monospace,monospace;font-size:11px}
 .pjhobs{font-size:11px;color:var(--mut);margin:0 0 5px 34px;font-style:italic}
+.pjhed{font-size:10.5px;color:var(--mut);border:1px solid var(--line);border-radius:6px;padding:0 5px;flex:0 0 auto}
+.pjhedb{margin:0 0 5px 34px;display:flex;gap:6px} .pjhedb button{width:auto;margin:0;padding:2px 8px;font-size:11px}
+.pjhedf .btn.pjbad{background:var(--bad);border-color:var(--bad);color:#fff}
+.pjhedf{margin:0 0 8px 34px;padding:8px;border:1px solid var(--line);border-radius:8px} .pjhedf[hidden]{display:none} .pjhedf .btn{margin:4px 0 0}
 .pjhpux{font-size:11.5px;margin:0 0 5px 34px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center} .pjhpux .falta{color:var(--bad)} .pjhpux button{width:auto;margin:0;padding:2px 8px;font-size:11px}
 .pjhpuxed{margin:0 0 8px 34px;display:grid;grid-template-columns:120px 1fr;gap:6px} .pjhpuxed .btn{grid-column:1/-1;margin:0} .pjhpuxed[hidden]{display:none}
 .pjpux{display:grid;grid-template-columns:140px 1fr;gap:6px;margin:6px 0} .pjpux label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px} .pjpuxun{position:relative;display:block} .pjpuxun input{padding-right:38px;width:100%;box-sizing:border-box} .pjpuxun span{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--mut);pointer-events:none}
@@ -6080,6 +6084,18 @@ const pjXReg=n=>{ const rid='pn'+Math.random().toString(36).slice(2,8); pjReg[ri
 function pjXSel(n){ const ed=pjIsValaSel(n)&&pjPodeObras(), opts=n.opts||PJ_PECA_TIPOS;
   return ed?`<select class="pjselc" data-sel="${pjXReg(n)}" aria-label="${pjEsc(n.n)}"><option value=""${n.v?'':' selected'}>— tipo —</option>${opts.map(o=>`<option${o===n.v?' selected':''}>${o}</option>`).join('')}</select>`
     :`<span class="pjregv">${pjEsc(n.v||'(não definido)')}</span>`; }
+// corrigir um lançamento já feito (2026-12-09, app_proj_avanco_editar): quanto, quando e observação + motivo obrigatório.
+// O servidor ajusta a árvore; o Consolidador marca o dia como "mudou" se já estava validado.
+const pjDtLocal=iso=>{ const d=new Date(iso); return isNaN(d)?'':new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,16); };
+function pjAvEdHtml(e,m){ if(!pjPodeObras()||e.id==null) return '';
+  return `<div class="pjhedb"><button type="button" class="btn ghost pjmini" data-pjaved="${e.id}">Corrigir</button><button type="button" class="btn ghost pjmini" data-pjavdel="${e.id}">Excluir</button></div>`
+    +`<div class="pjhedf" data-pjavedf="${e.id}" hidden><div class="pjl2"><label class="pjlf">Avanço<span class="pjun"><input class="pjedv" inputmode="decimal" value="${pjMmFmt(e.valor)}"><i>${m?'m':'%'}</i></span></label>`
+    +`<label class="pjlf">Quando foi feito<input type="datetime-local" class="pjedt" step="60" value="${pjDtLocal(e.ts)}"></label></div>`
+    +`<label class="pjlf">Observação<textarea class="pjedo" rows="2">${pjEsc(e.obs||'')}</textarea></label>`
+    +`<label class="pjlf">Motivo da correção<input class="pjedm" placeholder="Ex.: lançado 10% a mais"></label>`
+    +`<p class="pjlerr" role="alert"></p><button class="btn" data-pjavsave="${e.id}">Salvar correção</button></div>`
+    +`<div class="pjhedf" data-pjavdelf="${e.id}" hidden><label class="pjlf">Motivo da exclusão<input class="pjedm" placeholder="Ex.: lançado em duplicidade"></label>`
+    +`<p class="pjlerr" role="alert"></p><button class="btn pjbad" data-pjavdelok="${e.id}">Excluir lançamento de +${pjMmFmt(e.valor)}${m?' m':'%'}</button></div>`; }
 // painel da etapa: lançamento novo (só quem pode) + histórico recolhido + OS SIGOS/ensaio na recomposição de pavimento
 function pjXPainel(n,rid,vala){
   const iv=pjCurIv(), m=n.k==='m', fim=(pjPct(n)||0)>=100, pux=pjIsPux(iv,n), ents=(iv?pjAvancosCur[pjNodeKey(iv,n)]:null)||[];
@@ -6103,7 +6119,7 @@ function pjXPainel(n,rid,vala){
     +(pjExecOk?(fim?`<button type="button" class="pjlk" data-lk="novo">Lançar mais avanço</button>`:'')
       +`<button type="button" class="pjlk" data-lk="data"${fim?' hidden':''}>Feito agora · mudar data</button><button type="button" class="pjlk" data-lk="obs"${fim?' hidden':''}>+ Observação</button><label class="pjlk" data-lkft${fim?' hidden':''}>Foto da galeria<input type="file" accept="image/*" multiple data-ftin hidden></label>`:'')
     +(ents.length&&pjExecOk?`<button type="button" class="pjlk" data-lk="hist">Ver lançamentos (${ents.length})</button>`:'')+`</div>`;
-  const rows=ents.map(e=>`<div class="pjhrow"><span class="pjthumb sm">${(e.fotos&&e.fotos.length)?`<a href="${SBASE+e.fotos[0]}" target="_blank" rel="noopener">📷</a>`:'📷'}</span><span class="pjhd" title="${e.retroativo?'Executado em '+pjDDMM(e.ts)+' '+new Date(e.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · lançado em '+pjDDMM(e.registrado_em):''}">${pjDDMM(e.ts)}${e.retroativo?' ⏪':''}</span><span class="pjhdelta">+${e.valor}${e.unidade==='m'?' m':'%'}</span><span class="pjhacc">${pjEsc(e.autor_nome||e.equipe||'')}</span></div>${pux?pjPuxHist(e):''}${e.obs?`<div class="pjhobs">"${pjEsc(e.obs)}"</div>`:''}`).join('');
+  const rows=ents.map(e=>`<div class="pjhrow"><span class="pjthumb sm">${(e.fotos&&e.fotos.length)?`<a href="${SBASE+e.fotos[0]}" target="_blank" rel="noopener">📷</a>`:'📷'}</span><span class="pjhd" title="${e.retroativo?'Executado em '+pjDDMM(e.ts)+' '+new Date(e.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · lançado em '+pjDDMM(e.registrado_em):''}">${pjDDMM(e.ts)}${e.retroativo?' ⏪':''}</span><span class="pjhdelta">+${e.valor}${e.unidade==='m'?' m':'%'}</span>${e.edicoes>0?`<span class="pjhed" title="Corrigido${e.editado_nome?' por '+pjEsc(e.editado_nome):''}${e.editado_em?' em '+pjDDMM(e.editado_em):''}">corrigido</span>`:''}<span class="pjhacc">${pjEsc(e.autor_nome||e.equipe||'')}</span></div>${pux?pjPuxHist(e):''}${e.obs?`<div class="pjhobs">"${pjEsc(e.obs)}"</div>`:''}${pjAvEdHtml(e,m)}`).join('');
   h+=ents.length?`<div class="pjhistwrap"${pjExecOk?' hidden':''}>${rows}</div>`:(pjExecOk?'':'<div class="pjhint" style="margin:0">Nenhum lançamento ainda.</div>');
   return h+`</div>`; }
 function pjXVala(v,pai){
@@ -6170,6 +6186,52 @@ function pjWireTree(d,rerender){
       Object.values(pjAvancosCur).forEach(arr=>(arr||[]).forEach(x=>{ if(x&&x.id===id) Object.assign(x,data||{}); }));
       toast('Diâmetro e rua salvos'); const k=pjSnapOpen(d); rerender(k); }
     catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
+  // Corrigir / Excluir abrem um formulário de cada vez embaixo do lançamento
+  const pjAvForm=(b,id,qual)=>{ const fe=d.querySelector('[data-pjavedf="'+id+'"]'), fx=d.querySelector('[data-pjavdelf="'+id+'"]'), f=qual==='ed'?fe:fx, o=qual==='ed'?fx:fe;
+    if(!f) return null; const abrir=f.hidden; if(o) o.hidden=true; f.hidden=!abrir;
+    b.parentElement.querySelectorAll('button').forEach(x=>x.textContent=x.dataset.pjaved?'Corrigir':'Excluir'); if(abrir) b.textContent='Cancelar';
+    return abrir?f:null; };
+  d.querySelectorAll('[data-pjaved]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=pjAvForm(b,b.dataset.pjaved,'ed'); if(f){ const t=f.querySelector('.pjedt'); t.max=pjDtLocal(Date.now()); f.querySelector('.pjedv').focus({preventScroll:true}); } });
+  d.querySelectorAll('[data-pjavdel]').forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=pjAvForm(b,b.dataset.pjavdel,'del'); if(f) f.querySelector('.pjedm').focus({preventScroll:true}); });
+  // excluir lançamento (2026-12-09, app_proj_avanco_excluir): motivo obrigatório; o servidor tira o valor da árvore e guarda o lançamento no histórico
+  d.querySelectorAll('[data-pjavdelok]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const f=b.closest('.pjhedf'), id=+b.dataset.pjavdelok, er=f.querySelector('.pjlerr'), mi=f.querySelector('.pjedm');
+    er.textContent=''; const mot=(mi.value||'').trim(); if(!mot){ er.textContent='Informe o motivo da exclusão.'; mi.focus(); return; }
+    const iv=pjCurIv(); let ent=null, key=null; Object.entries(pjAvancosCur).forEach(([k,arr])=>(arr||[]).forEach(x=>{ if(x&&x.id===id){ ent=x; key=k; } }));
+    if(!iv||!ent) return toast('Lançamento não encontrado — recarregue a intervenção');
+    if(!confirm('Excluir o lançamento de +'+pjMmFmt(ent.valor)+(ent.unidade==='m'?' m':'%')+' de '+pjDDMM(ent.ts)+'? Não dá para desfazer.')) return;
+    b.disabled=true;
+    try{ const k=iv.kind+'|'+iv.gid; if(pjSaveT[k]){ clearTimeout(pjSaveT[k]); delete pjSaveT[k]; await pjSaveNow(iv); }
+      const {error}=await sb.rpc('app_proj_avanco_excluir',{p_id:id,p_motivo:mot}); if(error) throw error;
+      let node=null; (function busca(ns){ (ns||[]).forEach(n=>{ if(!node&&(n.k==='%'||n.k==='m')&&pjNodeKey(iv,n)===key) node=n; if(n.f) busca(n.f); }); })(iv.arv);
+      if(node){ const v=Number(ent.valor)||0; if(node.k==='m') node.exec=Math.max(0,(node.exec||0)-v); else node.p=Math.max(0,Math.min(100,(node.p||0)-v)); }
+      pjAvancosCur[key]=(pjAvancosCur[key]||[]).filter(x=>x.id!==id);
+      pjPipeLoad(iv,true); toast('Lançamento excluído'); const kk=pjSnapOpen(d); rerender(kk); }
+    catch(err){ er.textContent='Erro: '+(err.message||err); b.disabled=false; } });
+  d.querySelectorAll('.pjhedf input,.pjhedf textarea').forEach(i=>i.onclick=e=>e.stopPropagation());
+  d.querySelectorAll('[data-pjavsave]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const f=b.closest('.pjhedf'), id=+b.dataset.pjavsave, er=f.querySelector('.pjlerr');
+    const erro=(m,x)=>{ er.textContent=m; if(x) x.focus(); }; er.textContent='';
+    const iv=pjCurIv(); let ent=null, key=null; Object.entries(pjAvancosCur).forEach(([k,arr])=>(arr||[]).forEach(x=>{ if(x&&x.id===id){ ent=x; key=k; } }));
+    if(!iv||!ent) return toast('Lançamento não encontrado — recarregue a intervenção');
+    const vi=f.querySelector('.pjedv'), ti=f.querySelector('.pjedt'), oi=f.querySelector('.pjedo'), mi=f.querySelector('.pjedm');
+    if(!pjNumOk(vi.value)||!(parseFloat(vi.value.replace(',','.'))>0)) return erro('Informe o avanço (número maior que zero).',vi);
+    const val=parseFloat(vi.value.replace(',','.')), d0=ti.value?new Date(ti.value):null;
+    if(!d0||isNaN(d0)) return erro('Informe a data e o horário em que foi feito.',ti);
+    if(d0.getTime()>Date.now()+5*60e3) return erro('A data não pode estar no futuro.',ti);
+    const obs=(oi.value||'').trim(), mot=(mi.value||'').trim();
+    // datetime-local só tem minutos: mantém a data gravada se o minuto não mudou
+    const tsNovo=pjDtLocal(ent.ts)===ti.value?ent.ts:d0.toISOString();
+    if(Number(ent.valor)===val&&tsNovo===ent.ts&&(ent.obs||'').trim()===obs) return erro('Nada foi alterado.');
+    if(!mot) return erro('Informe o motivo da correção.',mi);
+    b.disabled=true;
+    try{ const k=iv.kind+'|'+iv.gid; if(pjSaveT[k]){ clearTimeout(pjSaveT[k]); delete pjSaveT[k]; await pjSaveNow(iv); }   // grava a árvore pendente antes: o servidor ajusta a árvore gravada
+      const {data,error}=await sb.rpc('app_proj_avanco_editar',{p_id:id,p_valor:val,p_executado_em:tsNovo,p_obs:obs||null,p_motivo:mot}); if(error) throw error;
+      // mesmo ajuste na árvore em memória (o servidor já gravou o dele)
+      const delta=val-Number(ent.valor), arr=pjAvancosCur[key]; let node=null;
+      if(delta){ (function busca(ns){ (ns||[]).forEach(n=>{ if(!node&&(n.k==='%'||n.k==='m')&&pjNodeKey(iv,n)===key) node=n; if(n.f) busca(n.f); }); })(iv.arv);
+        if(node){ if(node.k==='m') node.exec=Math.max(0,(node.exec||0)+delta); else node.p=Math.max(0,Math.min(100,(node.p||0)+delta)); } }
+      Object.assign(ent,data||{}); arr.sort((a,c)=>new Date(a.ts)-new Date(c.ts));
+      pjPipeLoad(iv,true); toast('Correção salva'); const kk=pjSnapOpen(d); rerender(kk); }
+    catch(err){ erro('Erro: '+(err.message||err)); b.disabled=false; } });
   d.querySelectorAll('[data-launch]').forEach(b=>b.onclick=async()=>{ const n=pjReg[b.dataset.launch]; if(!n)return;
     const wrap=b.closest('.pjlaunch'), inp=wrap.querySelector('.pjinp'), er=wrap.querySelector('.pjlerr');
     const erro=(m,f)=>{ er.textContent=m; if(f) f.focus(); }; er.textContent='';
@@ -15293,6 +15355,7 @@ function fscCss(){
 #fisc .fscex{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;background:var(--card);font-size:12.5px}
 #fisc .fscex .t{font-weight:700}
 #fisc .fscex .m{color:var(--mut);margin-top:2px}
+#fisc .fscaved{color:var(--warn);font-size:12px;margin-top:3px}
 #fisc .fscex .kv{color:var(--mut);margin-top:2px}
 #fisc .fscex .ft{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 #fisc .fscex .ft img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:1px solid var(--line);background:var(--line)}
@@ -15456,7 +15519,14 @@ function fscMudou(l){
     if(!!A.concluida!==!!l.concluida) extra.push('Concluída no dia: '+de(A.concluida?'sim':'não',l.concluida?'sim':'não'));
     const av=a=>'<b>'+vEsc(a.item||'')+'</b> · +'+fscNum(a.valor)+(a.un==='%'?'%':' '+vEsc(a.un||''))+' <span class="sub" style="margin:0">'+vEsc([a.hora,a.por].filter(Boolean).join(' · '))+'</span>';
     const ant=new Map((A.avancos||[]).map(a=>[String(a.id),a])), ag=new Map((l.avancos||[]).map(a=>[String(a.id),a]));
-    ag.forEach((a,id)=>{ if(!ant.has(id)){ cnt.nova++; itens.push({t:'nova',h:av(a)}); } });
+    ag.forEach((a,id)=>{ const b=ant.get(id); if(!b){ cnt.nova++; itens.push({t:'nova',h:av(a)+fscAvEd(a)}); return; }
+      // avanço corrigido depois da validação (quantidade, horário, observação)
+      const ch=[], un=v=>fscNum(v)+(a.un==='%'?'%':' '+(a.un||''));
+      if(Number(b.valor)!==Number(a.valor)){ ch.push('avanço '+de(un(b.valor),un(a.valor))); oq['avanço']=1; }
+      if(b.hora&&a.hora&&b.hora!==a.hora){ ch.push('horário '+de(b.hora,a.hora)); oq['horário']=1; }
+      if(b.ed!==undefined&&(b.obs||'')!==(a.obs||'')){ ch.push('observação '+de(b.obs||'—',a.obs||'—')); oq['observação']=1; }
+      if(!ch.length&&Number(b.ed||0)!==Number((a.editado&&a.editado.n)||0)) ch.push('corrigido');
+      if(ch.length){ cnt.alt++; itens.push({t:'alt',h:av(a)+'<div class="m">'+ch.join('<br>')+'</div>'+fscAvEd(a)}); } });
     ant.forEach((a,id)=>{ if(!ag.has(id)){ cnt.saiu++; itens.push({t:'saiu',h:av(a)}); } });
   }
   const obra=!Array.isArray(A.execs), n=(k,s,p)=>cnt[k]?cnt[k]+' '+(cnt[k]===1?s:p):null;
@@ -15707,8 +15777,12 @@ function fscExtFeitaHtml(ps){
   return '<div class="sub" style="margin:2px 0 0">Extensão feita: <b>'+fscNum(ex,1)+' m</b> de '+fscNum(mt,1)+' m'+(dia?' · +'+fscNum(dia,1)+' m no dia':'')+'</div>';
 }
 function fscAl(p){ const m=String((p.codigo||'')+' '+(p.local||'')).match(/(?:^|[^A-Z])AL[\s_-]*0*(\d+)/i); return m?'AL '+m[1]:null; }
+// avanço corrigido depois de lançado (app_proj_avanco_editar): quem, quando, motivo e o valor/dia originais
+const fscAvEd=a=>{ const e=a&&a.editado; if(!e) return ''; const an=e.antes||{};
+  return '<div class="fscaved">Corrigido'+(e.por?' por '+vEsc(e.por):'')+(e.em?' em '+vEsc(pjDDMM(e.em)):'')+(e.motivo?' · '+vEsc(e.motivo):'')
+    +(an.valor!=null?' · lançado antes como +'+fscNum(an.valor)+(a.un==='%'?'%':' '+vEsc(a.un||''))+(an.dia?' em '+vEsc(fmtData(an.dia))+(an.hora?' '+vEsc(an.hora):''):''):'')+'</div>'; };
 const fscAvHtml=a=>'<div class="fscex"><div class="t">'+vEsc(a.item||'')+' · +'+fscNum(a.valor)+(a.un==='%'?'%':' '+(a.un||''))+'</div>'
-  +'<div class="m">'+vEsc([a.dia?fmtData(a.dia):null,a.hora,a.por].filter(Boolean).join(' · '))+'</div>'+(a.obs?'<div>'+vEsc(a.obs)+'</div>':'')+fscFotos(a.fotos)+'</div>';
+  +'<div class="m">'+vEsc([a.dia?fmtData(a.dia):null,a.hora,a.por].filter(Boolean).join(' · '))+'</div>'+(a.obs?'<div>'+vEsc(a.obs)+'</div>':'')+fscAvEd(a)+fscFotos(a.fotos)+'</div>';
 const FSC_FASE={1:'1 · Projeto',2:'2 · Aprovação',3:'3 · Pré-obra',4:'4 · Execução',5:'5 · Encerramento'};
 // árvore da obra recolhível: cada grupo (ex.: Valas de perfuração › Vala 1) abre/resume no próprio botão; 1º nível aberto, subníveis resumidos
 function fscArvHtml(arv,dk){
