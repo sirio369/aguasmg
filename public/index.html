@@ -811,6 +811,9 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
         .rtfil{flex:0 0 auto} .rtpes{flex:1 1 auto;min-height:0} #piloto_mon .rtl{max-height:none;flex:1 1 auto;min-height:0} .rtside .msacts{flex:0 0 auto}
         #rtMap{height:calc(100vh - 150px);min-height:560px}
       }
+      #piloto_mon .rttb{flex:0 0 auto;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mut);cursor:pointer;padding:0}
+      #piloto_mon .rttb:hover{color:var(--acc);border-color:var(--acc)}
+      #piloto_mon .rttb.on{--tc:var(--acc);background:var(--tc);border-color:var(--tc);color:#fff}
       #piloto_mon .rti.act{background:color-mix(in srgb,var(--acc) 12%,var(--card));border-color:var(--acc)}
       #piloto_mon .rti .rtdot{margin-top:0;width:10px;height:10px}
       #piloto_mon .rti .l1{display:flex;align-items:baseline;gap:6px;min-width:0}
@@ -24059,11 +24062,11 @@ async function supGoAct(act){
 // >15 min sem nada = rastreamento desligado, GPS/internet desligados ou app encerrado. Contagem no botão "Sem sinal" + toast
 // quando alguém entra em "sem sinal" com a tela aberta.
 // (estado em var: irPara pode rodar antes desta parte do módulo ser avaliada)
-var rtMap=null, rtMk={}, rtLn={}, rtPopKey=null, rtDados=null, rtTimer=null, rtTraj=false, rtSel=null, rtStOff=new Set(), rtOff=new Set(), rtAtivo=false, rtEnquadrou=false;
-var rtSemAnt=null;
+var rtMap=null, rtMk={}, rtLn={}, rtPopKey=null, rtDados=null, rtTimer=null, rtTraj=false, rtTrajIds=new Set(), rtSel=null, rtStOff=new Set(), rtOff=new Set(), rtAtivo=false, rtEnquadrou=false;
+var rtSemAnt=null, rtEnquadrarTraj=false;
 const rtGestTxt=a=>[a.gestor,a.gestor2].filter(Boolean).map(rtEsc).join(' / ')||'sem gestor no cadastro';
 const RT_SEM_SINAL_MIN=15;
-const RT_COR={ok:'#1a7f4b',warn:'#d39b00',bad:'#b3261e',off:'#7a828f'};
+const RT_COR={ok:'#1565c0',warn:'#d39b00',bad:'#b3261e',off:'#7a828f'};
 const RT_ROT={ok:'Atualizado',warn:'Atrasado',bad:'Sem sinal',off:'Desligado'};
 const RT_ZA={ZA1004:'Contagem',ZA0200:'Betim'};
 const rtEsc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -24084,7 +24087,7 @@ async function rtInit(){
   $('#rtPTodas').onclick=()=>{ rtOff.clear(); rtEnquadrou=false; rtDesenhar(); };
   $('#rtPNenhuma').onclick=()=>{ (rtDados&&rtDados.aparelhos||[]).filter(rtVis).forEach(a=>rtOff.add(a.id)); rtSel=null; rtDesenhar(); };
   let rtBt=null; $('#rtBusca').oninput=()=>{ clearTimeout(rtBt); rtBt=setTimeout(()=>{ rtEnquadrou=false; rtDesenhar(); },250); };
-  $('#rtLimpa').onclick=()=>{ ['#rtBusca','#rtHi','#rtHf',...RT_FILTROS.map(f=>f[0])].forEach(k=>$(k).value=''); rtStOff.clear(); rtOff.clear(); rtSel=null; rtEnquadrou=false; rtDesenhar(); };
+  $('#rtLimpa').onclick=()=>{ ['#rtBusca','#rtHi','#rtHf',...RT_FILTROS.map(f=>f[0])].forEach(k=>$(k).value=''); rtStOff.clear(); rtOff.clear(); rtTrajIds.clear(); rtSel=null; rtEnquadrou=false; rtDesenhar(); };
   $('#rtTraj').onclick=()=>{ rtTraj=!rtTraj; $('#rtTraj').classList.toggle('on',rtTraj); rtDesenhar(); };
   $('#rtFit').onclick=()=>{ rtSel=null; rtEnquadrou=false; rtDesenhar(); };
   if(typeof L!=='undefined' && !rtMap){
@@ -24136,6 +24139,15 @@ function rtPopup(a){ const s=rtSt(a), u=a.ult||{};
   ${a.estado&&rtAlertas(a.estado).length?'<div style="margin:6px 0 2px">'+rtAlertasHtml(a.estado)+'</div>':''}
   <a href="https://www.google.com/maps/dir/?api=1&destination=${u.lat},${u.lon}" target="_blank" rel="noopener">Navegar até a pessoa</a> ·
   <a href="#" class="rthist" data-id="${rtEsc(a.id)}">🕘 Histórico</a></div>`; }
+// Trajeto de várias pessoas ao mesmo tempo (v581): botão de trajeto em cada linha da lista (rtTrajIds). Com 2+ trajetos no mapa cada
+// pessoa ganha uma cor própria (RT_TRAJ_COR, na ordem em que foi ligada; quem vem do "Trajeto do dia"/faixa de horário entra depois),
+// usada na linha, nas setas/pontos, na borda do pino e no botão da lista. Com 1 trajeto só, segue a cor da situação.
+const RT_TRAJ_COR=['#c2185b','#6a1b9a','#ef6c00','#00897b','#2e7d32','#5d4037','#9e9d24','#f06292'];
+const RT_ICO_TRAJ='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h6a4 4 0 0 0 0-8h-2a4 4 0 0 1 0-8h6"/></svg>';
+const rtMostraTraj=a=>rtTraj||!!rtJanela()||rtSel===a.id||rtTrajIds.has(a.id);
+function rtTrajCores(mapa){ const ts=mapa.filter(a=>rtMostraTraj(a)&&rtTrajDe(a).length>1), m=new Map(); if(ts.length<2) return m;
+  const ord=[...rtTrajIds].filter(id=>ts.some(a=>a.id===id)).concat(ts.map(a=>a.id).filter(id=>!rtTrajIds.has(id)));
+  ord.forEach((id,i)=>m.set(id,RT_TRAJ_COR[i%RT_TRAJ_COR.length])); return m; }
 // Tooltip do pino (passar o mouse): nome completo + área/apropriação (a sigla sozinha não identifica ninguém)
 function rtTip(a){ return `<div class="rttip"><b>${rtEsc(a.nome)}</b><br>${rtAreaTxt(a)}<br><span style="color:${RT_COR[rtSt(a)]}">${RT_ROT[rtSt(a)]} · ${rtIdade(a)}</span></div>`; }
 function rtDesenhar(){
@@ -24150,7 +24162,7 @@ function rtDesenhar(){
   const lst=vis.filter(a=>!rtStOff.has(rtSt(a))).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||String(a.nome).localeCompare(String(b.nome)));
   // pessoa em foco (toque na lista ou no pino): só ela no mapa, com o trajeto do dia
   if(rtSel&&!lst.some(a=>a.id===rtSel&&!rtOff.has(a.id))) rtSel=null;
-  const marc=lst.filter(a=>!rtOff.has(a.id)), foco=rtSel?marc.filter(a=>a.id===rtSel):null;
+  const marc=lst.filter(a=>!rtOff.has(a.id)), foco=rtSel?marc.filter(a=>a.id===rtSel):null, corT=rtTrajCores(foco||marc);
   const semPos=aps.filter(a=>rtVinc(a)&&!a.ult&&rtFiltra(a)).length, novos=aps.filter(a=>!rtVinc(a)).length;
   $('#rtLCount').textContent=lst.length?(marc.length<lst.length?marc.length+' de '+lst.length:lst.length):'';
   $('#rtLista').innerHTML=(foco?`<div class="rtsel"><span>Só ${rtEsc(foco[0].nome)} no mapa</span><button type="button" id="rtSelX" title="Voltar a ver todas as pessoas" aria-label="Voltar a ver todas as pessoas">✕</button></div>`:'')
@@ -24159,12 +24171,13 @@ function rtDesenhar(){
     const bat=u.bateria!=null?`<i class="${u.bateria<=15?'low':''}">${Math.round(u.bateria)}%</i>`:'';
     const det=[rtGestTxt(a),rtAreaTxt(a),u.vel_kmh!=null&&u.vel_kmh>=3?'em deslocamento':'parada'].join(' · ');
     return `<div class="rti ${rtSel===a.id?'act':''} ${on?'':'off'}" data-id="${rtEsc(a.id)}" title="${det.replace(/"/g,'&quot;')}"><input type="checkbox" ${on?'checked':''} aria-label="Mostrar ${rtEsc(a.nome)} no mapa"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
-      <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em>${bat}</div><small>${det}</small></div></div>`; }).join('')
+      <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em>${bat}</div><small>${det}</small></div>${(a.traj||[]).length>1?`<button type="button" class="rttb ${rtTrajIds.has(a.id)?'on':''}" ${corT.has(a.id)?`style="--tc:${corT.get(a.id)}"`:''} title="${rtTrajIds.has(a.id)?'Esconder':'Mostrar'} o trajeto de hoje de ${rtEsc(a.nome)}" aria-pressed="${rtTrajIds.has(a.id)}" aria-label="Trajeto de ${rtEsc(a.nome)}">${RT_ICO_TRAJ}</button>`:''}</div>`; }).join('')
     ||'<p class="sub">Nenhuma pessoa com aparelho vinculado e posição'+(rtStOff.size||filt?' nesses filtros':'')+'.</p>')
     +(semPos?`<p class="sub">${semPos} pessoa(s) com aparelho vinculado ainda sem posição.</p>`:'')
     +(novos?`<div class="banner" style="background:var(--warn-bg);color:var(--warn);cursor:pointer" id="rtNovosAv">${novos} aparelho(s) enviando posição sem pessoa vinculada — vincular em Gerenciar</div>`:'');
   $('#rtLista').querySelectorAll('.rti').forEach(el=>{ const id=el.dataset.id, ck=el.querySelector('input');
     ck.onclick=ev=>ev.stopPropagation();
+    const tb=el.querySelector('.rttb'); if(tb) tb.onclick=ev=>{ ev.stopPropagation(); if(rtTrajIds.has(id)) rtTrajIds.delete(id); else { rtTrajIds.add(id); rtOff.delete(id); rtSel=null; rtEnquadrarTraj=true; } rtDesenhar(); };
     ck.onchange=()=>{ ck.checked?rtOff.delete(id):rtOff.add(id); if(!ck.checked&&rtSel===id) rtSel=null; rtDesenhar(); };
     el.onclick=()=>{ if(rtOff.has(id)) rtOff.delete(id); rtFoco(id); }; });
   const sx=$('#rtSelX'); if(sx) sx.onclick=()=>{ rtSel=null; rtEnquadrou=false; rtDesenhar(); };
@@ -24175,11 +24188,13 @@ function rtDesenhar(){
   const popKeep=rtPopKey;  // ponto do trajeto com popup aberto: reabre depois de redesenhar (a tela recarrega a cada minuto)
   Object.keys(rtLn).forEach(id=>{ rtLn[id].remove(); delete rtLn[id]; });
   mapa.forEach(a=>{ const s=rtSt(a), ll=[a.ult.lat,a.ult.lon];
-    const ic=L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]};${rtSel===a.id?'outline:3px solid var(--acc);':''}">${rtEsc(rtSigla(a.nome))}</div>`});
+    const ic=L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]};${corT.has(a.id)?'border-color:'+corT.get(a.id)+';':''}${rtSel===a.id?'outline:3px solid var(--acc);':''}">${rtEsc(rtSigla(a.nome))}</div>`});
     if(!rtMk[a.id]){ rtMk[a.id]=L.marker(ll,{icon:ic}).bindPopup('').bindTooltip('',{direction:'top',offset:[0,-16]}).addTo(rtMap); rtMk[a.id].on('click',()=>{ if(rtSel!==a.id){ rtSel=a.id; rtEnquadrou=false; rtDesenhar(); rtMk[a.id]&&rtMk[a.id].openPopup(); } }); }
     rtMk[a.id].setLatLng(ll).setIcon(ic); rtMk[a.id].getPopup().setContent(rtPopup(a)); rtMk[a.id].setTooltipContent(rtTip(a));
-    if(rtTrajDe(a).length>1 && (rtTraj||rtJanela()||rtSel===a.id)){ const g=rtTrajCamada(a,RT_COR[s],rtSel===a.id,popKeep); if(g) rtLn[a.id]=g; }
+    if(rtTrajDe(a).length>1 && rtMostraTraj(a)){ const g=rtTrajCamada(a,corT.get(a.id)||RT_COR[s],rtSel===a.id,popKeep); if(g) rtLn[a.id]=g; }
   });
+  if(rtEnquadrarTraj){ rtEnquadrarTraj=false; const b=[]; mapa.filter(a=>rtTrajIds.has(a.id)).forEach(a=>{ b.push([a.ult.lat,a.ult.lon]); rtTrajDe(a).forEach(p=>b.push([p[0],p[1]])); });
+    if(b.length){ rtEnquadrou=true; rtMap.fitBounds(b,{padding:[30,30],maxZoom:17}); } }
   if(!rtEnquadrou && mapa.length){ rtEnquadrou=true;
     if(mapa.length===1){ const a=mapa[0], b=[[a.ult.lat,a.ult.lon]].concat(rtTrajDe(a).map(p=>[p[0],p[1]]));
       if(b.length>1) rtMap.fitBounds(b,{padding:[30,30],maxZoom:17}); else rtMap.setView(b[0],16); }
