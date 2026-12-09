@@ -3130,6 +3130,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   "Valas de entrada e saída › X" → "Valas de perfuração › Vala 1 › X"; recusa passar de 100%/negativo e caminho que não acha o nó).
   O front grava antes a árvore pendente (`pjSaveNow`) e aplica o mesmo delta na memória. Lançamento corrigido mostra a etiqueta
   "corrigido". Fotos não são editáveis.
+  **Excluir** (mesmo lugar, mesma permissão): motivo obrigatório + confirmação; **`app_proj_avanco_excluir(p_id,p_motivo)`** tira o
+  valor da árvore (mesma regra, helper interno `"13 - projetos_obra".proj_avanco_arv_delta`), guarda a linha inteira em
+  `intervencao_avanco_edicao` (`depois = {"excluido": true}`; a tabela não tem FK para o avanço) e apaga o lançamento. As fotos
+  ficam no bucket. Lançamento antigo cujo nó não é achado na árvore só sai pelo suporte.
 - **Data de execução livre (2026-11-18, sw v422, `docs/migracao_proj_avanco_data_livre.sql`):** a pergunta virou **"Esse avanço foi
   realizado em outra data?"** — Sim abre um campo de **data e hora** (`datetime-local`, `max` = agora) e aceita **qualquer data**
   que não esteja no futuro (front e `app_proj_avanco_registrar`, tolerância de 5 min). O texto abaixo (só ontem) é o histórico.
@@ -4830,7 +4834,7 @@ dia, acumulado recolhível, anexos) (o botão "Excel do mês" foi removido em 13
 **Avanço de obra corrigido (2026-12-09, sw v577, `docs/migracao_proj_avanco_editar.sql`):** cada avanço em `fisc_projetos`/
 `app_fisc_proj_detalhe` leva `editado` {n, em, por, motivo, antes:{valor,dia,hora}} (`fisc_avanco_editado`) e o hash da linha da obra
 ganha `|e<id:n,…>` **só** quando o dia tem avanço corrigido — linhas sem correção mantêm o hash antigo (testado: 0 de 1.731 mudaram).
-Assim qualquer correção num dia validado (valor, horário, só a observação, ou mudança de dia — os dois dias) deixa a linha **mudou**;
+Assim qualquer correção num dia validado (valor, horário, só a observação, ou mudança de dia — os dois dias) deixa a linha **mudou**; lançamento **excluído** também (o id sai da linha → "avanço removido" no detalhe; se era o 1º avanço da obra a linha sai do dia → "saiu");
 `fisc_val_resumo` passou a guardar `obs` e `ed` do avanço e o detalhe do "mudou" (`fscMudou`) lista o avanço **alterado** (avanço/
 horário/observação antes → agora) com quem corrigiu e o motivo (`fscAvEd`, também no detalhe do dia).
 

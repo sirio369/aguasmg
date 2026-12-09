@@ -13,6 +13,10 @@
 --    Assim toda correção (até só da observação, ou de valor que não mexe no % arredondado) deixa o dia "mudou".
 -- 5) fisc_val_resumo guarda também obs e ed (nº de correções) do avanço, p/ o detalhe do "mudou" mostrar o que foi alterado.
 -- 6) app_fisc_proj_detalhe: avanços com 'editado'.
+-- 7) app_proj_avanco_excluir(p_id, p_motivo): apaga o lançamento (motivo obrigatório), tira o valor da árvore e guarda a linha
+--    inteira em intervencao_avanco_edicao (depois = {"excluido": true}). No Consolidador o dia validado fica "mudou"
+--    (o id sai da linha → "avanço removido"; se era o 1º avanço da obra, a linha some do dia → "linha que saiu").
+-- O ajuste da árvore das duas RPCs fica em "13 - projetos_obra".proj_avanco_arv_delta.
 
 alter table "13 - projetos_obra".intervencao_avanco
   add column if not exists edicoes int not null default 0,
@@ -22,7 +26,7 @@ alter table "13 - projetos_obra".intervencao_avanco
 
 create table if not exists "13 - projetos_obra".intervencao_avanco_edicao (
   id bigserial primary key,
-  avanco_id bigint not null references "13 - projetos_obra".intervencao_avanco(id),
+  avanco_id bigint not null,   -- sem FK: o lançamento excluído some da intervencao_avanco e o histórico fica
   kind text not null,
   gid bigint not null,
   antes jsonb not null,
@@ -36,6 +40,42 @@ create index if not exists intervencao_avanco_edicao_av on "13 - projetos_obra".
 alter table "13 - projetos_obra".intervencao_avanco_edicao enable row level security;
 revoke all on "13 - projetos_obra".intervencao_avanco_edicao from public, anon, authenticated;
 
+-- soma p_delta no nó do lançamento (árvore gravada); false = nó não encontrado. Recusa % > 100 / < 0 e metragem negativa.
+create or replace function "13 - projetos_obra".proj_avanco_arv_delta(p_kind text, p_gid bigint, p_caminho text, p_etapa text, p_delta numeric)
+ returns boolean
+ language plpgsql
+ security definer
+ set search_path to 'public', '13 - projetos_obra'
+as $function$
+declare v_arv jsonb; v_new jsonb := '[]'::jsonb; f jsonb; v_top jsonb; v_parts text[]; v_cam text;
+begin
+  if coalesce(p_delta, 0) = 0 then return true; end if;
+  select arv into v_arv from "13 - projetos_obra".intervencao_estado where kind = p_kind and gid = p_gid for update;
+  if v_arv is null or jsonb_typeof(v_arv) <> 'array' then return false; end if;
+  v_parts := string_to_array(coalesce(p_caminho, ''), ' › ');
+  -- etapa de topo pela chave estável (o rótulo pode ter sido renomeado depois do lançamento)
+  select x into v_top from jsonb_array_elements(v_arv) x where p_etapa is not null and x->>'c' = p_etapa limit 1;
+  if v_top is not null then v_parts[1] := v_top->>'n'; end if;
+  -- legado: "Valas de entrada e saída › X" virou "Valas de perfuração › Vala 1 › X"
+  if p_caminho ~ '^Valas de entrada e saída › [^›]+$' then v_parts := array[v_parts[1], 'Vala 1', v_parts[2]]; end if;
+  v_cam := array_to_string(v_parts, ' › ');
+  for f in select value from jsonb_array_elements(v_arv) loop
+    v_new := v_new || jsonb_build_array(public.fisc_arv_ajusta(f, null, jsonb_build_object(v_cam, -p_delta)));
+  end loop;
+  if v_new = v_arv then return false; end if;
+  if jsonb_path_exists(v_new, 'strict $.** ? (@.k == "%" && (@.p > 100 || @.p < 0))')
+     and not jsonb_path_exists(v_arv, 'strict $.** ? (@.k == "%" && (@.p > 100 || @.p < 0))') then
+    raise exception 'Com essa alteração a etapa passaria de 100%% (ou ficaria negativa)';
+  end if;
+  if jsonb_path_exists(v_new, 'strict $.** ? (@.k == "m" && @.exec < 0)')
+     and not jsonb_path_exists(v_arv, 'strict $.** ? (@.k == "m" && @.exec < 0)') then
+    raise exception 'Com essa alteração a metragem executada ficaria negativa';
+  end if;
+  update "13 - projetos_obra".intervencao_estado set arv = v_new where kind = p_kind and gid = p_gid;
+  return true;
+end $function$;
+revoke all on function "13 - projetos_obra".proj_avanco_arv_delta(text, bigint, text, text, numeric) from public, anon, authenticated;
+
 create or replace function public.app_proj_avanco_editar(p_id bigint, p_valor numeric, p_executado_em timestamptz, p_obs text, p_motivo text)
  returns jsonb
  language plpgsql
@@ -43,7 +83,7 @@ create or replace function public.app_proj_avanco_editar(p_id bigint, p_valor nu
  set search_path to 'public', '13 - projetos_obra'
 as $function$
 declare v_id uuid := auth.uid(); v_nome text; v_old "13 - projetos_obra".intervencao_avanco; v_row "13 - projetos_obra".intervencao_avanco;
-  v_arv jsonb; v_new jsonb := '[]'::jsonb; f jsonb; v_top jsonb; v_parts text[]; v_cam text; v_delta numeric;
+  v_delta numeric;
   v_obs text := nullif(btrim(coalesce(p_obs, '')), ''); v_mot text := nullif(btrim(coalesce(p_motivo, '')), '');
   v_ts timestamptz;
 begin
@@ -60,31 +100,8 @@ begin
   end if;
 
   v_delta := p_valor - v_old.valor;
-  if v_delta <> 0 then
-    select arv into v_arv from "13 - projetos_obra".intervencao_estado where kind = v_old.kind and gid = v_old.gid for update;
-    if v_arv is null or jsonb_typeof(v_arv) <> 'array' then raise exception 'árvore da intervenção não encontrada'; end if;
-    v_parts := string_to_array(coalesce(v_old.caminho, ''), ' › ');
-    -- etapa de topo pela chave estável (o rótulo pode ter sido renomeado depois do lançamento)
-    select x into v_top from jsonb_array_elements(v_arv) x where v_old.etapa is not null and x->>'c' = v_old.etapa limit 1;
-    if v_top is not null then v_parts[1] := v_top->>'n'; end if;
-    -- legado: "Valas de entrada e saída › X" virou "Valas de perfuração › Vala 1 › X"
-    if v_old.caminho ~ '^Valas de entrada e saída › [^›]+$' then v_parts := array[v_parts[1], 'Vala 1', v_parts[2]]; end if;
-    v_cam := array_to_string(v_parts, ' › ');
-    for f in select value from jsonb_array_elements(v_arv) loop
-      v_new := v_new || jsonb_build_array(public.fisc_arv_ajusta(f, null, jsonb_build_object(v_cam, -v_delta)));
-    end loop;
-    if v_new = v_arv then
-      raise exception 'Não foi possível localizar a etapa "%" na árvore desta intervenção — só a data e a observação podem ser corrigidas', v_old.caminho;
-    end if;
-    if jsonb_path_exists(v_new, 'strict $.** ? (@.k == "%" && (@.p > 100 || @.p < 0))')
-       and not jsonb_path_exists(v_arv, 'strict $.** ? (@.k == "%" && (@.p > 100 || @.p < 0))') then
-      raise exception 'Com essa correção a etapa passaria de 100%% (ou ficaria negativa)';
-    end if;
-    if jsonb_path_exists(v_new, 'strict $.** ? (@.k == "m" && @.exec < 0)')
-       and not jsonb_path_exists(v_arv, 'strict $.** ? (@.k == "m" && @.exec < 0)') then
-      raise exception 'Com essa correção a metragem executada ficaria negativa';
-    end if;
-    update "13 - projetos_obra".intervencao_estado set arv = v_new where kind = v_old.kind and gid = v_old.gid;
+  if v_delta <> 0 and not "13 - projetos_obra".proj_avanco_arv_delta(v_old.kind, v_old.gid, v_old.caminho, v_old.etapa, v_delta) then
+    raise exception 'Não foi possível localizar a etapa "%" na árvore desta intervenção — só a data e a observação podem ser corrigidas', v_old.caminho;
   end if;
 
   select coalesce(nome, email) into v_nome from public.perfil where id = v_id;
@@ -102,6 +119,32 @@ begin
 end $function$;
 revoke all on function public.app_proj_avanco_editar(bigint, numeric, timestamptz, text, text) from public, anon;
 grant execute on function public.app_proj_avanco_editar(bigint, numeric, timestamptz, text, text) to authenticated;
+
+create or replace function public.app_proj_avanco_excluir(p_id bigint, p_motivo text)
+ returns jsonb
+ language plpgsql
+ security definer
+ set search_path to 'public', '13 - projetos_obra'
+as $function$
+declare v_id uuid := auth.uid(); v_nome text; v_old "13 - projetos_obra".intervencao_avanco;
+  v_mot text := nullif(btrim(coalesce(p_motivo, '')), '');
+begin
+  if v_id is null then raise exception 'nao autenticado'; end if;
+  if not "13 - projetos_obra".proj_obras_pode(v_id) then raise exception 'sem permissão (Projetos · responsáveis de obras)'; end if;
+  if v_mot is null then raise exception 'Informe o motivo da exclusão'; end if;
+  select * into v_old from "13 - projetos_obra".intervencao_avanco where id = p_id for update;
+  if not found then raise exception 'lançamento não encontrado'; end if;
+  if not "13 - projetos_obra".proj_avanco_arv_delta(v_old.kind, v_old.gid, v_old.caminho, v_old.etapa, -v_old.valor) then
+    raise exception 'Não foi possível localizar a etapa "%" na árvore desta intervenção — fale com o suporte para excluir', v_old.caminho;
+  end if;
+  select coalesce(nome, email) into v_nome from public.perfil where id = v_id;
+  insert into "13 - projetos_obra".intervencao_avanco_edicao(avanco_id, kind, gid, antes, depois, motivo, por, por_nome)
+  values (p_id, v_old.kind, v_old.gid, to_jsonb(v_old), jsonb_build_object('excluido', true), v_mot, v_id, v_nome);
+  delete from "13 - projetos_obra".intervencao_avanco where id = p_id;
+  return jsonb_build_object('id', p_id, 'excluido', true);
+end $function$;
+revoke all on function public.app_proj_avanco_excluir(bigint, text) from public, anon;
+grant execute on function public.app_proj_avanco_excluir(bigint, text) to authenticated;
 
 -- histórico de correções de uma intervenção (por lançamento), p/ a tela mostrar o "antes"
 create or replace function public.app_proj_avanco_edicoes(p_kind text, p_gid bigint)
