@@ -35,7 +35,7 @@ insert into "17 - sigos".codigo_servico (cod, descricao, gestor, grupo, familia,
 -- Werneck · escopo mínimo c/ RMA
 ('1638200','Instalação de VRP','Werneck','Setorização · DMC e VRP','VRP','escopo_rma','A',null,100,null),
 ('1638000','Substituição de VRP','Werneck','Setorização · DMC e VRP','VRP','escopo_rma','A',null,101,null),
-(null,'Implantação de DMC (sem código)','Werneck','Setorização · DMC e VRP','DMC','escopo_rma','A',null,102,'sem código no SICOM'),
+('5217900','Implantação de DMC (Melhorias operacionais contrato performance combate perdas)','Werneck','Setorização · DMC e VRP','DMC','escopo_rma','A',null,102,null),
 -- Werneck · escopo mínimo sem remuneração própria
 ('1637900','Manutenção de VRP','Werneck','Manutenção de VRP existente','VRP','escopo_sem_rem','A',null,110,null),
 (null,'Instalação de controlador de pressão (VRP DN ≥ 100, sem código)','Werneck','Controladores de pressão','VRP','escopo_sem_rem','A',null,111,'sem O.S. cadastrada no SIGOS'),
@@ -133,10 +133,9 @@ insert into "17 - sigos".codigo_servico (cod, descricao, gestor, grupo, familia,
 ('1523100','Prestação de informação falsa (infração 21, res. 149/21)','Yasmin','Irregularidades identificadas (152)','Fiscalização de irregularidade','suporte',null,null,531,null),
 ('1523200','Descumprimento da obrigação de conexão à rede de água','Yasmin','Irregularidades identificadas (152)','Fiscalização de irregularidade','suporte',null,null,532,null),
 ('1523300','Descumprimento da obrigação de conexão à rede de esgoto','Yasmin','Irregularidades identificadas (152)','Fiscalização de irregularidade','suporte',null,null,533,null),
--- Não usar (5)
+-- Não usar (4)
 ('1897900','Manutenção no ramal','—','Não usar','Ramal predial','nao_usar',null,null,600,'não usar'),
 ('5157900','Pintura estratigráfica','—','Não usar','Outros','nao_usar',null,null,601,'não usar'),
-('5217900','Melhorias operacionais','—','Não usar','Outros','nao_usar',null,null,602,'não usar'),
 ('5298000','Fiscalização','—','Não usar','Outros','nao_usar',null,null,603,'não usar'),
 ('5307900','Retorno de serviço de empreiteira','—','Não usar','Outros','nao_usar',null,null,604,'não usar');
 
