@@ -85,6 +85,9 @@ function Instalar-Celular($S) {
   Invocar-Shell $S cmd appops set $Pacote RUN_ANY_IN_BACKGROUND allow | Out-Null
   Invocar-Shell $S cmd appops set $Pacote RUN_IN_BACKGROUND allow | Out-Null
   Invocar-Shell $S cmd appops set $Pacote AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore | Out-Null
+  # grava as liberações no disco já (o Android grava com atraso; um reinício logo depois as perderia e o app ficaria
+  # restrito: sem primeiro plano, morto primeiro e parado — causa achada em 09/12/2026)
+  Invocar-Shell $S cmd appops write-settings | Out-Null
   Invocar-Shell $S dumpsys deviceidle whitelist "+$Pacote" | Out-Null
   $perm = Invocar-Shell $S dumpsys package $Pacote
   if ($perm -notmatch 'ACCESS_FINE_LOCATION: granted=true' -or $perm -notmatch 'ACCESS_BACKGROUND_LOCATION: granted=true') {

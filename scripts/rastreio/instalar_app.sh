@@ -43,6 +43,7 @@ for S in $SERIAIS; do
   sh_ cmd appops set $P RUN_ANY_IN_BACKGROUND allow
   sh_ cmd appops set $P RUN_IN_BACKGROUND allow
   sh_ cmd appops set $P AUTO_REVOKE_PERMISSIONS_IF_UNUSED ignore
+  sh_ cmd appops write-settings
   sh_ dumpsys deviceidle whitelist +$P >/dev/null
   echo "  [ ok ] localização o tempo todo, segundo plano e bateria liberados; notificação negada (sem aviso fixo)"
   [ "$(sh_ settings get secure location_mode)" = 0 ] && echo "  [aviso] a LOCALIZAÇÃO do celular está desligada — ligue nas Configurações"
