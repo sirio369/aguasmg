@@ -3121,6 +3121,15 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   (assinatura deste não mudou). **Lançamentos antigos:** no histórico da etapa cada puxamento mostra `Ø … mm · 📍 rua` ou
   "⚠️ Sem diâmetro e rua", com **✏️ Informar/Editar** (Obras) que grava pela mesma RPC. ⚠️ Se a 2ª chamada falhar o avanço fica
   lançado sem diâmetro/rua (toast avisa; corrige pelo ✏️). Sem histórico de versões das edições (só quem/quando editou por último).
+- **Acumulado só pelos lançamentos (2026-12-09, banco, `docs/migracao_proj_acumulado_log.sql`):** o % e a metragem executada
+  da árvore (`p` dos nós `%`, `exec` dos nós `m`) **só mudam por lançamento**: `app_proj_avanco_registrar` soma o valor na árvore
+  gravada (`proj_avanco_arv_soma`, % para em 100) e `app_proj_estado_set`/`app_proj_liberar` **mantêm os valores já gravados**
+  (`proj_arv_preserva`: casa a etapa de topo pela chave `c` e o resto pelo nome; da árvore do app valem escopo, registros, tipos e
+  estrutura). Nó que não existe na árvore gravada (vala/peça nova, formato antigo convertido no `pjLoad`) fica como o app mandou.
+  Motivo: telas com a árvore antiga sobrescreviam o acumulado (puxamentos com ~80 m a mais nos gids 392, 394–397, 456, 457; piloto
+  do gid 279 sem os 176 m lançados) — corrigidos pela soma dos lançamentos, backup em `_bkp_proj_estado_20261209_acumulado`.
+  **Cuidado:** fluxo novo que precise mudar `p`/`exec` tem de passar por RPC que ajusta a árvore no servidor (como
+  registrar/editar/excluir); gravar pela árvore não muda mais esses valores.
 - **Corrigir lançamento de avanço (2026-12-09, sw v577, `docs/migracao_proj_avanco_editar.sql`):** no histórico de cada etapa
   ("Ver lançamentos") os responsáveis de obras (`proj_obras_pode`) têm **Corrigir** em cada lançamento: avanço (% ou m), data/hora
   em que foi feito e observação, com **motivo obrigatório**. RPC **`app_proj_avanco_editar(p_id,p_valor,p_executado_em,p_obs,p_motivo)`**
