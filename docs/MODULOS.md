@@ -5888,3 +5888,6 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - `app_adm_colaboradores` devolve as duas marcas e `app_adm_colaborador_salvar` aceita as duas (mesmas travas de admin e mesmo `colab_log`). Criar colaborador passa pela mesma função (Edge Function `admin-usuarios`), então também vale para o cadastro novo.
 - A migração só acrescenta trechos nas duas funções que já estão no banco e para se algum trecho não estiver lá exatamente uma vez; pode rodar de novo. **Aplicar o SQL antes do merge:** sem ele, salvar uma das marcas dá "campo não permitido".
 - Almoxarifado em "Só com material em posse" não tira o Almoxarifado de quem tem material: a regra de `terceiro_com_material` continua valendo.
+
+- 2026-12-09 (sw v578): Validação gestor (RH) — cada colaborador tem botão －/＋ na faixa para ocultar/mostrar os dias dele, e "Recolher/Expandir todos" acima da tabela (estado só na tela, `rhvFech`).
+- 2026-12-09 (sw v578): Validação gestor avisa (faixa amarela) quem está ativo no app mas ainda não está no Kairos — recém-contratado; o app não inventa ponto. RPC `app_rh_sem_kairos` em `docs/migracao_rh_sem_kairos.sql` (SQL já aplicado em produção em 09/12; sem ela a faixa simplesmente não aparece).
