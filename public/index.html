@@ -5752,6 +5752,7 @@ async function pjPipeLoad(iv,quiet){ if(!iv||iv.gid==null) return null;
   }catch(e){ if(!quiet) toast('Erro ao carregar as etapas: '+(e.message||e)); return null; } }
 function pjRerender(){ if(pjMode==='campo') pjRenderDet(); else pjRenderCfg(); }   // re-render da tela corrente (campo × config)
 async function pjPipeRefresh(iv){ await pjDocsLoad(iv); await pjPipeLoad(iv); pjRerender(); }
+const PJ_NA_FASE5=['rel_solda'];   // etapas fora da pré-obra que aceitam "Não se aplica" (banco: app_proj_etapa_nao_aplica)
 const pjPipeDocs=()=>((pjPipeCur&&pjPipeCur.itens)||[]).filter(x=>x.natureza==='doc'&&x.ativo);
 const pjPipeItem=ch=>((pjPipeCur&&pjPipeCur.itens)||[]).find(x=>x.chave===ch);
 const PJ_FOLHAS=['A0','A1','A2','A3','A4'];
@@ -5860,7 +5861,8 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   if(ed&&it.natureza==='link') (refaz?main:mais).push(`<input type="url" data-elink="${it.chave}" placeholder="https://… (pasta no SharePoint)" value="${pjEsc(it.valor||'')}"><button class="btn ${refaz?'':'ghost '}pjmini" data-esalvar="${it.chave}">Salvar link</button>`);
   if(it.ativo&&pode&&it.aberta&&it.natureza==='os') (it.valor?mais:main).push(`<input type="text" inputmode="numeric" data-eos="${it.chave}" placeholder="nº da OS" value="${pjEsc(it.valor||'')}"><button class="btn ${it.valor?'ghost ':''}pjmini" data-esalvar="${it.chave}">Salvar OS</button>`);
   // "Não se aplica" (Obras): itens da pré-obra, menos a OS SIGOS — conta como feito; dá para desfazer
-  if(it.ativo&&pode&&it.aberta&&it.fase===3&&(it.natureza==='doc'||it.natureza==='link')){
+  // + Relatório de Solda (2026-12-10): trecho HDD sem solda → "não se aplica" (some do PDF consolidado, como todo item sem anexo)
+  if(it.ativo&&pode&&it.aberta&&((it.fase===3&&(it.natureza==='doc'||it.natureza==='link'))||PJ_NA_FASE5.includes(it.chave))){
     if(na) mais.push(`<button class="btn ghost pjmini" data-enaplica="${it.chave}" data-v="0">Desfazer "não se aplica"</button>`);
     else if(refaz) main.push(`<button class="btn ghost pjmini" data-enaplica="${it.chave}" data-v="1">Não se aplica</button>`); }
   // "No escopo?" (Engenharia, em configuração): só documento/link/OS — a aprovação acompanha o seu documento
