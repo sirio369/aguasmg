@@ -6556,14 +6556,17 @@ async function pjRelPdf(iv){ if(!iv)return;
   let ov=document.getElementById('relatorio'); if(!ov){ ov=document.createElement('div'); ov.id='relatorio'; document.body.appendChild(ov); }
   pjFolhaCss(); pjRelPranchas=[];
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
-  ov.style.display='block';
-  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; };
+  ov.style.display='block'; document.body.classList.add('pjRelImp');
+  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); };
   const pb=document.getElementById('relPrint'); if(pb) pb.onclick=()=>window.print();
   try{ await pjRelRenderAnexos(iv); }catch(e){ const bx=document.getElementById('relAnexos'); if(bx) bx.innerHTML='<p class="relPend">Falha ao preparar anexos: '+((e&&e.message)||e)+'</p>'; }
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
   if(pb) pb.disabled=false;
 }
 // pranchas com folha (A0–A4): cada página num @page nomeado do tamanho da folha, sem margem, no fim do documento (#relFolhas)
+// IMPRESSÃO (2026-12-10): o Chrome só aplica @page nomeado/quebra de página a elementos no FLUXO NORMAL — com o #relatorio
+// position:absolute (REL_CSS) tudo saía em A4 e a prancha era fatiada. body.pjRelImp (só no PDF consolidado) esconde o resto
+// do app com display:none e põe o #relatorio em position:static. Conferido com --print-to-pdf: A0/A1/A2/A3/A4 na folha certa.
 let pjRelPranchas=[];   // [doc] → [{src,W,H,nm}] (para o "Imprimir prancha")
 function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const st=document.createElement('style'); st.id='pjFolhaCss';
   st.textContent=Object.entries(PJ_FOLHA_MM).map(([f,[a,b]])=>`@page pjf_${f}_P{size:${a}mm ${b}mm;margin:0}\n@page pjf_${f}_L{size:${b}mm ${a}mm;margin:0}`).join('\n')+`
@@ -6573,7 +6576,8 @@ function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const s
 .relFolha{background:#fff;break-before:page;page-break-before:always;overflow:hidden}
 .relFolha img{width:100%;height:100%;object-fit:contain;display:block}
 @media screen{.relFolha{width:100%!important;height:auto!important;aspect-ratio:var(--ar);margin:6px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
-@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}}`;
+@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}
+body.pjRelImp>*:not(#relatorio){display:none!important}body.pjRelImp{visibility:visible!important}body.pjRelImp #relatorio{position:static!important}}`;
   document.head.appendChild(st); }
 // plano B: imprime só a prancha numa janela própria (1 folha por página) — se o "Salvar PDF" não mantiver folhas de tamanhos diferentes
 function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window.open('','_blank'); if(!w){ toast('Libere as janelas pop-up para imprimir a prancha'); return; }

@@ -2897,6 +2897,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     cada documento com nº do anexo / nº da OS). Documentos só de `PJ_REL_DOCS` (executivo, mapeamento, plano de furo, TransCon/
     Transbetim, GASMIG, OS SIGOS, rel. de furo, solda, estanqueidade, as built), **só os que existem** (`pjRelItens`); ausente é oculto,
     sem "pendente". Anexos numerados (`pjRelAnexos`: "Anexo N — nome").
+  - **Pranchas na folha certa na impressão (corrigido 10/12):** com o `#relatorio` em `position:absolute` (REL_CSS) o Chrome
+    ignorava os `@page pjf_*` e o PDF inteiro saía em A4 com a prancha fatiada. O PDF consolidado põe `body.pjRelImp` (tirado no
+    Fechar): na impressão o resto do app vai a `display:none` e o `#relatorio` fica `position:static`. Conferido com
+    `--print-to-pdf` (Chrome e Edge): corpo em A4 e A0/A1/A2/A3/A4, retrato e paisagem, cada prancha inteira na sua folha.
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
