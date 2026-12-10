@@ -12988,9 +12988,9 @@ orc(){ const I=frtItens(), O=frtOrc(), ref=frtRef(), at=ref.futuro?null:frtAtivo
   [...ar].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR')).forEach(k=>{ const Ia=I.filter(x=>x['Área']===k), Oa=O.filter(x=>x['Área']===k), a=ref.futuro?null:frtAtivosEm(Ia,ref.data).length, o=frtOrcMes(Oa,ref.mes), open=!!frt.exp[k];
     t+=`<tr class="sbtot spbexp" data-frtk="${segH(k)}" style="cursor:pointer"><td>${open?'▾':'▸'} ${segH(k)}</td>${cel(a,o)}</tr>`;
     if(open) [...new Set([...Ia.map(x=>x['Item do orçamento']),...Oa.map(x=>x['Item do orçamento'])])].sort().forEach(it=>{ const a2=ref.futuro?null:frtAtivosEm(Ia.filter(x=>x['Item do orçamento']===it),ref.data).length, o2=frtOrcMes(Oa.filter(x=>x['Item do orçamento']===it),ref.mes);
-      t+=`<tr class="frtdet" data-frti="${segH(it)}" data-frtar="${segH(k)}" style="cursor:pointer" title="Abrir o detalhe do item"><td style="padding-left:24px">${segH(it)} ›</td>${cel(a2,o2)}</tr>`; }); });
+      t+=`<tr${ME&&ME.is_admin?` class="frtdet" data-frti="${segH(it)}" data-frtar="${segH(k)}" style="cursor:pointer" title="Abrir o detalhe do item"`:''}><td style="padding-left:24px">${segH(it)}${ME&&ME.is_admin?' ›':''}</td>${cel(a2,o2)}</tr>`; }); });
   t+=`<tr class="sbtot"><td>Total</td>${cel(at,orc)}</tr></table></div>`;
-  h+=spbBox('Por área e item (clique na área para abrir; no item, para o detalhe)',t);
+  h+=spbBox('Por área e item (clique na área para abrir'+(ME&&ME.is_admin?'; no item, para o detalhe':'')+')',t);
   const mm=frt.r.janela.map(m=>{ const d=frtFimMes(m)<frt.r.hoje?frtFimMes(m):frt.r.hoje, a=frtM1(m)>frt.r.hoje?null:frtAtivosEm(I,d).length, o=frtOrcMes(O,m); return {Mês:sbMesL(m),o,a,d:a==null?null:a-o,ad:o&&a!=null?a/o:null}; });
   const cols=[['Mês','Mês'],['Orçado','o','i'],['Ativos','a','i'],['Diferença','d','i'],['Aderência',x=>x.ad==null?null:spbP1(x.ad),'t']];
   h+=spbBox('Mês a mês (−'+PRM['frota.meses_atras']+' a +'+PRM['frota.meses_frente']+' meses)',spbTab(mm,cols,60).replace(/<td>(-?[\d.,]+%)<\/td>/g,'<td class="n">$1</td>'),spbExp('mesames','orcado_x_realizado_mes',mm,cols));
@@ -13040,7 +13040,8 @@ qual(){ const f=frt.f; let I=frt.r.itens; if(f.fonte) I=I.filter(x=>x['Fonte']==
   return h; }
 };
 function frtNav(){ const n=$('#frtNav'); if(!n) return;
-  n.innerHTML=FRT_ABAS.map(([k,l])=>`<button type="button" data-frta="${k}" class="${k===frt.aba?'sel':''}">${l}</button>`).join('');
+  const vis=abasVis(FRT_ABAS,['qual']); if(frt.aba!=='det'&&!vis.some(([k])=>k===frt.aba)) frt.aba=vis[0][0];
+  n.innerHTML=vis.map(([k,l])=>`<button type="button" data-frta="${k}" class="${k===frt.aba?'sel':''}">${l}</button>`).join('');
   n.querySelectorAll('[data-frta]').forEach(b=>b.onclick=()=>{ frt.aba=b.dataset.frta; frtNav(); frtFiltros(); frtRender(); }); }
 function frtFiltros(){ const box=$('#frtFil'); if(!box||!frt.r) return; const need=FRT_FILT[frt.aba]||[], f=frt.f, r=frt.r; let h='';
   const vals=k=>k==='cons'?spbUniq(r.itens,'Consórcio'):k==='grupo'?spbUniq(r.itens,'Grupo'):k==='item'?spbUniq(r.itens,'Item do orçamento'):k==='area'?spbUniq(r.itens.concat(r.orc),'Área'):k==='fonte'?spbUniq(r.itens,'Fonte'):k==='locador'?spbUniq(r.itens,'Locador')
@@ -13066,6 +13067,7 @@ async function frtInit(){
   await prmCarregar();
   spbCss(); sbCss(); if(!document.getElementById('frtcss')){ const st=document.createElement('style'); st.id='frtcss';
     st.textContent=document.getElementById('sbcss').textContent.split('\n').filter(l=>/^\s*#sst_bi/.test(l)).join('\n').replace(/#sst_bi/g,'#frota_bi')+'\n#frota_bi h1{margin-bottom:2px} #frota_bi>.sub{margin:0 0 12px}\n@media(min-width:860px){#app.wrap:has(#frota_bi:not(.hidden)){max-width:none;padding:0 24px} #app main#frota_bi{max-width:none}}'; document.head.appendChild(st); }
+  await supGetMe();
   const a=await frtAcesso(true);
   if(!(a&&a.ver)){ toast('Acesso restrito'); irPara('home'); return; }
   $('#frtAcessoBtn').classList.toggle('hidden',!a.admin);
@@ -20553,6 +20555,8 @@ const sgKv=pares=>'<div class="segkv">'+pares.filter(p=>p[1]!=null&&p[1]!=='').m
 // Período = relação com o Calendário do BI (Data; Treinamentos pela Data de Realização). Saúde e CIPA Membros não têm
 // data (situação de hoje); as medidas de situação dos treinamentos e "Dias sem acidente" ignoram o período, como no BI.
 // Área filtra tudo menos a CIPA (no BI a CIPA não tem relação com Área). "Sem dados" = tabela inteira vazia (cartão do BI).
+// abas ocultas no Power BI: só o administrador vê (2026-12-10)
+const abasVis=(abas,ocultas)=>abas.filter(([k])=>!ocultas.includes(k)||!!(ME&&ME.is_admin));
 const SB_ABAS=[['acid','Acidentes'],['vinc','Próprios × terceiros'],['insp','Inspeções'],['apr','APR'],['saude','Saúde ocupacional'],['dds','DDS'],['trein','Treinamentos'],['cipa','CIPA'],['ck','Reaterro e pavimento']];
 // segmentações de cada página do BI: [tabela, coluna]
 const SB_SEG={acid:[['acidentes','Gravidade'],['acidentes','Tipo']],vinc:[['vinculo','Vínculo'],['vinculo','Empresa']],
@@ -20810,7 +20814,8 @@ function sbMosaico(g){ if(!g) return; let grupo=null; [...g.children].forEach(el
     cols.forEach(c=>{ c.className='sbcol'; m.appendChild(c); }); m.classList.add('cols'); }); }
 function sbFiltrosAtivos(){ return !!($('#sbDe').value||$('#sbAte').value||$('#sbArea').value||$('#sbCons').value||Object.values(sbi.seg).some(Boolean)); }
 function sbRender(){ const v=$('#sbView'); if(!sbi.r) return;
-  $('#sbNav').innerHTML=SB_ABAS.map(([k,l])=>`<button type="button" data-sba="${k}" class="${sbi.aba===k?'sel':''}"${sbi.aba===k?' aria-current="page"':''}>${l}</button>`).join('');
+  const vis=abasVis(SB_ABAS,['acid','vinc','saude','trein']); if(!vis.some(([k])=>k===sbi.aba)) sbi.aba=vis[0][0];
+  $('#sbNav').innerHTML=vis.map(([k,l])=>`<button type="button" data-sba="${k}" class="${sbi.aba===k?'sel':''}"${sbi.aba===k?' aria-current="page"':''}>${l}</button>`).join('');
   const de=$('#sbDe').value, ate=$('#sbAte').value;
   $('#sbSegs').innerHTML=sbSegHtml();
   ['sbDe','sbAte','sbArea','sbCons'].forEach(id=>$('#'+id).classList.toggle('on',!!$('#'+id).value));
