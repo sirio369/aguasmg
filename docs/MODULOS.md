@@ -2922,6 +2922,16 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     "Avanços por atividade · subatividade" (quantitativos, %, autor, obs). No lugar, a seção **2 Relatório fotográfico**: as fotos dos
     lançamentos agrupadas pela data de execução (`ts`), legenda = atividade › subatividade; dia sem foto não entra. Documentos viram
     a seção 3 (3.1, 3.2…). A tela "Relatório" do app (não o PDF) continua com progresso e avanços.
+  - **Liberado para medição (2026-12-10, sw v591, `docs/migracao_proj_medicao.sql`):** seção nova depois do 5 · Encerramento,
+    em **todo** tipo de intervenção. O responsável de obras (`proj_obras_pode`) marca "Liberado para medição" + **data da
+    liberação** (obrigatória, não futura) e, depois, **em qual medição** do contrato entrou (Medição 1 = jul/2026, uma por mês;
+    `PJ_MED_INI`). Tabela `intervencao_medicao` (estado atual, 1 por intervenção) + `intervencao_medicao_evento` (histórico),
+    RPC `app_proj_medicao_set(p_kind,p_gid,p_liberado,p_data,p_medicao)`; `app_proj_pipeline_resumo`/`app_proj_pipeline`
+    devolvem `medicao` {liberado,data,medicao,por,em} e a lista devolve `asbuilt_m`. Lista/mapa (Obras e Engenharia) ganharam o
+    filtro **Liberação p/ medição** (todas / liberadas / não liberadas / liberadas ainda não medidas / já medidas — `pjFmed`,
+    `pjMedOk`) e o card mostra o selo "Liberada p/ medição" ou "Medição N". **Resumo › Medição** (aba nova, `pjRsMedRender`):
+    liberadas × já medidas × aguardando × não liberadas, tabela por medição e lista das liberadas com CSV; período = data da
+    liberação. Metragem = **as built**, só HDD/VCA; VRP, macromedidor e registro contam como "pontuais".
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
