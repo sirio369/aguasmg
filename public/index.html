@@ -5855,7 +5855,10 @@ function pjDocsTodos(chave){ const d=pjDocsCur[chave]; return d?[d,...(pjDocsExt
 // pipeline da intervenção (itens + eventos). quiet = só atualiza o status/ator do card (sem toast de erro)
 async function pjPipeLoad(iv,quiet){ if(!iv||iv.gid==null) return null;
   try{ const {data,error}=await sb.rpc('app_proj_pipeline',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error;
-    const res={...data}; delete res.itens; delete res.eventos; iv.pipe=res; iv.locked=!!data.liberado;
+    const res={...data}; delete res.itens; delete res.eventos;
+    // asbuilt_m vem só na lista (app_proj_pipeline_resumo); aqui sai da etapa as_built — senão a seção de medição mostra "sem as built"
+    { const ab=(data.itens||[]).find(x=>x.chave==='as_built'); res.asbuilt_m=ab&&ab.valor!=null&&ab.valor!==''?ab.valor:null; }
+    iv.pipe=res; iv.locked=!!data.liberado;
     if(!quiet||(pjCur===iv.id&&pjPipeCur&&pjPipeCur.gid===iv.gid&&pjPipeCur.kind===iv.kind)) pjPipeCur=data;
     return data;
   }catch(e){ if(!quiet) toast('Erro ao carregar as etapas: '+(e.message||e)); return null; } }
@@ -6678,14 +6681,33 @@ async function pjRelPdf(iv){ if(!iv)return;
   if(!document.getElementById('relStyle')){ const s=document.createElement('style'); s.id='relStyle'; s.textContent=REL_CSS; document.head.appendChild(s); }
   let ov=document.getElementById('relatorio'); if(!ov){ ov=document.createElement('div'); ov.id='relatorio'; document.body.appendChild(ov); }
   pjFolhaCss(); pjRelPranchas=[]; await pjRelHashLoad(iv);
+  // nome do PDF salvo = nº da OS SIGOS (o "Salvar como PDF" usa o título da página); volta ao fechar
+  const osN=String((pjPipeItem('os_sigos')||{}).valor||'').replace(/\D/g,''), tit0=document.title;
+  document.title=osN||String(iv.cod||'relatorio').replace(/[\\/:*?"<>|]+/g,'_');
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
   ov.style.display='block'; document.body.classList.add('pjRelImp');
-  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); };
+  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); document.title=tit0; if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; } };
+  const mapaOk=pjRelMapa(iv);
   const pb=document.getElementById('relPrint'); if(pb) pb.onclick=()=>window.print();
   try{ await pjRelRenderAnexos(iv); }catch(e){ const bx=document.getElementById('relAnexos'); if(bx) bx.innerHTML='<p class="relPend">Falha ao preparar anexos: '+((e&&e.message)||e)+'</p>'; }
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
+  await mapaOk;   // espera os blocos do mapa carregarem (até 8 s) antes de liberar a impressão
   if(pb) pb.disabled=false;
 }
+// tamanho fixo em px (320×240): na impressão a folha é mais estreita que a tela e um mapa de largura variável sairia deslocado
+// mapa da intervenção no bloco de dados (mesmo desenho do mapa do detalhe: traçado na cor do status + I/F, ou o ponto), sem
+// controles e sem interação. Resolve quando os blocos do mapa carregam (ou em 8 s), p/ não imprimir o mapa em branco.
+let pjRelMap=null;
+function pjRelMapa(iv){ const el=document.getElementById('relMapa'); if(!el||typeof L==='undefined'){ if(el) el.remove(); return Promise.resolve(); }
+  if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; }
+  const map=pjRelMap=L.map(el,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,fadeAnimation:false,zoomAnimation:false,inertia:false});
+  const tl=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  const col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
+  if(iv.ll){ L.circleMarker(iv.ll,{radius:9,color:'#fff',weight:3,fillColor:col,fillOpacity:1,interactive:false}).addTo(map); map.setView(iv.ll,17,{animate:false}); }
+  else { L.polyline(iv.lls,{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(map); L.polyline(iv.lls,{color:col,weight:6,interactive:false}).addTo(map);
+    [['I',iv.lls[0]],['F',iv.lls[iv.lls.length-1]]].forEach(([k,ll])=>L.marker(ll,{icon:pjPontaIcon(k),interactive:false,keyboard:false}).addTo(map));
+    map.fitBounds(L.latLngBounds(iv.lls),{padding:[28,28],maxZoom:18,animate:false}); }
+  return new Promise(ok=>{ let feito=false; const fim=()=>{ if(!feito){ feito=true; ok(); } }; tl.once('load',fim); setTimeout(fim,8000); }); }
 // anexos (#relFolhas, depois do corpo, na ordem do sumário): sem folha = bloco A4 com título (.relAnexA4); com folha (A0–A4) =
 // direto as pranchas, cada página num @page nomeado do tamanho da folha, sem margem, com a TARJA de identificação no canto
 // superior esquerdo (Anexo N — etapas · folha · pág.) no lugar da antiga página A4 "pranchas no fim" (2026-12-10).
@@ -6698,6 +6720,14 @@ const pjTarjaHtml=(tj,f)=>'<div class="relTarja" style="--tf:'+(PJ_TARJA_PT[f]||
 function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const st=document.createElement('style'); st.id='pjFolhaCss';
   st.textContent=Object.entries(PJ_FOLHA_MM).map(([f,[a,b]])=>`@page pjf_${f}_P{size:${a}mm ${b}mm;margin:0}\n@page pjf_${f}_L{size:${b}mm ${a}mm;margin:0}`).join('\n')+`
 #relFolhas{max-width:820px;margin:0 auto 24px}
+.relDados{display:flex;gap:16px;align-items:stretch;margin-top:8px}
+.relLista{flex:1 1 0;min-width:0;font-size:12px}
+.relLi{display:flex;gap:10px;padding:4px 0;border-bottom:1px solid #eee}
+.relLi span{flex:0 0 132px;color:#777;text-transform:uppercase;font-size:9.5px;letter-spacing:.03em;padding-top:2px}
+.relLi b{flex:1;min-width:0;font-size:12.5px;color:#1a1a1a;overflow-wrap:anywhere}
+#relMapa{flex:0 0 320px;width:320px;height:240px;align-self:flex-start;border:1px solid #d7e5df;border-radius:6px;overflow:hidden;background:#eef1f3}
+#relMapa .leaflet-control-container .leaflet-top{display:none}
+@media print{#relMapa{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .relFolhaCab{font:600 13px Arial,sans-serif;color:#333;margin:14px 0 4px;display:flex;align-items:center;gap:8px}
 .relFolhaCab button{margin-left:auto;padding:6px 10px;border:0;border-radius:6px;background:#0aa07a;color:#fff;cursor:pointer;font-weight:600}
 .relFolha{background:#fff;break-before:page;page-break-before:always;overflow:hidden;position:relative}
@@ -6793,30 +6823,31 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
   const junto=ch=>[...new Set((ref[ch]||[]).flatMap(n=>anex[n-1].nomes))].filter(x=>!x.startsWith((pjPipeItem(ch)||{}).nome||'\u0000'));
   let h='<div class="relTop"><div><h1>Relatório consolidado da intervenção</h1><div class="sub">'+(iv.local||'')+'</div></div><div class="relBadge" style="display:none"></div></div><div class="relBody">';   // sem % de execução no documento p/ a COPASA; o selo vazio só marca onde o relComLogo põe o logo
   h+='<div class="relSec"><span class="relNum">1</span> Dados da intervenção</div>';
-  // cabeçalho: metragem do projeto × metragem do as built (a do as built é a final e oficial)
-  let dif='';
-  if(mProj&&mAb){ const d=Math.round((mAb-mProj)*100)/100; dif=(d>0?'+':'')+pjMetrFmt(d)+' m ('+(d>0?'+':'')+(Math.round(d/mProj*1000)/10).toLocaleString('pt-BR')+'%)'; }
-  h+='<div class="relGrid">'+relField('Código',iv.cod)+relField('Tipo',t.n)+relField('OS SIGOS',(osIt&&osIt.valor)||'—')+relField('Consórcio',iv.cons)
-    +(mProj?relField('Metragem do projeto',fm(mProj)):'')+((mProj||mAb)?relField('Metragem do as built',mAb?fm(mAb):'—'):'')+(dif?relField('Diferença (as built − projeto)',dif):'')
-    +(iv.dn?relField('DN',iv.dn):'')+'</div>';
+  // dados em lista à esquerda + o mapa da intervenção à direita (#relMapa, montado por pjRelMapa depois do render; 2026-12-10).
+  // Metragem do projeto × do as built (a do as built é a final e oficial), sem a diferença entre elas.
+  const li=(k,v)=>'<div class="relLi"><span>'+k+'</span><b>'+v+'</b></div>';
+  h+='<div class="relDados"><div class="relLista">'+li('Código',iv.cod)+li('Tipo',t.n)+li('OS SIGOS',(osIt&&osIt.valor)||'—')+li('Consórcio',iv.cons)
+    +(pjEndTxt(iv)?li('Endereço',pjEsc(pjEndTxt(iv))):'')
+    +(mProj?li('Metragem do projeto',fm(mProj)):'')+((mProj||mAb)?li('Metragem do as built',mAb?fm(mAb):'—'):'')
+    +(iv.dn?li('DN',iv.dn):'')+'</div>'+((iv.ll||(iv.lls&&iv.lls.length))?'<div id="relMapa"></div>':'')+'</div>';
   // 1.1 Etapas = sumário de tudo o que o relatório contém
   const linha=(num,nome,onde)=>'<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:44px">'+num+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+nome+'</b></td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555;white-space:nowrap">'+onde+'</td></tr>';
   h+='<div class="relSec"><span class="relNum">1.1</span> Etapas</div>';
   h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Relatório fotográfico','neste documento')
     +(itens.length?linha('3','Documentos','neste documento'):'')
     +itens.map((it,k)=>linha('3.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
-  // 2 Relatório fotográfico por dia (2026-12-10): sem progresso/quantitativos/%/autor — só as fotos dos lançamentos, por data
-  // de execução (e.ts), com a atividade › subatividade na legenda. Dia sem foto não entra.
-  const dias={};
-  pjRelGrupos(iv).forEach(g=>g.subs.forEach(sb=>sb.avs.forEach(e=>{ const fs=(e.fotos||[]).filter(Boolean); if(!fs.length) return;
-    const d=new Date(e.ts), k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), rot=g.atividade+(sb.sub!==g.atividade?' › '+sb.sub:'');
-    (dias[k]=dias[k]||[]).push(...fs.map(f=>[rot,f,+d])); })));
-  const ks=Object.keys(dias).sort();
+  // 2 Relatório fotográfico (2026-12-10): sem datas, sem %/quantitativos/autor — as fotos dos lançamentos separadas por
+  // atividade, cada atividade em ordem cronológica e as atividades na ordem em que começaram; legenda = subatividade.
+  const ats=[];
+  pjRelGrupos(iv).forEach(g=>{ const fs=[];
+    g.subs.forEach(sb=>sb.avs.forEach(e=>(e.fotos||[]).filter(Boolean).forEach(f=>fs.push([sb.sub!==g.atividade?sb.sub:'',f,+new Date(e.ts)]))));
+    if(fs.length){ fs.sort((a,b)=>a[2]-b[2]); ats.push({n:g.atividade,fs}); } });
+  ats.sort((a,b)=>a.fs[0][2]-b.fs[0][2]);
   h+='<div class="relSec"><span class="relNum">2</span> Relatório fotográfico</div>';
-  if(!ks.length) h+='<div class="relPend">Nenhuma foto registrada nesta intervenção.</div>';
-  else ks.forEach(k=>{ const [y,m,dd]=k.split('-'), fs=dias[k].sort((a,b)=>a[2]-b[2]);
-    h+='<div style="margin-top:14px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+dd+'/'+m+'/'+y+' <span style="color:#777;font-weight:400">· '+fs.length+' foto'+(fs.length>1?'s':'')+'</span></div>'
-      +relFotos(fs.map(f=>[f[0],f[1]])); });
+  if(!ats.length) h+='<div class="relPend">Nenhuma foto registrada nesta intervenção.</div>';
+  else ats.forEach(a=>{
+    h+='<div style="margin-top:14px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+pjEsc(a.n)+' <span style="color:#777;font-weight:400">· '+a.fs.length+' foto'+(a.fs.length>1?'s':'')+'</span></div>'
+      +relFotos(a.fs.map(f=>[f[0]||a.n,f[1]])); });
   if(itens.length){
     h+='<div class="relSec"><span class="relNum">3</span> Documentos</div>';
     itens.forEach((it,k)=>{
