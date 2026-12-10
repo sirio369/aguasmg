@@ -5887,6 +5887,64 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - O menu tem **4 cartões**: Colaboradores, Acessos, Avisos e Telemetria. **Usuários e cargos** saiu do menu (o formulário de Colaboradores já edita acesso, cargo, aprovadores e consórcio) e a engrenagem ⚙️ do início abre Colaboradores. A tela antiga continua no código e abre pelo Almoxarifado.
 - **Acessos** (`admin_acessos`) reúne as 12 telas de acesso (Em desenvolvimento, Fiscalização, Consolidador, os 4 BIs, Auxiliar, RH, QSMS, Ensaio de reaterro e Engenharia). Abertas por aí, o **Voltar** delas devolve para a lista. Não inclui o acesso do Orçamento (fica em `orcamento.html`).
+
+## 36. Administração › Parâmetros de cálculo — tela `admin_param` · `docs/migracao_parametros_calculo.sql` (2026-12-04, sw v561)
+
+- **24 parâmetros** que antes eram valores fixos (Financeiro, Suprimentos, Estoque, Frota, Pessoas, QSMS, Almoxarifado). Só admin **ativo** vê e grava; cada alteração fica em `"21 - admin".parametro_log` (quem, quando, antes e depois). Os valores de partida são os que estavam no código: **aplicar a migração não muda nenhum número**.
+- **Banco:** as views e funções leem `"21 - admin".param_num/param_txt/param_contas`. A migração redefine `parcelas`, `extrato_de`, `sup_bi_cotacoes_itens`, `sup_bi_solicitacoes`, `sup_bi_estoque`, `app_sup_carga_finalizar`, `app_pes_horas`, `bi_sst_saude`, `bi_sst_treinamentos` e `app_sst_painel`. **Quem for recriar um desses objetos precisa partir desta versão**, senão o valor volta a ficar fixo.
+- **App:** `PRM` + `prmCarregar()` (RPC `app_param_calc`, sem contas nem CNPJ) antes de cada tela que calcula; sem rede ou antes da migração usa o último lido / os valores de partida.
+- **Rótulos** acompanham o valor ("0–7 dias", "A vencer (30 dias)"…). No `app_sst_painel` a contagem passou a ser `like 'A vencer%'`.
+- **Fora:** obras 430/440 e empresas 11/12; de-paras; a regra de 2 h extras da tela **Análise do ponto** (CLT, segue fixa: o parâmetro vale para Gestão de Pessoas › Horas); parâmetros do orçamento por organograma (tela própria).
+- O parâmetro de 30 dias do Almoxarifado é o de **EPI a vencer**.
+- **Testes (PostgreSQL local, relatórios reais):** com os valores de partida, resultado idêntico antes e depois em `sup_bi_solicitacoes` (2.265), `sup_bi_cotacoes_itens` (1.826), `sup_bi_estoque` (363), `extrato()` (2.780) e `parcelas()` (7.174), nas horas e nas views de ASO/treinamento; alteração, limites, não admin e log conferidos. Mês de contrato e farol iguais à regra anterior (2.190 datas).
+- **Produção (só leitura, 04/12/2026):** as definições substituídas são iguais às do repositório (única diferença: uma linha de comentário em `app_sup_carga_finalizar`). Migração **ainda não aplicada**; aplicar antes do merge.
+
+## 37. Gestão Financeira — Previsão de Pagamento, Econômico e Contas a Pagar como no Custos 3.0 (2026-12-07, sw v562) · `docs/migracao_fin_bi_paginas.sql`
+
+- **Abas na ordem do Power BI:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, **Previsão de Pagamento**, **Econômico**.
+- **Contas a Pagar:** sem previsões (Documento PCT/PPC), como o filtro da página no BI; o 2º cartão voltou a ser "Contas a pagar (pagto/vencto)" (no BI dá o mesmo valor do 1º). Tabela de vencimentos com as colunas do BI. Contas pagas não mudam (vêm do extrato).
+- **Previsão de Pagamento:** a pagar total (com previsões), vencido (Status da parcela = VENCIDA), próximos 7 e 30 dias (Data Status de hoje até hoje + 7/30), barras por mês vencido × a vencer, matriz área › conta, vencimentos com status.
+- **Econômico:** pago + a pagar da Consulta de Parcelas, sem PCT/PPC, **pela data de emissão** (o filtro de período também). Cartões, orçado × econômico por mês, acumulados, matriz N2 › N3 › N4, lançamentos por emissão (Mão de Obra só no total).
+- As matrizes escondem "(sem item de orçamento)", como o filtro de visual do BI (nível não vazio).
+- **Banco:** só `app_fin_bi` muda (a pagar com Status da parcela e Documento; lista nova `eco`). Mão de Obra continua sem credor, título e documento detalhado.
+- **Conferido lado a lado com o Power BI (DAX numa cópia do Custos 3.0 com o cache de 03/12/2026; app com os mesmos 6 arquivos de 03/12, hoje = 07/12/2026), tudo igual ao centavo:** a pagar 33.305.141,61 · sem PCT/PPC 2.639.437,35 · vencido 159.076,31 · próx. 7 dias 256.212,14 · próx. 30 dias 3.021.970,56 · econômico 8.981.270,64 · econômico mês a mês abr/26–dez/26 (out/26 2.572.230,16) · a pagar out/26 97.903,60 · orçado 100.118.168,40 · pago 6.451.944,49 · econômico e a pagar das 5 maiores áreas N3.
+- **A migração precisa ser aplicada** antes do merge (depende de `migracao_fin_bi_motor` e `migracao_fin_bi_telas`).
+
+
+## 38. Gestão de Pessoas (Ponto, matriz, modalidade) e Frota (Detalhe do item) como no Power BI (2026-12-07, sw v565) · `docs/migracao_pes_ponto_bi.sql`
+- **Pessoas › Ponto** (aba nova, página Ponto do Headcount v4): adesão ao ponto, faltas injustificadas, hora extra, atestados; gráficos por mês (adesão × faltas em % dos dias escalados; HE dia útil × feriado/descanso) e "Quem concentra faltas e hora extra?" (ordem: faltas). Regras da `Base_Ponto` (`bi_ponto/gerar_indicadores.py`) sobre o ponto do app: dia útil = horário fora de Descanso Semanal/Feriado/Folga/Compensado; dia válido = não parcial (dia da emissão em diante) e até a demissão (`perfil.demissao`); falta = dia escalado com falta lançada pelo Kairos; atestado = justificativa com "Atestado". Início pelo parâmetro novo `pes.ponto_inicio` (01/10/2026, como o filtro do BI). `app_pes_horas` só ganhou campos (`esc, trab, fv, atv, heu, hen, atv_min, ponto_ini, ponto_ate`); a aba Horas (ponto) não muda.
+- **Diferenças de fonte, não de regra:** o app aplica o ajuste validado pela RH e guarda o relatório do Kairos emitido por último; o Power BI lê o relatório de 17/11. Conferência 01–16/11 (produção, só leitura, 07/12): Águas Integradas **igual em tudo** (505 escalados, 412 trabalhados, 86 faltas, 8 atestados, HE útil 31.684 min, não útil 6.527, atrasos 5.878). Eficiência Hídrica: relatório reemitido em 30/11 mudou a HE; com a versão de 18/11 (histórico) atestados 4 e HE não útil 3.729 iguais, demais próximos (escalados 350 × 355, HE útil 34.188 × 32.989). O app só tem ponto desde 01/11 (outubro só no BI). Pessoas e área vêm do cadastro do app, não da Base_Contratados por nome.
+- **Visão Geral › matriz Categoria › Área › Cargo** (clique abre os níveis): orçado e realizado do mês atual, aderência, gap, pico orçado, aderência ao pico, gap até o pico; linha "(sem categoria)" para contratado em área fora do orçamento (o BI mostra em branco). Conferida com o DAX (cópia do Headcount v4, hoje 07/12): **72 linhas de área e cargo iguais** (Direto 144/71, Indireto 36/31, pico 180).
+- **Pessoas › Ativos por modalidade** (gráfico do BI). Arquivo de 18/11: CLT 100, PJ 9 (BI de 19/11: 99/9; uma pessoa a menos na base dele).
+- **Frota › Detalhe do item** (drill-through oculto do BI): clique no item na tabela Área › item de Orçado × Realizado → cartões Orçado/Ativos/Diferença, gráfico orçado × ativos na janela e veículos do item; "‹ Voltar" retorna. Leva consórcio, grupo e mês da página.
+- **Frota › Qualidade:** "Itens por de-para" passou a contar como a medida atual do BI (TREATAS Fonte + Descrição na planilha → descrição do item; antes contava pelo item do orçamento). Medidas alteradas em 25/11 revisadas: Diferença em branco no futuro, pendência sem desmobilizados, gasto do mês de referência e 10 maiores já estavam no app; as de custo orçado e avaria saíram do BI e não existiam no app.
+- Testes: `%TEMP%\supbi\t_ponto.mjs` (SQL), `t_mx.mjs`/`t_mx2.mjs` (matriz × DAX), `t_pon_ui.mjs`, `t_frt_det.mjs`.
+## 39. Gestão da Produção — as 7 páginas visíveis do Power BI "Dashboard Producao" (2026-12-08, sw v567) · `docs/migracao_prod_bi.sql`
+
+Tela `prod_bi` (Auxiliar › Planejamento › BI › Gestão da Produção), cargas em `prod_carga` (Carga dos BIs › Produção) e acesso em `prod_acesso` (admin). Páginas, na ordem do Power BI: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário dos Serviços, Base de O.S.
+
+- **Realizado** = consulta `qRealizado` do Power BI, em SQL (`"17 - sigos".prod_realizado()`): O.S. de `bi_producao_os` + avanço de redes (`bi_producao_redes`, só tubulação em metros) + pesquisa (`bi_producao_pesquisa`). Consórcio pela empresa contratada (ou pelo município do endereço), código "999 99 99", de-para da aba dCodigo, fiscalização 152 05 00 até a data da aba Regras, status extra só na fiscalização, preço = valor do contrato ÷ fator × % ÷ divisor.
+- **Planilhas** sobem como estão: Parametros_Modelo.xlsx (dContrato, dItemTR, dAcaoItem, dCodigo, Regras, dAcaoNome) e Produção - Reformulado.xlsx (aba Escopo e aba Calendario). e Faturado.xlsx (tabela Faturado; pode ir só com o cabeçalho, como hoje — faturado = 0). Cada arquivo novo substitui o anterior do mesmo tipo; arquivo sem todas as abas é recusado.
+- **Medidas** (RD …, PM …, PS …, O.S. …) calculadas no aparelho a partir do realizado + meta: meta diária = meta do mês ÷ dias úteis; período de medição de 16 a 15 ("Período atual" = o que contém a última data com O.S.); gatilho de 25% por item do TR; R$ do dia só com os itens do TR (o filtro de serviço não muda o R$, como no Power BI).
+- **Faturamento** = `fFaturamentoMensal` do Power BI no aparelho: grade item do TR × mês, meta × fator pago, realizado medível, gatilho de 25% (retroativo pela aba Regras) e teto do escopo; previsão ajustada = realizado nos meses antes do mês de hoje + meta com déficit acumulado nos demais. Faturamento Diário = `fFaturamentoDiario` (R$ por dia e meta do dia útil); o "dia de corte" do cartão ignora o período (dCalendario é tabela de datas no Power BI).
+- **Orçado × Realizado**: O.S. executadas sem data entram na coluna "(Em branco)", como no Power BI.
+- **Acesso**: `perfil.prod_bi_acesso` (ver) e `perfil.prod_carga_acesso` (subir as planilhas); admin e Auxiliar sempre veem.
+
+Conferência lado a lado com o Power BI atualizado em 07/12/2026 (O.S. até 05/12):
+- SQL em produção (só leitura, regra com as planilhas atuais) × tabela fRealizadoOS do Power BI: 7.691 linhas, hash idêntico nos 12 grupos origem × consórcio × categoria (quantidade, ação, item, status, executada, medição, data, valor).
+- Base de O.S.: 7.587 encerradas, 5.893 executadas, R$ 11.051.920 (também EH × nov/26 e Medição × EXECUTADA) e as 28 linhas da tabela por código: iguais.
+- Realizado Diário (Período atual e EH × nov/26): cartões, 205 células da matriz com as cores, totais, resumo com a ordem e gráfico de O.S. por dia: iguais.
+- Detalhe por Atividade: cartões dos 14 serviços × (todos, AI, EH) = 42 cenários, tabela por mês (4.2.8) e por dia (2.1.3 · EH · nov/26): iguais.
+
+Conferência em 08/12/2026 (Power BI de teste atualizado na hora, O.S. até 07/12), 763 valores, 0 divergências:
+- Faturamento: 4 cartões (previsto R$ 73.335.085, produzido R$ 11.052.237, faturável R$ 8.056.269, faturado R$ 0), tabela mês a mês, 3 curvas acumuladas, tabela do gatilho (12 linhas + total) e EH × Hidrômetros.
+- Faturamento Diário: cartões, dia a dia e itens (Período atual) e EH × nov/26.
+- Produção × Meta: 28 linhas consórcio × atividade, 9 colunas, com o texto da base do reajuste.
+- Orçado × Realizado: todas as células ação × mês, totais por ação, por mês e geral, e AI × 2026.
+- As 3 páginas anteriores conferidas de novo com os dados de 08/12: iguais.
+
+Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações), `cmp_prod.mjs`, `cmp_pm.mjs` e `cmp_novas.mjs` (páginas × DAX).
+
 ### Terceiro com Cadastro técnico (2026-12-07, `docs/migracao_terceiro_cadastro.sql`, sw v563)
 
 - `perfil.terceiro_cadastro` libera o **Cadastro técnico** para um terceiro sem abrir a Fiscalização (antes só vinha com `fisc_acesso`). `app_me.terceiro_cadastro`; no front `terceiroCad()`, classe `terceiro-cad` e `ah_terceiro` guarda `almox`/`cad`. Hoje: Luciano Miranda Pereira (2s). Desde a sw v567 é editada na tela Colaboradores (campo **Terceiro · Cadastro técnico**, abaixo).
