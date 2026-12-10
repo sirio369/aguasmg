@@ -6464,7 +6464,7 @@ async function pjRel(id){
    <p class="pjhint" style="margin:2px 0 9px">Só atividades <b>com lançamento</b>. Cada subatividade abre por avanço (ordem de envio), com observação e fotos.</p>
    ${advHtml}
    <div class="sec">Relatório consolidado (PDF)</div>
-   <p class="pjhint" style="margin:2px 0 9px">Documento para a COPASA: dados + etapas (sumário) + progresso + avanços com fotos + documentos anexados. Sem aprovações internas; o que não foi anexado não aparece.</p>
+   <p class="pjhint" style="margin:2px 0 9px">Documento para a COPASA: dados + etapas (sumário) + relatório fotográfico por dia + documentos anexados. Sem aprovações internas; o que não foi anexado não aparece.</p>
    <button class="btn" id="pjRelPdfBtn">Gerar PDF consolidado</button>`;
   const rr=$('#pjRel');
   rr.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ try{ window.open(SBASE+b.dataset.open,'_blank'); }catch(e){} });
@@ -6692,24 +6692,26 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
   // 1.1 Etapas = sumário de tudo o que o relatório contém
   const linha=(num,nome,onde)=>'<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:44px">'+num+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+nome+'</b></td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555;white-space:nowrap">'+onde+'</td></tr>';
   h+='<div class="relSec"><span class="relNum">1.1</span> Etapas</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Progresso por atividade','neste documento')
-    +linha('3','Avanços por atividade · subatividade','neste documento')+(itens.length?linha('4','Documentos','neste documento'):'')
-    +itens.map((it,k)=>linha('4.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
-  h+='<div class="relSec"><span class="relNum">2</span> Progresso por atividade</div>';
-  const acts=iv.arv.filter(n=>n.ativo!==false&&n.k!=='reg'&&n.k!=='doc').map(n=>({n:n.n,p:pjPct(n)}));   // OS SIGOS (reg) e documentos não são atividade de avanço
-  h+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">'+acts.map(a=>{const w=Math.max(0,Math.min(a.p||0,100));return '<tr><td style="padding:5px 6px;border-bottom:1px solid #eee">'+a.n+'</td><td style="width:150px;border-bottom:1px solid #eee"><div style="background:#eef2f7;border-radius:5px;height:10px"><div style="background:#0a7d5e;height:100%;border-radius:5px;width:'+w+'%"></div></div></td><td style="width:48px;text-align:right;padding:5px 6px;border-bottom:1px solid #eee;font-weight:700">'+a.p+'%</td></tr>';}).join('')+'</table>';
-  h+='<div class="relSec"><span class="relNum">3</span> Avanços por atividade · subatividade</div>';
-  const grupos=pjRelGrupos(iv);
-  if(!grupos.length) h+='<div class="relPend">Nenhum avanço lançado nesta intervenção.</div>';
-  else grupos.forEach(g=>{ h+='<div style="margin-top:12px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+g.atividade+' <span style="color:#777;font-weight:400">· '+pjPct(g.node)+'%</span></div>';
-    g.subs.forEach(s=>{ if(s.sub!==g.atividade) h+='<div style="font-weight:600;font-size:12px;margin-top:7px;color:#111">'+s.sub+(s.isM?' · '+s.node.exec+'/'+s.node.meta+' '+s.un:'')+'</div>';
-      s.avs.forEach(e=>{ const quem=e.autor_nome||e.equipe||'—', eq=(e.autor_nome&&e.equipe)?(' · '+e.equipe):''; h+='<div style="font-size:11.5px;margin:7px 0 0;color:#333"><b>'+relFmtData(e.ts)+'</b> · +'+e.valor+(e.unidade==='m'?' m':'%')+' · <span style="color:#555">👤 '+quem+eq+'</span>'+(e.obs?'<div style="color:#444;font-style:italic;margin-top:1px">"'+e.obs+'"</div>':'')+'</div>'+relFotos((e.fotos||[]).map((pp,i)=>['Foto '+(i+1),pp])); });
-    }); });
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Relatório fotográfico','neste documento')
+    +(itens.length?linha('3','Documentos','neste documento'):'')
+    +itens.map((it,k)=>linha('3.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
+  // 2 Relatório fotográfico por dia (2026-12-10): sem progresso/quantitativos/%/autor — só as fotos dos lançamentos, por data
+  // de execução (e.ts), com a atividade › subatividade na legenda. Dia sem foto não entra.
+  const dias={};
+  pjRelGrupos(iv).forEach(g=>g.subs.forEach(sb=>sb.avs.forEach(e=>{ const fs=(e.fotos||[]).filter(Boolean); if(!fs.length) return;
+    const d=new Date(e.ts), k=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'), rot=g.atividade+(sb.sub!==g.atividade?' › '+sb.sub:'');
+    (dias[k]=dias[k]||[]).push(...fs.map(f=>[rot,f,+d])); })));
+  const ks=Object.keys(dias).sort();
+  h+='<div class="relSec"><span class="relNum">2</span> Relatório fotográfico</div>';
+  if(!ks.length) h+='<div class="relPend">Nenhuma foto registrada nesta intervenção.</div>';
+  else ks.forEach(k=>{ const [y,m,dd]=k.split('-'), fs=dias[k].sort((a,b)=>a[2]-b[2]);
+    h+='<div style="margin-top:14px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+dd+'/'+m+'/'+y+' <span style="color:#777;font-weight:400">· '+fs.length+' foto'+(fs.length>1?'s':'')+'</span></div>'
+      +relFotos(fs.map(f=>[f[0],f[1]])); });
   if(itens.length){
-    h+='<div class="relSec"><span class="relNum">4</span> Documentos</div>';
+    h+='<div class="relSec"><span class="relNum">3</span> Documentos</div>';
     itens.forEach((it,k)=>{
-      if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
-      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — '+anexDe(it.chave)+(junto(it.chave).length?' (mesmo arquivo de '+junto(it.chave).join(', ')+')':'')+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')
+      if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">3.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
+      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">3.'+(k+1)+'</span> <b>'+it.nome+'</b> — '+anexDe(it.chave)+(junto(it.chave).length?' (mesmo arquivo de '+junto(it.chave).join(', ')+')':'')+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')
         +' <span style="color:#777">('+pjDocsTodos(it.chave).map(x=>(x.nome||(x.path||'').split('/').pop()||'documento')+(x.folha?' · folha '+x.folha:'')).join('; ')+')</span></div>';
     });
     if(anex.length) h+='<p class="relPend" style="margin-top:12px">Os anexos são incluídos <b>na íntegra ao final deste documento</b>, cada um começando em nova página.</p>';
