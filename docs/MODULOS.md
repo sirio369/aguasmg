@@ -2928,10 +2928,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     `PJ_MED_INI`). Tabela `intervencao_medicao` (estado atual, 1 por intervenção) + `intervencao_medicao_evento` (histórico),
     RPC `app_proj_medicao_set(p_kind,p_gid,p_liberado,p_data,p_medicao)`; `app_proj_pipeline_resumo`/`app_proj_pipeline`
     devolvem `medicao` {liberado,data,medicao,por,em} e a lista devolve `asbuilt_m`. Lista/mapa (Obras e Engenharia) ganharam o
-    filtro **Liberação p/ medição** (todas / liberadas / não liberadas / liberadas ainda não medidas / já medidas — `pjFmed`,
-    `pjMedOk`) e o card mostra o selo "Liberada p/ medição" ou "Medição N". **Resumo › Medição** (aba nova, `pjRsMedRender`):
-    liberadas × já medidas × aguardando × não liberadas, tabela por medição e lista das liberadas com CSV; período = data da
-    liberação. Metragem = **as built**, só HDD/VCA; VRP, macromedidor e registro contam como "pontuais".
+    filtro **Medição** em seleção múltipla (`pjMedDdWire`, mesmo dropdown `.msdd` das Pendências; vazio = todas) com as
+    **3 situações em sequência, sem sobreposição** — 1 · Não liberadas p/ medição, 2 · Liberadas p/ medição (ainda sem medição),
+    3 · Medidas (`pjFmed` Set, `pjMedOk`, sw v592) — e o card mostra o selo "Liberada p/ medição" ou "Medição N".
+    **Resumo › Medição** (aba nova, `pjRsMedRender`): 3 quadros com as mesmas 3 situações (quantidade + as built), tabela por
+    medição e lista das liberadas e medidas com CSV; período = data da liberação (as não liberadas não têm data). Metragem = **as built**, só HDD/VCA; VRP, macromedidor e registro contam como "pontuais".
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
