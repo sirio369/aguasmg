@@ -2885,6 +2885,27 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   - Leitura: `app_proj_docs_extras_listar` → `pjDocsExtra[chave]`; `pjDocsTodos(chave)` = 1º + extras, usado no relatório da tela
     (Abrir 1, 2…), na seção 4 do PDF consolidado e nos anexos mesclados no fim (`Nome (1/3)`). `app_proj_docs_listar` não mudou
     (app em cache segue vendo só o 1º).
+- **📏 Metragem do As built + PDF consolidado para a COPASA (2026-12-10, sw v587, `docs/migracao_proj_asbuilt_metragem.sql`).**
+  - **Metragem do as built** = extensão final e oficial. Campo "Metragem (m)" ao lado do anexo do As built: **obrigatório ao anexar**
+    (front + `app_proj_etapa_enviar`, que no `as_built` grava o `p_valor` normalizado em `intervencao_etapa.valor`; os outros docs
+    seguem com valor nulo). Com o PDF já anexado, **Salvar metragem** → `app_proj_asbuilt_metragem(p_kind,p_gid,p_metragem)` corrige só
+    o número (mesmo ator da etapa; **não reabre a aprovação**; evento novo `metragem` no histórico). Aceita "1.234,56"/"194,85"/"194.85"
+    (`proj_metragem_norm` no banco, `pjMetrNum`/`pjMetrFmt` no front). As built anexado antes de 10/12 fica com "Falta a metragem".
+  - **PDF consolidado (`pjRelDocHtml`) = documento de comprovação para a COPASA:** cabeçalho com **Metragem do projeto** (`extensao_m`)
+    × **Metragem do as built** + diferença (m e %); **sem** aprovações da Qualidade, situação do pipeline, Relatório de Qualidade da
+    Pavimentação, licença ambiental, vistoria, DMC, ramais e responsável. **1.1 Etapas** virou o **sumário** do relatório (seções +
+    cada documento com nº do anexo / nº da OS). Documentos só de `PJ_REL_DOCS` (executivo, mapeamento, plano de furo, TransCon/
+    Transbetim, GASMIG, OS SIGOS, rel. de furo, solda, estanqueidade, as built), **só os que existem** (`pjRelItens`); ausente é oculto,
+    sem "pendente". Anexos numerados (`pjRelAnexos`: "Anexo N — nome").
+  - **Pranchas na folha certa na impressão (corrigido 10/12):** com o `#relatorio` em `position:absolute` (REL_CSS) o Chrome
+    ignorava os `@page pjf_*` e o PDF inteiro saía em A4 com a prancha fatiada. O PDF consolidado põe `body.pjRelImp` (tirado no
+    Fechar): na impressão o resto do app vai a `display:none` e o `#relatorio` fica `position:static`. Conferido com
+    `--print-to-pdf` (Chrome e Edge): corpo em A4 e A0/A1/A2/A3/A4, retrato e paisagem, cada prancha inteira na sua folha.
+  - **Relatório de Solda "Não se aplica" (`docs/migracao_proj_solda_nao_aplica.sql`):** trecho HDD sem solda → Obras marca o Relatório
+    de Solda (fase 5) como "não se aplica" (só pendente, desfazível), como os itens da pré-obra. `app_proj_etapa_nao_aplica` aceita
+    fase 3 doc/link **ou** `rel_solda`; no front a lista `PJ_NA_FASE5`. Conta como feito; no PDF consolidado some (sem anexo).
+  - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
+    nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
   impediam o avanço do pipeline do início ao fim.
   - **Toda fase fica aberta desde o início:** `proj_calc` devolve `aberta` = true nas fases 2–5 (e em cada item delas). A Qualidade

@@ -3948,12 +3948,13 @@ async function pjLoad(force){
       local:(p.projeto||p.id||'Intervenção')+(p.cidade?(' — '+p.cidade):''),cons:pjConsName(p.consorcio),za:p.consorcio||null,
       resp:p.responsavel||'—',ini:'—',status:'new',dmc:p.dmc,situacao:p.situacao,dn:p.dn,tubulacao:p.tubulacao,vrp:_vm?_vm[1]:null,end:p.endereco||null,
       ll:[la,lo],arv:(PJ_ARV[tp]||PJ_ARV.vrp_impl)()}); });
+  // responsavel das redes = empresa projetista (ex. INOVA) — não aparece no app nem no relatório (2026-12-10)
   lns.forEach(f=>{ const p=f.properties,lls=(f.geometry.coordinates||[]).map(c=>[+c[1],+c[0]]);
     // diferencia HDD × VCA pela coluna `tipo` (fallback: nome do layer_dwg). HDD = perfuração direcional; resto = VCA (vala a céu aberto)
     const tp=/HDD/i.test(String(p.tipo||'')+' '+String(p.layer_dwg||''))?'rede_hdd':'rede_vca';
     ivs.push({id:'ln'+p.gid,gid:p.gid,kind:'linha',tipo:tp,cod:p.codigo||p.layer_dwg||('#'+p.gid),ref:p.id||null,
       local:(p.projeto||p.layer_dwg||'Rede')+(p.cidade?(' — '+p.cidade):''),cons:pjConsName(p.consorcio),za:p.consorcio||null,
-      resp:p.responsavel||'—',ini:'—',status:'new',dmc:p.dmc,situacao:p.situacao,dn:p.dn,ext:p.extensao_m,tubulacao:p.tubulacao,end:p.endereco||null,
+      resp:'—',ini:'—',status:'new',dmc:p.dmc,situacao:p.situacao,dn:p.dn,ext:p.extensao_m,tubulacao:p.tubulacao,end:p.endereco||null,
       lls,arv:(PJ_ARV[tp]||PJ_ARV.rede_vca)(p.extensao_m)}); });
   // sobrepõe o estado salvo (snapshot) nos templates
   let est=[]; try{ const e=await sb.rpc('app_proj_estados'); if(!e.error) est=e.data||[]; }catch(_){}
@@ -4276,7 +4277,7 @@ function pjRenderList(ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx]; const sup=ctx
     <h3>${iv.local}</h3><div class="pjmono">${iv.cod} · ${iv.cons}</div><div style="font-size:12.5px;margin-top:3px">Diâmetro <b>${pjDnTxt(iv)}</b></div>${pjEndHtml(iv)}
     <div class="pjchips">${pjAtorChips(iv)}${prog}${pp.legado?'<span class="pjtag off" title="Liberada antes do pipeline: sem portões de antes da obra">legado</span>':''}</div>
     <div class="pjbar ${cl}"><i style="width:${Math.min(p,100)}%"></i></div>
-    <div class="pjfoot"><span>${iv.resp}</span>${sup?`<span class="pjgo det" style="pointer-events:none">${iv.locked?'Revisar':'Configurar'} ›</span>`:`<span class="pjpc">${p}% execução</span>`}</div></div>`;}).join('')||'<p class="sub">Nenhuma intervenção nesse filtro.</p>';
+    <div class="pjfoot"><span>${iv.resp&&iv.resp!=='—'?iv.resp:''}</span>${sup?`<span class="pjgo det" style="pointer-events:none">${iv.locked?'Revisar':'Configurar'} ›</span>`:`<span class="pjpc">${p}% execução</span>`}</div></div>`;}).join('')||'<p class="sub">Nenhuma intervenção nesse filtro.</p>';
   $('#'+E.lista).querySelectorAll('.pjcard').forEach(el=>el.onclick=()=>E.open(el.dataset.id));
 }
 // entrar na Engenharia: gate de acesso + render mapa/lista
@@ -5751,6 +5752,7 @@ async function pjPipeLoad(iv,quiet){ if(!iv||iv.gid==null) return null;
   }catch(e){ if(!quiet) toast('Erro ao carregar as etapas: '+(e.message||e)); return null; } }
 function pjRerender(){ if(pjMode==='campo') pjRenderDet(); else pjRenderCfg(); }   // re-render da tela corrente (campo × config)
 async function pjPipeRefresh(iv){ await pjDocsLoad(iv); await pjPipeLoad(iv); pjRerender(); }
+const PJ_NA_FASE5=['rel_solda'];   // etapas fora da pré-obra que aceitam "Não se aplica" (banco: app_proj_etapa_nao_aplica)
 const pjPipeDocs=()=>((pjPipeCur&&pjPipeCur.itens)||[]).filter(x=>x.natureza==='doc'&&x.ativo);
 const pjPipeItem=ch=>((pjPipeCur&&pjPipeCur.itens)||[]).find(x=>x.chave===ch);
 const PJ_FOLHAS=['A0','A1','A2','A3','A4'];
@@ -5778,7 +5780,7 @@ function pjEtapaSit(it){
   return ['pendente',''];
 }
 function pjFmtDH(iso){ try{ const d=new Date(iso); return pjDDMM(iso)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } }
-const PJ_EVT={enviado:'enviado',aprovado:'aprovado',reprovado:'reprovado',escopo:'escopo',legado:'migrado (legado)',removido:'removido',nao_aplica:'não se aplica',aplica:'voltou a se aplicar'};
+const PJ_EVT={enviado:'enviado',aprovado:'aprovado',reprovado:'reprovado',escopo:'escopo',legado:'migrado (legado)',removido:'removido',nao_aplica:'não se aplica',aplica:'voltou a se aplicar',metragem:'metragem do as built corrigida'};
 // bloco "Etapas": fases 1–5 em acordeão; ctx 'cfg' (Engenharia: "No escopo?") | 'det' (todos: ações conforme o ator)
 function pjEtapasHtml(iv,ctx,exec){ const P=pjPipeCur||{}, itens=P.itens||[], ev=P.eventos||[], cfg=ctx==='cfg', lib=!!P.liberado;
   const faseAtual=P.fase||1;
@@ -5839,6 +5841,7 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   const podeExtra=it.fase===5&&ed;
   extras.forEach(x=>arqs.push(chip(x,podeExtra?`<button type="button" class="x" data-exrem="${x.id}" data-exch="${it.chave}" title="Remover este PDF" aria-label="Remover este PDF">✕</button>`:'')));
   if(dl&&dl.natureza==='link'&&dl.valor) arqs.push(`<span class="pjarq"><a href="${pjEsc(dl.valor)}" target="_blank" rel="noopener">🔗 <span>Abrir pasta da vistoria</span></a></span>`);
+  if(it.chave==='as_built'&&doc&&!na) notas.push(it.valor?`Metragem do as built <b class="pjmono">${pjMetrFmt(it.valor)} m</b>`:'<span class="bad">Falta a metragem do as built</span>');
   if(it.natureza==='os'&&it.valor) notas.push(`OS SIGOS <b class="pjmono">${pjEsc(it.valor)}</b>${sgxS(it.valor)}`);
   if(!it.ativo&&it.justificativa) notas.push('Motivo: '+pjEsc(it.justificativa));
   if(it.status==='correcao') apsDoc.filter(x=>x.status==='reprovado'&&x.comentario).forEach(x=>notas.push(`<span class="bad">Motivo: ${pjEsc(x.comentario)}${x.por_nome?' — '+pjEsc(x.por_nome):''}</span>`));
@@ -5848,6 +5851,9 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
     main.push(`<button class="btn pjmini" data-eaval="${av.chave}" data-ok="1">Aprovar</button><button class="btn ghost pjmini" data-eaval="${av.chave}" data-ok="0">Reprovar</button>`);
   // enviar
   if(ed&&it.natureza==='doc'){ const alvo=refaz?main:mais;
+    // As built: metragem final e oficial (m) — obrigatória no anexo; com PDF já anexado, "Salvar metragem" corrige sem reenviar
+    if(it.chave==='as_built'){ const mAlvo=(doc&&!it.valor)?main:alvo;
+      mAlvo.push(`<input type="text" inputmode="decimal" data-emetr="${it.chave}" placeholder="Metragem (m)" aria-label="Metragem do as built (m)" value="${it.valor?pjMetrFmt(it.valor):''}" style="width:120px">`+(doc?`<button class="btn ${it.valor?'ghost ':''}pjmini" data-emetrsave="${it.chave}">Salvar metragem</button>`:'')); }
     if(it.pede_folha) alvo.push(`<select data-efolha="${it.chave}" aria-label="Tamanho da folha"><option value="">Folha…</option>${PJ_FOLHAS.map(f=>`<option${doc&&doc.folha===f?' selected':''}>${f}</option>`).join('')}</select>`);
     alvo.push(`<button class="btn ${refaz?'':'ghost '}pjmini" data-eanexar="${it.chave}">${!doc?'Anexar PDF':(it.status==='correcao'?'Enviar corrigido':(extras.length?'Substituir o 1º PDF':(apAprov?'Trocar PDF':'Substituir PDF')))}</button><input type="file" accept="application/pdf" hidden data-efile="${it.chave}">`);
     if(doc&&it.fase===5) mais.push(`<button class="btn ghost pjmini" data-exadd="${it.chave}">Adicionar mais PDFs</button><input type="file" accept="application/pdf" multiple hidden data-exfile="${it.chave}">`);
@@ -5855,7 +5861,8 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   if(ed&&it.natureza==='link') (refaz?main:mais).push(`<input type="url" data-elink="${it.chave}" placeholder="https://… (pasta no SharePoint)" value="${pjEsc(it.valor||'')}"><button class="btn ${refaz?'':'ghost '}pjmini" data-esalvar="${it.chave}">Salvar link</button>`);
   if(it.ativo&&pode&&it.aberta&&it.natureza==='os') (it.valor?mais:main).push(`<input type="text" inputmode="numeric" data-eos="${it.chave}" placeholder="nº da OS" value="${pjEsc(it.valor||'')}"><button class="btn ${it.valor?'ghost ':''}pjmini" data-esalvar="${it.chave}">Salvar OS</button>`);
   // "Não se aplica" (Obras): itens da pré-obra, menos a OS SIGOS — conta como feito; dá para desfazer
-  if(it.ativo&&pode&&it.aberta&&it.fase===3&&(it.natureza==='doc'||it.natureza==='link')){
+  // + Relatório de Solda (2026-12-10): trecho HDD sem solda → "não se aplica" (some do PDF consolidado, como todo item sem anexo)
+  if(it.ativo&&pode&&it.aberta&&((it.fase===3&&(it.natureza==='doc'||it.natureza==='link'))||PJ_NA_FASE5.includes(it.chave))){
     if(na) mais.push(`<button class="btn ghost pjmini" data-enaplica="${it.chave}" data-v="0">Desfazer "não se aplica"</button>`);
     else if(refaz) main.push(`<button class="btn ghost pjmini" data-enaplica="${it.chave}" data-v="1">Não se aplica</button>`); }
   // "No escopo?" (Engenharia, em configuração): só documento/link/OS — a aprovação acompanha o seu documento
@@ -5879,9 +5886,11 @@ function pjWireEtapas(d,iv){
   d.querySelectorAll('[data-eopen]').forEach(b=>b.onclick=e=>{ e.preventDefault(); try{ window.open(SBASE+b.dataset.eopen,'_blank'); }catch(_){} });
   d.querySelectorAll('[data-eanexar]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.eanexar, it=pjPipeItem(ch);
     if(it&&it.pede_folha){ const s=d.querySelector('[data-efolha="'+ch+'"]'); if(!s||!s.value){ toast('Escolha o tamanho da folha (A0 a A4) antes de anexar'); if(s) s.focus(); return; } }
+    if(ch==='as_built'){ const m=d.querySelector('[data-emetr="'+ch+'"]'); if(!m||!pjMetrNum(m.value)){ toast('Informe a metragem do as built (m) antes de anexar'); if(m) m.focus(); return; } }
     if(pjDocAprovado(ch)&&!confirm('"'+((it&&it.nome)||ch)+'" já foi aprovado pela Qualidade. Ao trocar o arquivo, ele volta para a fila de aprovação da Qualidade. Continuar?')) return;
     const inp=d.querySelector('[data-efile="'+ch+'"]'); if(inp) inp.click(); });
-  d.querySelectorAll('[data-efile]').forEach(inp=>inp.onchange=()=>{ const f=inp.files&&inp.files[0], ch=inp.dataset.efile; if(!f) return; const s=d.querySelector('[data-efolha="'+ch+'"]'); pjEtapaAnexar(iv,ch,f,s?s.value:null); });
+  d.querySelectorAll('[data-efile]').forEach(inp=>inp.onchange=()=>{ const f=inp.files&&inp.files[0], ch=inp.dataset.efile; if(!f) return; const s=d.querySelector('[data-efolha="'+ch+'"]'), m=d.querySelector('[data-emetr="'+ch+'"]'); pjEtapaAnexar(iv,ch,f,s?s.value:null,m?pjMetrNum(m.value):null); });
+  d.querySelectorAll('[data-emetrsave]').forEach(b=>b.onclick=()=>{ const m=d.querySelector('[data-emetr="'+b.dataset.emetrsave+'"]'); pjAsBuiltMetragem(iv,m?pjMetrNum(m.value):null); });
   d.querySelectorAll('[data-eremover]').forEach(b=>b.onclick=()=>pjDocRemover(iv,b.dataset.eremover));
   d.querySelectorAll('[data-exadd]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.exadd, it=pjPipeItem(ch);
     if(it&&it.pede_folha){ const s=d.querySelector('[data-efolha="'+ch+'"]'); if(!s||!s.value){ toast('Escolha o tamanho da folha (A0 a A4) antes de anexar'); if(s) s.focus(); return; } }
@@ -5900,13 +5909,21 @@ async function pjEtapaNaoAplica(iv,chave,na){ const it=pjPipeItem(chave)||{};
   if(na&&!confirm('Marcar "'+(it.nome||chave)+'" como não se aplica a esta intervenção?')) return;
   try{ const {error}=await sb.rpc('app_proj_etapa_nao_aplica',{p_kind:iv.kind,p_gid:iv.gid,p_chave:chave,p_nao_aplica:na}); if(error) throw error;
     toast(na?'Marcado como não se aplica':'Voltou a se aplicar'); await pjPipeRefresh(iv); }catch(e){ toast('Erro: '+(e.message||e)); } }
-async function pjEtapaAnexar(iv,chave,file,folha){ if(!iv||!file) return;
+// metragem (m): aceita "1.234,56" / "194,85" / "194.85" → número; exibe em pt-BR
+function pjMetrNum(v){ let s=String(v==null?'':v).trim().replace(/\s|m$/gi,''); if(!s) return null; if(s.includes(',')) s=s.replace(/\./g,'').replace(',','.');
+  const n=+s; return isFinite(n)&&n>0?Math.round(n*100)/100:null; }
+function pjMetrFmt(v){ const n=+v; return isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:2}):String(v||''); }
+async function pjAsBuiltMetragem(iv,m){ if(!iv) return; if(!m){ toast('Informe a metragem do as built (m)'); return; }
+  try{ const {error}=await sb.rpc('app_proj_asbuilt_metragem',{p_kind:iv.kind,p_gid:iv.gid,p_metragem:String(m)}); if(error) throw error;
+    toast('Metragem salva'); await pjPipeRefresh(iv); }catch(e){ toast('Erro: '+(e.message||e)); } }
+async function pjEtapaAnexar(iv,chave,file,folha,metr){ if(!iv||!file) return;
+  if(chave==='as_built'&&!metr){ toast('Informe a metragem do as built (m) antes de anexar'); return; }
   if(file.type&&file.type!=='application/pdf'){ toast('Envie um arquivo PDF'); return; }
   if(folha){ const q=await pjFolhaConfere(file,folha); if(q&&!confirm(q)){ toast('Anexo cancelado — confira a folha'); return; } }
   toast('Enviando documento…');
   const path='projetos/'+iv.kind+'/'+iv.gid+'/'+chave+'_'+crypto.randomUUID()+'.pdf';
   try{ const up=await sb.storage.from('fotos-campo').upload(path,file,{contentType:'application/pdf',upsert:true}); if(up.error) throw up.error;
-    const {data,error}=await sb.rpc('app_proj_etapa_enviar',{p_kind:iv.kind,p_gid:iv.gid,p_chave:chave,p_valor:null,p_folha:folha||null,p_nome:file.name,p_path:path}); if(error) throw error;
+    const {data,error}=await sb.rpc('app_proj_etapa_enviar',{p_kind:iv.kind,p_gid:iv.gid,p_chave:chave,p_valor:chave==='as_built'?String(metr):null,p_folha:folha||null,p_nome:file.name,p_path:path}); if(error) throw error;
     const old=data&&data.old_path; if(old){ try{ await sb.storage.from('fotos-campo').remove([old]); }catch(_){} }   // apaga o arquivo anterior
     toast('Documento anexado'); await pjPipeRefresh(iv);
   }catch(e){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} toast('Erro ao anexar: '+(e.message||e)); }
@@ -6004,7 +6021,7 @@ function pjRenderCfg(keep){
     ? `<div class="pjlockcard lib"><div class="ico">🔓</div><div class="tx"><b>Liberada</b> <span class="pjpill ${sc}">${sl}</span><span>Configuração congelada. Reabra só se precisar mudar etapas, escopo ou quantidades — o que já foi feito fica guardado.</span></div>${eng?'<button class="btn ghost" id="pjUnlock">Reabrir configuração</button>':''}</div>`
     : `<div class="pjlockcard cfg"><div class="ico">🔒</div><div class="tx"><b>Em configuração</b><span>${(falta.length&&!pp.legado)?'Para liberar, anexe (com o tamanho da folha): <b>'+falta.join(', ')+'</b>':'Pronta para liberar — os documentos de projeto vão para a aprovação da Qualidade.'}</span></div>${eng?`<button class="btn" id="pjLock" ${(falta.length&&!pp.legado)?'disabled':''}>Liberar</button>`:''}</div>`;
   $('#pjCfg').innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
-   <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons} · ${iv.resp}</p>${pjEndHtml(iv)}
+   <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons}${iv.resp&&iv.resp!=='—'?' · '+iv.resp:''}</p>${pjEndHtml(iv)}
    ${pjSpecs(iv)}
    <div class="pjchips">${pjAtorChips(iv)}${pp.legado?'<span class="pjtag off">legado</span>':''}</div>
    ${lockCard}
@@ -6422,7 +6439,7 @@ async function pjRel(id){
     const gp=pjPct(g.node);
     return `<div class="pjadvg"><div class="h"><span>${g.atividade}</span><span class="pjnp ${gp>100?'ov':(gp>=100?'dn':'')}" style="width:auto">${gp}%</span></div>${subs}</div>`;
   }).join(''):'<div class="pjadvg"><div class="pjhint" style="margin:0">Nenhum avanço lançado nesta intervenção ainda.</div></div>';
-  $('#pjRel').innerHTML=`<div class="pjreltop"><div class="k">Relatório consolidado da intervenção</div><h2>${iv.local}</h2><div class="s">${iv.cod} · ${t.n} · ${iv.cons} · ${iv.resp}</div><div class="s">início ${iv.ini}${iv.fim?` · concluído ${iv.fim}`:' · em andamento'}</div></div>
+  $('#pjRel').innerHTML=`<div class="pjreltop"><div class="k">Relatório consolidado da intervenção</div><h2>${iv.local}</h2><div class="s">${iv.cod} · ${t.n} · ${iv.cons}${iv.resp&&iv.resp!=='—'?' · '+iv.resp:''}</div><div class="s">início ${iv.ini}${iv.fim?` · concluído ${iv.fim}`:' · em andamento'}</div></div>
    <div class="sec">Etapas e aprovações</div>
    <div><span class="pjpill ${(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[1]}">${(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[0]}</span> <span class="pjchips" style="display:inline-flex">${pjAtorChips(iv)}</span></div>
    ${pjRelEtapasHtml()}
@@ -6436,7 +6453,7 @@ async function pjRel(id){
    <p class="pjhint" style="margin:2px 0 9px">Só atividades <b>com lançamento</b>. Cada subatividade abre por avanço (ordem de envio), com observação e fotos.</p>
    ${advHtml}
    <div class="sec">Relatório consolidado (PDF)</div>
-   <p class="pjhint" style="margin:2px 0 9px">Documento único: capa + etapas e aprovações + progresso + avanços com fotos + os documentos das etapas. <b>Documentos ainda não anexados entram com nota explicativa.</b></p>
+   <p class="pjhint" style="margin:2px 0 9px">Documento para a COPASA: dados + etapas (sumário) + progresso + avanços com fotos + documentos anexados. Sem aprovações internas; o que não foi anexado não aparece.</p>
    <button class="btn" id="pjRelPdfBtn">Gerar PDF consolidado</button>`;
   const rr=$('#pjRel');
   rr.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{ try{ window.open(SBASE+b.dataset.open,'_blank'); }catch(e){} });
@@ -6541,14 +6558,17 @@ async function pjRelPdf(iv){ if(!iv)return;
   let ov=document.getElementById('relatorio'); if(!ov){ ov=document.createElement('div'); ov.id='relatorio'; document.body.appendChild(ov); }
   pjFolhaCss(); pjRelPranchas=[];
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
-  ov.style.display='block';
-  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; };
+  ov.style.display='block'; document.body.classList.add('pjRelImp');
+  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); };
   const pb=document.getElementById('relPrint'); if(pb) pb.onclick=()=>window.print();
   try{ await pjRelRenderAnexos(iv); }catch(e){ const bx=document.getElementById('relAnexos'); if(bx) bx.innerHTML='<p class="relPend">Falha ao preparar anexos: '+((e&&e.message)||e)+'</p>'; }
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
   if(pb) pb.disabled=false;
 }
 // pranchas com folha (A0–A4): cada página num @page nomeado do tamanho da folha, sem margem, no fim do documento (#relFolhas)
+// IMPRESSÃO (2026-12-10): o Chrome só aplica @page nomeado/quebra de página a elementos no FLUXO NORMAL — com o #relatorio
+// position:absolute (REL_CSS) tudo saía em A4 e a prancha era fatiada. body.pjRelImp (só no PDF consolidado) esconde o resto
+// do app com display:none e põe o #relatorio em position:static. Conferido com --print-to-pdf: A0/A1/A2/A3/A4 na folha certa.
 let pjRelPranchas=[];   // [doc] → [{src,W,H,nm}] (para o "Imprimir prancha")
 function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const st=document.createElement('style'); st.id='pjFolhaCss';
   st.textContent=Object.entries(PJ_FOLHA_MM).map(([f,[a,b]])=>`@page pjf_${f}_P{size:${a}mm ${b}mm;margin:0}\n@page pjf_${f}_L{size:${b}mm ${a}mm;margin:0}`).join('\n')+`
@@ -6558,7 +6578,8 @@ function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const s
 .relFolha{background:#fff;break-before:page;page-break-before:always;overflow:hidden}
 .relFolha img{width:100%;height:100%;object-fit:contain;display:block}
 @media screen{.relFolha{width:100%!important;height:auto!important;aspect-ratio:var(--ar);margin:6px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
-@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}}`;
+@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}
+body.pjRelImp>*:not(#relatorio){display:none!important}body.pjRelImp{visibility:visible!important}body.pjRelImp #relatorio{position:static!important}}`;
   document.head.appendChild(st); }
 // plano B: imprime só a prancha numa janela própria (1 folha por página) — se o "Salvar PDF" não mantiver folhas de tamanhos diferentes
 function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window.open('','_blank'); if(!w){ toast('Libere as janelas pop-up para imprimir a prancha'); return; }
@@ -6569,14 +6590,14 @@ function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window
 // renderiza os anexos (PDFs das etapas de documento do pipeline) como páginas de imagem ao FINAL do relatório → sai mesclado num único PDF no "Salvar PDF"
 async function pjRelRenderAnexos(iv){
   const box=document.getElementById('relAnexos'); if(!box) return;
-  const docs=pjPipeDocs().flatMap(it=>{ const t=pjDocsTodos(it.chave); return t.map((doc,i)=>({dc:{t:it.chave,n:it.nome+(t.length>1?' ('+(i+1)+'/'+t.length+')':'')},doc})); });
-  if(!docs.length){ box.innerHTML='<p class="relPend">Nenhum documento anexado para incluir ao final. Anexe nas Etapas da intervenção antes da emissão.</p>'; return; }
+  const docs=pjRelAnexos().flatMap(a=>a.docs.map((doc,i)=>({dc:{t:a.it.chave,n:a.n+' — '+a.it.nome+(a.docs.length>1?' ('+(i+1)+'/'+a.docs.length+')':'')},doc})));
+  if(!docs.length){ box.innerHTML=''; return; }
   box.innerHTML='<p class="relPend" id="relAnexProg">⏳ Renderizando anexos (0/'+docs.length+')… aguarde antes de salvar o PDF.</p>';
   const prog=document.getElementById('relAnexProg'), fbox=document.getElementById('relFolhas');
   let lib=null; try{ lib=await pjLoadPdfJs(); }catch(e){ lib=null; }
   let done=0;
   for(const {dc,doc} of docs){
-    let seg='<div class="relSec" style="break-before:page;page-break-before:always"><span class="relNum">📎</span> Anexo — '+dc.n+'</div>'+(doc.nome?'<div style="font-size:11px;color:#777;margin:4px 0 8px">'+doc.nome+'</div>':'');
+    let seg='<div class="relSec" style="break-before:page;page-break-before:always"><span class="relNum">📎</span> Anexo '+dc.n+'</div>'+(doc.nome?'<div style="font-size:11px;color:#777;margin:4px 0 8px">'+doc.nome+'</div>':'');
     const url=fotoURL(doc.path), isPdf=/\.pdf(\?|$)/i.test(doc.path||'');
     try{
       if(isPdf && lib && fbox && PJ_FOLHA_MM[doc.folha]){
@@ -6591,7 +6612,7 @@ async function pjRelRenderAnexos(iv){
         }
         const ix=pjRelPranchas.push(imgs)-1;
         seg+='<p class="relPend">📐 '+imgs.length+' prancha(s) no fim deste documento, cada uma em folha <b>'+doc.folha+'</b> (escala da folha).</p>';
-        fbox.insertAdjacentHTML('beforeend','<div class="relFolhaCab">📐 '+dc.n+' · folha '+doc.folha+' · '+imgs.length+' pág.<button type="button" data-relprancha="'+ix+'">Imprimir prancha</button></div>'
+        fbox.insertAdjacentHTML('beforeend','<div class="relFolhaCab">📐 Anexo '+dc.n+' · folha '+doc.folha+' · '+imgs.length+' pág.<button type="button" data-relprancha="'+ix+'">Imprimir prancha</button></div>'
           +imgs.map(i=>'<div class="relFolha" style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm;--ar:'+i.W+'/'+i.H+'"><img src="'+i.src+'" alt=""></div>').join(''));
       } else if(isPdf && lib){
         const pdf=await lib.getDocument(url).promise;
@@ -6613,31 +6634,51 @@ async function pjRelRenderAnexos(iv){
   }
   if(prog) prog.remove();
 }
-// HTML do documento (usa REL_CSS). Anexo ainda não anexado entra com nota explicativa (.relPend)
-function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(pjIvPct(iv)), osIt=pjPipeItem('os_sigos'), stl=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[0];
+// Relatório consolidado = documento de comprovação para a COPASA (2026-12-10): sem aprovações internas (Qualidade), sem o
+// Relatório de Qualidade da Pavimentação, sem DMC, ramais e responsável. Entram só os itens de PJ_REL_DOCS que existem
+// (documento anexado / OS preenchida); o que não existe é OCULTO (nada de "pendente"). "1.1 Etapas" = sumário do relatório.
+const PJ_REL_DOCS=['executivo','mapeamento','plano_furo','alvara','lib_gasmig','os_sigos','rel_furo','rel_solda','rel_estanq','as_built'];
+function pjRelItens(){ const its=(pjPipeCur&&pjPipeCur.itens)||[];
+  return PJ_REL_DOCS.map(ch=>its.find(x=>x.chave===ch)).filter(it=>it&&it.ativo&&(it.natureza==='os'?!!it.valor:(it.natureza==='doc'&&pjDocsTodos(it.chave).length>0))); }
+// anexos na ordem do sumário: [{it, n (nº do anexo), docs:[...]}]
+function pjRelAnexos(){ let n=0; return pjRelItens().filter(it=>it.natureza==='doc').map(it=>({it,n:++n,docs:pjDocsTodos(it.chave)})); }
+function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(pjIvPct(iv)), osIt=pjPipeItem('os_sigos'), abIt=pjPipeItem('as_built');
+  const mProj=iv.ext!=null&&iv.ext!==''?+iv.ext:null, mAb=abIt&&abIt.valor&&pjDocsTodos('as_built').length?+abIt.valor:null, fm=v=>pjMetrFmt(v)+' m';
+  const itens=pjRelItens(), anex=pjRelAnexos(), anexDe=ch=>(anex.find(a=>a.it.chave===ch)||{}).n;
   let h='<div class="relTop"><div><h1>Relatório consolidado da intervenção</h1><div class="sub">'+(iv.local||'')+'</div></div><div class="relBadge">'+p+'% execução</div></div><div class="relBody">';
   h+='<div class="relSec"><span class="relNum">1</span> Dados da intervenção</div>';
-  h+='<div class="relGrid">'+relField('Código',iv.cod)+relField('Tipo',t.n)+relField('OS SIGOS',(osIt&&osIt.valor)||'—')+relField('Consórcio',iv.cons)+relField('Responsável',iv.resp)+relField('Situação',stl)+(iv.ext?relField('Extensão',(+iv.ext).toLocaleString('pt-BR')+' m'):'')+(iv.dn?relField('DN',iv.dn):'')+(iv.dmc?relField('DMC',iv.dmc):'')+relField('Execução',p+'%')+(iv.ram&&iv.ram.total?relField('Ramais (à parte)',iv.ram.feitos+' de '+iv.ram.total+' · '+iv.ram.pct+'%'):'')+'</div>';
-  h+='<div class="relSec"><span class="relNum">1.1</span> Etapas e aprovações</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+((pjPipeCur&&pjPipeCur.itens)||[]).filter(x=>x.ativo).map(it=>{ const [sit]=pjEtapaSit(it), u=pjRelUltAval(it.chave);
-    return '<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:90px">'+PJ_FASE_N[it.fase]+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+it.nome+'</b>'+(it.valor&&it.natureza!=='link'?' · '+it.valor:'')+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee;white-space:nowrap">'+sit+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555">'+(u?relFmtData(u.em)+(u.por?' · '+u.por:'')+(u.comentario?' · "'+u.comentario+'"':''):'')+'</td></tr>'; }).join('')+'</table>';
+  // cabeçalho: metragem do projeto × metragem do as built (a do as built é a final e oficial)
+  let dif='';
+  if(mProj&&mAb){ const d=Math.round((mAb-mProj)*100)/100; dif=(d>0?'+':'')+pjMetrFmt(d)+' m ('+(d>0?'+':'')+(Math.round(d/mProj*1000)/10).toLocaleString('pt-BR')+'%)'; }
+  h+='<div class="relGrid">'+relField('Código',iv.cod)+relField('Tipo',t.n)+relField('OS SIGOS',(osIt&&osIt.valor)||'—')+relField('Consórcio',iv.cons)
+    +(mProj?relField('Metragem do projeto',fm(mProj)):'')+((mProj||mAb)?relField('Metragem do as built',mAb?fm(mAb):'—'):'')+(dif?relField('Diferença (as built − projeto)',dif):'')
+    +(iv.dn?relField('DN',iv.dn):'')+relField('Execução',p+'%')+'</div>';
+  // 1.1 Etapas = sumário de tudo o que o relatório contém
+  const linha=(num,nome,onde)=>'<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:44px">'+num+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+nome+'</b></td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555;white-space:nowrap">'+onde+'</td></tr>';
+  h+='<div class="relSec"><span class="relNum">1.1</span> Etapas</div>';
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Progresso por atividade','neste documento')
+    +linha('3','Avanços por atividade · subatividade','neste documento')+(itens.length?linha('4','Documentos','neste documento'):'')
+    +itens.map((it,k)=>linha('4.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):('Anexo '+anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
   h+='<div class="relSec"><span class="relNum">2</span> Progresso por atividade</div>';
-  const acts=iv.arv.filter(n=>n.ativo!==false&&n.k!=='reg').map(n=>({n:n.n,p:pjPct(n)}));   // OS SIGOS (reg) não é atividade de avanço
+  const acts=iv.arv.filter(n=>n.ativo!==false&&n.k!=='reg'&&n.k!=='doc').map(n=>({n:n.n,p:pjPct(n)}));   // OS SIGOS (reg) e documentos não são atividade de avanço
   h+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">'+acts.map(a=>{const w=Math.max(0,Math.min(a.p||0,100));return '<tr><td style="padding:5px 6px;border-bottom:1px solid #eee">'+a.n+'</td><td style="width:150px;border-bottom:1px solid #eee"><div style="background:#eef2f7;border-radius:5px;height:10px"><div style="background:#0a7d5e;height:100%;border-radius:5px;width:'+w+'%"></div></div></td><td style="width:48px;text-align:right;padding:5px 6px;border-bottom:1px solid #eee;font-weight:700">'+a.p+'%</td></tr>';}).join('')+'</table>';
   h+='<div class="relSec"><span class="relNum">3</span> Avanços por atividade · subatividade</div>';
   const grupos=pjRelGrupos(iv);
-  if(!grupos.length) h+='<div class="relPend">Nenhum avanço lançado nesta intervenção ainda.</div>';
+  if(!grupos.length) h+='<div class="relPend">Nenhum avanço lançado nesta intervenção.</div>';
   else grupos.forEach(g=>{ h+='<div style="margin-top:12px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+g.atividade+' <span style="color:#777;font-weight:400">· '+pjPct(g.node)+'%</span></div>';
     g.subs.forEach(s=>{ if(s.sub!==g.atividade) h+='<div style="font-weight:600;font-size:12px;margin-top:7px;color:#111">'+s.sub+(s.isM?' · '+s.node.exec+'/'+s.node.meta+' '+s.un:'')+'</div>';
       s.avs.forEach(e=>{ const quem=e.autor_nome||e.equipe||'—', eq=(e.autor_nome&&e.equipe)?(' · '+e.equipe):''; h+='<div style="font-size:11.5px;margin:7px 0 0;color:#333"><b>'+relFmtData(e.ts)+'</b> · +'+e.valor+(e.unidade==='m'?' m':'%')+' · <span style="color:#555">👤 '+quem+eq+'</span>'+(e.obs?'<div style="color:#444;font-style:italic;margin-top:1px">"'+e.obs+'"</div>':'')+'</div>'+relFotos((e.fotos||[]).map((pp,i)=>['Foto '+(i+1),pp])); });
     }); });
-  h+='<div class="relSec"><span class="relNum">4</span> Documentos e anexos</div>';
-  pjPipeDocs().forEach(it=>{ const doc=pjDocsCur[it.chave];
-    if(doc) h+='<div style="font-size:12px;margin-top:7px">📄 <b>'+it.nome+'</b> — <span style="color:#0a7d5e;font-weight:700">'+pjEtapaSit(it)[0]+'</span> <span style="color:#777">('+pjDocsTodos(it.chave).map(x=>(x.nome||(x.path||'').split('/').pop()||'documento')+(x.folha?' · folha '+x.folha:'')).join('; ')+')</span></div>';
-    else h+='<div style="margin-top:7px"><div style="font-size:12px">📄 <b>'+it.nome+'</b></div><div class="relPend">Ainda não anexado — pendente nas Etapas da intervenção. Deve ser anexado antes da emissão final.</div></div>';
-  });
-  h+='<p class="relPend" style="margin-top:12px">Os anexos (PDF/imagem) são incluídos <b>na íntegra ao final deste documento</b>, cada um começando em nova página.</p>';
-  h+='<div id="relAnexos"><p class="relPend">⏳ Preparando anexos…</p></div>';
+  if(itens.length){
+    h+='<div class="relSec"><span class="relNum">4</span> Documentos</div>';
+    itens.forEach((it,k)=>{
+      if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
+      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — Anexo '+anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')
+        +' <span style="color:#777">('+pjDocsTodos(it.chave).map(x=>(x.nome||(x.path||'').split('/').pop()||'documento')+(x.folha?' · folha '+x.folha:'')).join('; ')+')</span></div>';
+    });
+    if(anex.length) h+='<p class="relPend" style="margin-top:12px">Os anexos são incluídos <b>na íntegra ao final deste documento</b>, cada um começando em nova página.</p>';
+  }
+  h+='<div id="relAnexos">'+(anex.length?'<p class="relPend">⏳ Preparando anexos…</p>':'')+'</div>';
   h+='</div><div class="relFoot"><span>AcquaHub · relatório consolidado · '+(iv.cod||'')+'</span><span>'+relFmtData(new Date().toISOString())+'</span></div>';
   return h;
 }
