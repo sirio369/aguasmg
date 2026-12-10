@@ -6078,3 +6078,9 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - 2026-12-09 (sw v578): Validação gestor avisa (faixa amarela) quem está ativo no app mas ainda não está no Kairos — recém-contratado; o app não inventa ponto. RPC `app_rh_sem_kairos` em `docs/migracao_rh_sem_kairos.sql` (SQL já aplicado em produção em 09/12; sem ela a faixa simplesmente não aparece).
 
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
+
+### Abas ocultas no Power BI: só administrador (2026-12-10, sw v587)
+
+- Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
+- A restrição é só na tela: as funções do banco continuam entregando os dados a quem tem acesso ao BI.
+- Faltam trazer: Produção (Visão Geral, Plano Semanal e Mensal, Performance), Custos (6 abas) e a Visão Geral do QSMS.

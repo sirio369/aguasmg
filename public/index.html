@@ -12356,8 +12356,8 @@ async function prdcEnviar(it,tipo){
   }
 }
 // ----- modelo (as tabelas e consultas M do Power BI) -----
-const PRD_ABAS=[['pmeta','Produção × Meta'],['pm','Detalhe por Atividade'],['or','Orçado × Realizado'],['fat','Faturamento'],['fd','Faturamento Diário'],['rd','Realizado Diário dos Serviços'],['os','Base de O.S.']];
-const PRD_FILT={os:['cat','cons','mes','pasta','st'],rd:['per','cons','acao'],pm:['acao','cons','imes'],pmeta:['acao','cons'],or:['ano','acao','cons'],fat:['cons','item'],fd:['per','cons','item']};
+const PRD_ABAS=[['pmeta','Produção × Meta'],['pm','Detalhe por Atividade'],['or','Orçado × Realizado'],['fat','Faturamento'],['fd','Faturamento Diário'],['rd','Realizado Diário dos Serviços'],['os','Base de O.S.'],['conf','Conferências e premissas']];
+const PRD_FILT={os:['cat','cons','mes','pasta','st'],rd:['per','cons','acao'],pm:['acao','cons','imes'],pmeta:['acao','cons'],conf:[],or:['ano','acao','cons'],fat:['cons','item'],fd:['per','cons','item']};
 const PRD_FL={cat:'Categoria',cons:'Consórcio',mes:'Mês',pasta:'Pasta de origem',st:'Status',per:'Período de medição',acao:'Serviço',imes:'Mês',item:'Item do TR',ano:'Ano'};
 let PRD_R=null, prd={aba:'pmeta',f:{cat:'',cons:'',mes:'',pasta:'',st:'',per:'Período atual',acao:'',imes:'',item:'',ano:''},exp:{}};
 const prdAdd=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
@@ -12431,7 +12431,13 @@ function prdPrep(d){
   Object.values(itr).forEach(it=>{ const qm=meses.map(m=>QM[k3(it.c,it.i,m)]||0), qa0=meses.map(m=>QA[k3(it.c,it.i,m)]||0), qr=meses.map(m=>QR[k3(it.c,it.i,m)]||0);
     const qa=meses.map((m,j)=>m<mesCorte?qr[j]:qa0[j]), mm=gatF(qm,it.gat,it.teto), mr=gatF(qr,it.gat,it.teto), ma=gatF(qa,it.gat,it.teto), p=it.preco, x=v=>p==null?null:v*p;
     meses.forEach((m,j)=>FM.push({c:it.c,i:it.i,m,qm:qm[j],qr:qr[j],vpm:x(mm[j]),vp:x(qr[j]),vfr:x(mr[j]),vpa:x(ma[j])})); });
-  return {R,RG,ct,itr,ai,acoes,acaoDe,cod,cal,util,MM,MD,FDr,FDm,FM,FAT,dMes,mesCorte,corte,pers,hoje:d.hoje,sigos_em:d.sigos_em,cargas:d.cargas||[]};
+  // fConferenciaMetaTR: soma dos meses da planilha × fator pago contra o escopo mínimo do TR, por item
+  const CF={}; esc.forEach(r=>{ const c=ctNome[r.consorcio]; if(!c) return; const a=acaoId(r.acoes), tot=Object.values(r.meses||{}).reduce((s,v)=>s+(+v||0),0);
+    ai.filter(k=>k.c===c&&k.a===a).forEach(k=>{ const x=CF[c+'|'+k.i]||(CF[c+'|'+k.i]={c,i:k.i,meta:null}); if(k.f!=null) x.meta=(x.meta||0)+tot*k.f; }); });
+  const conf=Object.values(CF).map(x=>{ const teto=(itr[x.c+'|'+x.i]||{}).teto, dif=(x.meta==null||teto==null)?null:x.meta-teto;
+    return {cons:(ct.find(z=>z.id===x.c)||{}).nome,i:x.i,meta:x.meta,teto:teto==null?null:teto,dif,sit:dif==null?null:Math.abs(dif)<=1?'Confere':dif>0?'Meta acima do TR (previsão limitada ao teto)':'Meta abaixo do TR'}; })
+    .sort((a,b)=>String(a.cons).localeCompare(String(b.cons),'pt-BR')||String(a.i).localeCompare(String(b.i),'pt-BR'));
+  return {conf,R,RG,ct,itr,ai,acoes,acaoDe,cod,cal,util,MM,MD,FDr,FDm,FM,FAT,dMes,mesCorte,corte,pers,hoje:d.hoje,sigos_em:d.sigos_em,cargas:d.cargas||[]};
 }
 // ----- medidas -----
 const prdSum=(a,f)=>{ let s=null; for(const x of a){ const v=f(x); if(v!=null) s=(s||0)+v; } return s; };
@@ -12691,9 +12697,16 @@ function prdPagFD(){ const r=PRD_R, f=prd.f, c=r.corte, okC=x=>!f.cons||x.c===f.
   h+=spbBox('Quais itens do TR puxam (ou seguram) o faturamento do período?',prdTab([['Item'],['Produzido (R$)',1],['Meta até o corte (R$)',1],['Atingimento',1],['Meta do período (R$)',1],['Situação gatilho']],
     IL.map(x=>il(x)).concat([il({n:'Total',p:prod,mc:metaC,at:prdDiv(prod,metaC),m:meta,s:sitI(its.map(x=>x[0]))},1)])));
   return h; }
-const PRD_PAG={os:prdPagOS,rd:prdPagRD,pm:prdPagPM,pmeta:prdPagPMeta,or:prdPagOR,fat:prdPagFat,fd:prdPagFD};
+// Conferências e premissas (aba oculta no Power BI: só administrador)
+function prdPagConf(){ const r=PRD_R, n=v=>v==null?'':(Math.round(v*100)/100||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
+  const L=r.conf.map(x=>'<tr>'+prdTd(segH(x.cons))+prdTd(segH(x.i))+prdTd(n(x.meta),1)+prdTd(n(x.teto),1)+prdTd(n(x.dif),1)+prdTd(x.sit,0,x.sit==null?null:x.sit==='Confere'?PRD_VERDE:PRD_AMB)+'</tr>');
+  return '<p class="sub" style="margin:0 0 8px">META: planilha Produção - Reformulado (aba Escopo ÷ dias úteis da aba Calendario). Mês fechado que não bateu a meta soma o déficit na meta do mês seguinte (só déficit acumula). REALIZADO: só O.S. executadas, mais o avanço de redes e a pesquisa de vazamento. Para atualizar: suba as planilhas em Carga dos BIs › Produção; as O.S. vêm das cargas do SIGOS no AcquaHub.</p>'
+    +spbBox('Meta da planilha × escopo mínimo do TR',prdTab([['Consórcio'],['Item do TR'],['Meta total do escopo',1],['Escopo mínimo (TR)',1],['Diferença',1],['Situação']],L))
+    +spbBox('Atualização',prdTab([['SIGOS carregado em'],['Data de corte'],['Mês de fechamento'],['O.S. distintas',1]],['<tr>'+prdTd(spbDH(r.sigos_em))+prdTd(spbDia(r.corte))+prdTd(spbDia(r.mesCorte))+prdTd(prdF0(r.R.filter(x=>x.o==='SIGOS').length),1)+'</tr>'])); }
+const PRD_PAG={conf:prdPagConf,os:prdPagOS,rd:prdPagRD,pm:prdPagPM,pmeta:prdPagPMeta,or:prdPagOR,fat:prdPagFat,fd:prdPagFD};
 function prdNav(){ const n=$('#prdNav'); if(!n) return;
-  n.innerHTML=PRD_ABAS.map(([k,l])=>`<button type="button" data-prda="${k}" class="${k===prd.aba?'sel':''}">${l}</button>`).join('');
+  const vis=abasVis(PRD_ABAS,['conf']); if(!vis.some(([k])=>k===prd.aba)) prd.aba=vis[0][0];
+  n.innerHTML=vis.map(([k,l])=>`<button type="button" data-prda="${k}" class="${k===prd.aba?'sel':''}">${l}</button>`).join('');
   n.querySelectorAll('[data-prda]').forEach(b=>b.onclick=()=>{ prd.aba=b.dataset.prda; prdNav(); prdFiltros(); prdRender(); }); }
 function prdFiltros(){ const box=$('#prdFil'), r=PRD_R; if(!box||!r) return; const need=PRD_FILT[prd.aba]||[], f=prd.f; let h='';
   const U=a=>[...new Set(a.filter(v=>v!=null&&v!==''))].sort((x,y)=>String(x).localeCompare(String(y),'pt-BR'));
@@ -12719,6 +12732,7 @@ async function prdInit(){
   await prmCarregar();
   spbCss(); sbCss(); if(!document.getElementById('prdcss')){ const st=document.createElement('style'); st.id='prdcss';
     st.textContent=document.getElementById('sbcss').textContent.split('\n').filter(l=>/^\s*#sst_bi/.test(l)).join('\n').replace(/#sst_bi/g,'#prod_bi')+'\n#prod_bi h1{margin-bottom:2px} #prod_bi>.sub{margin:0 0 12px}\n@media(min-width:860px){#app.wrap:has(#prod_bi:not(.hidden)){max-width:none;padding:0 24px} #app main#prod_bi{max-width:none}}'; document.head.appendChild(st); }
+  await supGetMe();
   const a=await prdAcesso(true);
   if(!(a&&a.ver)){ toast('Acesso restrito'); irPara('home'); return; }
   $('#prdAcessoBtn').classList.toggle('hidden',!a.admin);
