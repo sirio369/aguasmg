@@ -2918,6 +2918,16 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     a 1,5 mm do topo (cabe na margem de 10 mm; longe do carimbo, embaixo à direita): "Anexo N — etapas · folha A1 · pág. 1/3",
     letra por folha (`PJ_TARJA_PT`: A0 16 pt … A4 8 pt), texto selecionável no PDF. "Imprimir prancha" também leva a tarja.
     Conferido com `--print-to-pdf` rodando o `pjRelRenderAnexos` real (pdf.js simulado).
+  - **Cabeçalho com mapa + fotos por atividade + nome do arquivo (2026-12-10, sw v594):** no PDF consolidado, o bloco 1 traz
+    os dados **em lista à esquerda** (Código, Tipo, OS SIGOS, Consórcio, Endereço, metragem do projeto e do as built, DN — **sem a
+    diferença** as built − projeto) e **o mapa da intervenção à direita** (`#relMapa`, `pjRelMapa`: mesmo desenho do mapa do
+    detalhe — traçado na cor do status + I/F, ou o ponto —, sem controles, **320×240 px fixos** p/ não deslocar na impressão; o
+    botão Imprimir espera os blocos do mapa carregarem, até 8 s). O **relatório fotográfico** perdeu as datas: fotos **separadas
+    por atividade**, cada uma em ordem cronológica e as atividades na ordem em que começaram (legenda = subatividade). O **nome
+    do PDF salvo = nº da OS SIGOS** (`document.title` trocado ao abrir o relatório e restaurado ao fechar; sem OS → código).
+    **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
+    seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
+    **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
   - **Sem % de execução (2026-12-10, sw v593, só front):** o PDF consolidado não mostra mais o % de execução: saiu o campo da seção 1 (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN) e o selo "N% execução" do topo (o `.relBadge` fica vazio e escondido só como âncora do logo do `relComLogo`).
   - **Relatório fotográfico por dia (2026-12-10, sw v590, só front):** o PDF consolidado não tem mais "Progresso por atividade" nem
     "Avanços por atividade · subatividade" (quantitativos, %, autor, obs). No lugar, a seção **2 Relatório fotográfico**: as fotos dos
