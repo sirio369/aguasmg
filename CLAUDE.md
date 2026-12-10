@@ -717,6 +717,9 @@ tabela `sup_acesso_area` + RPCs `app_sup_area_listar`/`_set` + `ME.sup_areas`; f
    **Voltar** é sempre `<button class="bk">‹ Nome da tela de destino</button>` (o mesmo nome do `h1`/card de lá),
    nunca "‹ Voltar" nem botão largo `btn ghost`; destino dinâmico → rótulo dinâmico (ex.: `#ocBack`, `_supAreaGateBackLbl`).
    Página separada (perdas/orçamento) volta com `‹ AcquaHub`, sem ícone.
+   **Filtros e campos sem contorno azul (2026-12-10, sw v584):** `input/select/textarea:focus` (e `.msdd-btn`) =
+   `outline:none` + borda cinza (`--mut`), regra única no topo do CSS (também em perdas/orçamento). Não recoloque
+   `outline` em `select`/`input` por tela; contorno de destaque fica só para estado selecionado e foco de botão.
 
 1. **Nunca commite direto no `main`.** Trabalhe em branch, abra PR (o `main` deploya sozinho).
 2. **Subiu mudança em `index.html`/`sw.js`? Incremente `coleta-vN` no `sw.js`** (e `CAD_VER` se mexeu
