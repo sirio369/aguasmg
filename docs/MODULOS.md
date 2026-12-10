@@ -2904,6 +2904,14 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   - **Relatório de Solda "Não se aplica" (`docs/migracao_proj_solda_nao_aplica.sql`):** trecho HDD sem solda → Obras marca o Relatório
     de Solda (fase 5) como "não se aplica" (só pendente, desfazível), como os itens da pré-obra. `app_proj_etapa_nao_aplica` aceita
     fase 3 doc/link **ou** `rel_solda`; no front a lista `PJ_NA_FASE5`. Conta como feito; no PDF consolidado some (sem anexo).
+  - **PDFs repetidos (2026-12-10, sw v588, `docs/migracao_proj_docs_hash.sql`):** o mesmo arquivo anexado em mais de uma etapa
+    (em 10/12: 49 intervenções, 54 cópias — quase tudo Executivo + Plano de furo/Mapeamento) entra **uma vez** no PDF consolidado.
+    Identidade = eTag (MD5) + tamanho do objeto no Storage, via `app_proj_docs_hash(p_kind,p_gid,p_path)` (só autenticado; `docs`
+    = hash de cada anexo, `novo` = hash de um caminho recém-enviado da própria intervenção). `pjRelAnexos` agrupa por hash: 1 anexo
+    por arquivo, com os nomes das etapas juntos ("Anexo 1 — Projeto Executivo · Plano de furo"), a folha de quem a informou, e o
+    sumário/seção 4 apontam cada etapa para o mesmo nº ("mesmo arquivo de …"). Só pega arquivo idêntico (PDF diferente com conteúdo
+    parecido entra duas vezes). **Aviso ao anexar** (`pjDocRepetido`): depois do upload, se o hash bater com o anexo de outra etapa,
+    confirma; cancelar apaga o upload. Não bloqueia (um PDF pode cobrir duas etapas). Sem a RPC, nada muda (sem agrupar, sem aviso).
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que

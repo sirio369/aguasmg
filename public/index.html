@@ -5916,6 +5916,14 @@ function pjMetrFmt(v){ const n=+v; return isFinite(n)?n.toLocaleString('pt-BR',{
 async function pjAsBuiltMetragem(iv,m){ if(!iv) return; if(!m){ toast('Informe a metragem do as built (m)'); return; }
   try{ const {error}=await sb.rpc('app_proj_asbuilt_metragem',{p_kind:iv.kind,p_gid:iv.gid,p_metragem:String(m)}); if(error) throw error;
     toast('Metragem salva'); await pjPipeRefresh(iv); }catch(e){ toast('Erro: '+(e.message||e)); } }
+// aviso de PDF repetido (2026-12-10): depois do upload compara o hash do arquivo novo com os já anexados nas etapas da
+// intervenção (app_proj_docs_hash). Igual → confirma; cancelou → apaga o upload. Sem a RPC segue sem aviso.
+async function pjDocRepetido(iv,path,ignorar){ try{ const {data,error}=await sb.rpc('app_proj_docs_hash',{p_kind:iv.kind,p_gid:iv.gid,p_path:path});
+    if(error||!data||!data.novo) return true;
+    const iguais=[...new Set((data.docs||[]).filter(d=>d.hash===data.novo&&d.path!==path&&!(ignorar&&ignorar(d))).map(d=>(pjPipeItem(d.tipo)||{}).nome||d.tipo))];
+    if(!iguais.length) return true;
+    return confirm('Este PDF é o mesmo arquivo já anexado em: '+iguais.join(', ')+'.\n\nSe ele cobre as duas etapas, pode anexar — no relatório consolidado ele entra uma vez só.\n\nAnexar mesmo assim?');
+  }catch(_){ return true; } }
 async function pjEtapaAnexar(iv,chave,file,folha,metr){ if(!iv||!file) return;
   if(chave==='as_built'&&!metr){ toast('Informe a metragem do as built (m) antes de anexar'); return; }
   if(file.type&&file.type!=='application/pdf'){ toast('Envie um arquivo PDF'); return; }
@@ -5923,6 +5931,8 @@ async function pjEtapaAnexar(iv,chave,file,folha,metr){ if(!iv||!file) return;
   toast('Enviando documento…');
   const path='projetos/'+iv.kind+'/'+iv.gid+'/'+chave+'_'+crypto.randomUUID()+'.pdf';
   try{ const up=await sb.storage.from('fotos-campo').upload(path,file,{contentType:'application/pdf',upsert:true}); if(up.error) throw up.error;
+    // o 1º PDF da própria etapa vai ser substituído — não conta como repetido
+    if(!(await pjDocRepetido(iv,path,d=>d.tipo===chave&&pjDocsCur[chave]&&d.path===pjDocsCur[chave].path))){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} toast('Anexo cancelado'); return; }
     const {data,error}=await sb.rpc('app_proj_etapa_enviar',{p_kind:iv.kind,p_gid:iv.gid,p_chave:chave,p_valor:chave==='as_built'?String(metr):null,p_folha:folha||null,p_nome:file.name,p_path:path}); if(error) throw error;
     const old=data&&data.old_path; if(old){ try{ await sb.storage.from('fotos-campo').remove([old]); }catch(_){} }   // apaga o arquivo anterior
     toast('Documento anexado'); await pjPipeRefresh(iv);
@@ -5937,6 +5947,7 @@ async function pjDocExtraAdd(iv,chave,files,folha){ if(!iv||!files||!files.lengt
     toast('Enviando '+(ok+1)+'/'+pdfs.length+'…');
     const path='projetos/'+iv.kind+'/'+iv.gid+'/'+chave+'_'+crypto.randomUUID()+'.pdf';
     try{ const up=await sb.storage.from('fotos-campo').upload(path,file,{contentType:'application/pdf',upsert:true}); if(up.error) throw up.error;
+      if(!(await pjDocRepetido(iv,path))){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} toast(file.name+': anexo cancelado'); continue; }
       const {error}=await sb.rpc('app_proj_doc_extra_add',{p_kind:iv.kind,p_gid:iv.gid,p_chave:chave,p_nome:file.name,p_path:path,p_folha:folha||null}); if(error) throw error;
       ok++;
     }catch(e){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} toast('Erro ao anexar '+file.name+': '+(e.message||e)); break; }
@@ -6556,7 +6567,7 @@ function pjLoadPdfJs(){ return new Promise((res,rej)=>{ if(window.pdfjsLib){res(
 async function pjRelPdf(iv){ if(!iv)return;
   if(!document.getElementById('relStyle')){ const s=document.createElement('style'); s.id='relStyle'; s.textContent=REL_CSS; document.head.appendChild(s); }
   let ov=document.getElementById('relatorio'); if(!ov){ ov=document.createElement('div'); ov.id='relatorio'; document.body.appendChild(ov); }
-  pjFolhaCss(); pjRelPranchas=[];
+  pjFolhaCss(); pjRelPranchas=[]; await pjRelHashLoad(iv);
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
   ov.style.display='block'; document.body.classList.add('pjRelImp');
   document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); };
@@ -6590,7 +6601,7 @@ function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window
 // renderiza os anexos (PDFs das etapas de documento do pipeline) como páginas de imagem ao FINAL do relatório → sai mesclado num único PDF no "Salvar PDF"
 async function pjRelRenderAnexos(iv){
   const box=document.getElementById('relAnexos'); if(!box) return;
-  const docs=pjRelAnexos().flatMap(a=>a.docs.map((doc,i)=>({dc:{t:a.it.chave,n:a.n+' — '+a.it.nome+(a.docs.length>1?' ('+(i+1)+'/'+a.docs.length+')':'')},doc})));
+  const docs=pjRelAnexos().anex.map(a=>({dc:{n:a.n+' — '+a.nomes.join(' · ')},doc:a.doc}));
   if(!docs.length){ box.innerHTML=''; return; }
   box.innerHTML='<p class="relPend" id="relAnexProg">⏳ Renderizando anexos (0/'+docs.length+')… aguarde antes de salvar o PDF.</p>';
   const prog=document.getElementById('relAnexProg'), fbox=document.getElementById('relFolhas');
@@ -6640,11 +6651,27 @@ async function pjRelRenderAnexos(iv){
 const PJ_REL_DOCS=['executivo','mapeamento','plano_furo','alvara','lib_gasmig','os_sigos','rel_furo','rel_solda','rel_estanq','as_built'];
 function pjRelItens(){ const its=(pjPipeCur&&pjPipeCur.itens)||[];
   return PJ_REL_DOCS.map(ch=>its.find(x=>x.chave===ch)).filter(it=>it&&it.ativo&&(it.natureza==='os'?!!it.valor:(it.natureza==='doc'&&pjDocsTodos(it.chave).length>0))); }
-// anexos na ordem do sumário: [{it, n (nº do anexo), docs:[...]}]
-function pjRelAnexos(){ let n=0; return pjRelItens().filter(it=>it.natureza==='doc').map(it=>({it,n:++n,docs:pjDocsTodos(it.chave)})); }
+// PDFs repetidos (2026-12-10): o mesmo arquivo anexado em mais de uma etapa (ex. Executivo + Plano de furo) entra UMA vez.
+// Identidade = eTag (MD5) + tamanho do Storage (app_proj_docs_hash); sem a RPC cada caminho conta como arquivo distinto.
+let pjRelHash={};
+async function pjRelHashLoad(iv){ pjRelHash={}; try{ const {data,error}=await sb.rpc('app_proj_docs_hash',{p_kind:iv.kind,p_gid:iv.gid});
+  if(!error&&data&&Array.isArray(data.docs)) data.docs.forEach(d=>{ if(d.hash) pjRelHash[d.path]=d.hash; }); }catch(_){} }
+// anexos na ordem do sumário, 1 por ARQUIVO distinto: {anex:[{n, doc, nomes:[etapa…]}], ref:{chave:[nº dos anexos]}}
+function pjRelAnexos(){ const anex=[], porK={}, ref={};
+  pjRelItens().filter(it=>it.natureza==='doc').forEach(it=>{ const ds=pjDocsTodos(it.chave); ref[it.chave]=[];
+    ds.forEach((doc,i)=>{ const k=pjRelHash[doc.path]||doc.path, rot=it.nome+(ds.length>1?' ('+(i+1)+'/'+ds.length+')':''); let a=porK[k];
+      if(!a){ a={n:anex.length+1,doc,nomes:[rot],chs:[it.chave]}; anex.push(a); porK[k]=a; }
+      else { if(!a.chs.includes(it.chave)){ a.nomes.push(rot); a.chs.push(it.chave); } if(!a.doc.folha&&doc.folha) a.doc=doc; }   // vale a folha de quem informou
+      if(!ref[it.chave].includes(a.n)) ref[it.chave].push(a.n); }); });
+  // etapa com vários PDFs que viraram 1 anexo só → sem o "(1/2)" no nome
+  anex.forEach(a=>{ a.nomes=a.nomes.map((x,i)=>ref[a.chs[i]].length===1?x.replace(/ \(\d+\/\d+\)$/,''):x); });
+  return {anex,ref}; }
+const pjRelRefTxt=ns=>(ns&&ns.length>1?'Anexos ':'Anexo ')+((ns||[]).join(', ')||'—');
 function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(pjIvPct(iv)), osIt=pjPipeItem('os_sigos'), abIt=pjPipeItem('as_built');
   const mProj=iv.ext!=null&&iv.ext!==''?+iv.ext:null, mAb=abIt&&abIt.valor&&pjDocsTodos('as_built').length?+abIt.valor:null, fm=v=>pjMetrFmt(v)+' m';
-  const itens=pjRelItens(), anex=pjRelAnexos(), anexDe=ch=>(anex.find(a=>a.it.chave===ch)||{}).n;
+  const itens=pjRelItens(), {anex,ref}=pjRelAnexos(), anexDe=ch=>pjRelRefTxt(ref[ch]);
+  // etapas que compartilham arquivo com esta (p/ "mesmo arquivo de …" na seção 4)
+  const junto=ch=>[...new Set((ref[ch]||[]).flatMap(n=>anex[n-1].nomes))].filter(x=>!x.startsWith((pjPipeItem(ch)||{}).nome||'\u0000'));
   let h='<div class="relTop"><div><h1>Relatório consolidado da intervenção</h1><div class="sub">'+(iv.local||'')+'</div></div><div class="relBadge">'+p+'% execução</div></div><div class="relBody">';
   h+='<div class="relSec"><span class="relNum">1</span> Dados da intervenção</div>';
   // cabeçalho: metragem do projeto × metragem do as built (a do as built é a final e oficial)
@@ -6658,7 +6685,7 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
   h+='<div class="relSec"><span class="relNum">1.1</span> Etapas</div>';
   h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Progresso por atividade','neste documento')
     +linha('3','Avanços por atividade · subatividade','neste documento')+(itens.length?linha('4','Documentos','neste documento'):'')
-    +itens.map((it,k)=>linha('4.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):('Anexo '+anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
+    +itens.map((it,k)=>linha('4.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
   h+='<div class="relSec"><span class="relNum">2</span> Progresso por atividade</div>';
   const acts=iv.arv.filter(n=>n.ativo!==false&&n.k!=='reg'&&n.k!=='doc').map(n=>({n:n.n,p:pjPct(n)}));   // OS SIGOS (reg) e documentos não são atividade de avanço
   h+='<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:8px">'+acts.map(a=>{const w=Math.max(0,Math.min(a.p||0,100));return '<tr><td style="padding:5px 6px;border-bottom:1px solid #eee">'+a.n+'</td><td style="width:150px;border-bottom:1px solid #eee"><div style="background:#eef2f7;border-radius:5px;height:10px"><div style="background:#0a7d5e;height:100%;border-radius:5px;width:'+w+'%"></div></div></td><td style="width:48px;text-align:right;padding:5px 6px;border-bottom:1px solid #eee;font-weight:700">'+a.p+'%</td></tr>';}).join('')+'</table>';
@@ -6673,7 +6700,7 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
     h+='<div class="relSec"><span class="relNum">4</span> Documentos</div>';
     itens.forEach((it,k)=>{
       if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
-      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — Anexo '+anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')
+      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">4.'+(k+1)+'</span> <b>'+it.nome+'</b> — '+anexDe(it.chave)+(junto(it.chave).length?' (mesmo arquivo de '+junto(it.chave).join(', ')+')':'')+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')
         +' <span style="color:#777">('+pjDocsTodos(it.chave).map(x=>(x.nome||(x.path||'').split('/').pop()||'documento')+(x.folha?' · folha '+x.folha:'')).join('; ')+')</span></div>';
     });
     if(anex.length) h+='<p class="relPend" style="margin-top:12px">Os anexos são incluídos <b>na íntegra ao final deste documento</b>, cada um começando em nova página.</p>';
