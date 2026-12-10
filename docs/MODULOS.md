@@ -2912,6 +2912,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     sumário/seção 4 apontam cada etapa para o mesmo nº ("mesmo arquivo de …"). Só pega arquivo idêntico (PDF diferente com conteúdo
     parecido entra duas vezes). **Aviso ao anexar** (`pjDocRepetido`): depois do upload, se o hash bater com o anexo de outra etapa,
     confirma; cancelar apaga o upload. Não bloqueia (um PDF pode cobrir duas etapas). Sem a RPC, nada muda (sem agrupar, sem aviso).
+  - **Anexos em sequência + tarja nas pranchas (2026-12-10, sw v589, só front):** os anexos saem depois do corpo, na ordem do
+    sumário, em `#relFolhas`: sem folha = bloco A4 com título (`.relAnexA4`); **com folha = direto as pranchas**, sem a antiga página
+    A4 "pranchas no fim deste documento". Cada prancha leva a **tarja** (`.relTarja`, `pjTarjaHtml`) no canto superior esquerdo,
+    a 1,5 mm do topo (cabe na margem de 10 mm; longe do carimbo, embaixo à direita): "Anexo N — etapas · folha A1 · pág. 1/3",
+    letra por folha (`PJ_TARJA_PT`: A0 16 pt … A4 8 pt), texto selecionável no PDF. "Imprimir prancha" também leva a tarja.
+    Conferido com `--print-to-pdf` rodando o `pjRelRenderAnexos` real (pdf.js simulado).
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
