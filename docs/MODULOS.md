@@ -2918,6 +2918,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     a 1,5 mm do topo (cabe na margem de 10 mm; longe do carimbo, embaixo à direita): "Anexo N — etapas · folha A1 · pág. 1/3",
     letra por folha (`PJ_TARJA_PT`: A0 16 pt … A4 8 pt), texto selecionável no PDF. "Imprimir prancha" também leva a tarja.
     Conferido com `--print-to-pdf` rodando o `pjRelRenderAnexos` real (pdf.js simulado).
+  - **Relatório fotográfico por dia (2026-12-10, sw v590, só front):** o PDF consolidado não tem mais "Progresso por atividade" nem
+    "Avanços por atividade · subatividade" (quantitativos, %, autor, obs). No lugar, a seção **2 Relatório fotográfico**: as fotos dos
+    lançamentos agrupadas pela data de execução (`ts`), legenda = atividade › subatividade; dia sem foto não entra. Documentos viram
+    a seção 3 (3.1, 3.2…). A tela "Relatório" do app (não o PDF) continua com progresso e avanços.
   - O `responsavel` das redes (`intervencoes_lineares.responsavel` = projetista, ex. INOVA) **não é mais exibido** no app (`iv.resp='—'`
     nas linhas); nos pontos segue o responsável cadastrado.
 - **🔓 Sem portões de fase (2026-11-18, sw v420, `docs/migracao_proj_sem_portoes.sql`).** Pedido do usuário: tirar as travas que
