@@ -2918,7 +2918,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     a 1,5 mm do topo (cabe na margem de 10 mm; longe do carimbo, embaixo à direita): "Anexo N — etapas · folha A1 · pág. 1/3",
     letra por folha (`PJ_TARJA_PT`: A0 16 pt … A4 8 pt), texto selecionável no PDF. "Imprimir prancha" também leva a tarja.
     Conferido com `--print-to-pdf` rodando o `pjRelRenderAnexos` real (pdf.js simulado).
-  - **Sem o campo "Execução" nos dados (2026-12-10, sw v593, só front):** a seção 1 do PDF consolidado não mostra mais o % de execução (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN).
+  - **Sem % de execução (2026-12-10, sw v593, só front):** o PDF consolidado não mostra mais o % de execução: saiu o campo da seção 1 (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN) e o selo "N% execução" do topo (o `.relBadge` fica vazio e escondido só como âncora do logo do `relComLogo`).
   - **Relatório fotográfico por dia (2026-12-10, sw v590, só front):** o PDF consolidado não tem mais "Progresso por atividade" nem
     "Avanços por atividade · subatividade" (quantitativos, %, autor, obs). No lugar, a seção **2 Relatório fotográfico**: as fotos dos
     lançamentos agrupadas pela data de execução (`ts`), legenda = atividade › subatividade; dia sem foto não entra. Documentos viram
