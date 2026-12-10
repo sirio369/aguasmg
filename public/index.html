@@ -6576,29 +6576,37 @@ async function pjRelPdf(iv){ if(!iv)return;
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
   if(pb) pb.disabled=false;
 }
-// pranchas com folha (A0–A4): cada página num @page nomeado do tamanho da folha, sem margem, no fim do documento (#relFolhas)
+// anexos (#relFolhas, depois do corpo, na ordem do sumário): sem folha = bloco A4 com título (.relAnexA4); com folha (A0–A4) =
+// direto as pranchas, cada página num @page nomeado do tamanho da folha, sem margem, com a TARJA de identificação no canto
+// superior esquerdo (Anexo N — etapas · folha · pág.) no lugar da antiga página A4 "pranchas no fim" (2026-12-10).
 // IMPRESSÃO (2026-12-10): o Chrome só aplica @page nomeado/quebra de página a elementos no FLUXO NORMAL — com o #relatorio
 // position:absolute (REL_CSS) tudo saía em A4 e a prancha era fatiada. body.pjRelImp (só no PDF consolidado) esconde o resto
 // do app com display:none e põe o #relatorio em position:static. Conferido com --print-to-pdf: A0/A1/A2/A3/A4 na folha certa.
-let pjRelPranchas=[];   // [doc] → [{src,W,H,nm}] (para o "Imprimir prancha")
+let pjRelPranchas=[];   // [doc] → [{src,W,H,nm,tj}] (para o "Imprimir prancha")
+const PJ_TARJA_PT={A0:16,A1:13,A2:11,A3:10,A4:8};   // tamanho da letra da tarja por folha (pt)
+const pjTarjaHtml=(tj,f)=>'<div class="relTarja" style="--tf:'+(PJ_TARJA_PT[f]||10)+'pt">'+tj+'</div>';
 function pjFolhaCss(){ if(document.getElementById('pjFolhaCss')) return; const st=document.createElement('style'); st.id='pjFolhaCss';
   st.textContent=Object.entries(PJ_FOLHA_MM).map(([f,[a,b]])=>`@page pjf_${f}_P{size:${a}mm ${b}mm;margin:0}\n@page pjf_${f}_L{size:${b}mm ${a}mm;margin:0}`).join('\n')+`
 #relFolhas{max-width:820px;margin:0 auto 24px}
 .relFolhaCab{font:600 13px Arial,sans-serif;color:#333;margin:14px 0 4px;display:flex;align-items:center;gap:8px}
 .relFolhaCab button{margin-left:auto;padding:6px 10px;border:0;border-radius:6px;background:#0aa07a;color:#fff;cursor:pointer;font-weight:600}
-.relFolha{background:#fff;break-before:page;page-break-before:always;overflow:hidden}
+.relFolha{background:#fff;break-before:page;page-break-before:always;overflow:hidden;position:relative}
 .relFolha img{width:100%;height:100%;object-fit:contain;display:block}
-@media screen{.relFolha{width:100%!important;height:auto!important;aspect-ratio:var(--ar);margin:6px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
-@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}
+.relTarja{position:absolute;top:1.5mm;left:4mm;max-width:70%;background:rgba(255,255,255,.93);border:.35mm solid #0a7d5e;border-radius:1mm;color:#0a7d5e;font:700 var(--tf,10pt)/1.25 Arial,Helvetica,sans-serif;padding:1.2mm 2.6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.relAnexA4{background:#fff;color:#1a1a1a;font-family:Arial,Helvetica,sans-serif;padding:2px 30px 22px;margin:14px 0;box-shadow:0 2px 14px rgba(0,0,0,.18)}
+@media screen{.relFolha{width:100%!important;height:auto!important;aspect-ratio:var(--ar);margin:6px 0 12px;box-shadow:0 2px 10px rgba(0,0,0,.15)}.relTarja{top:6px;left:6px;font-size:11px;padding:3px 7px}}
+@media print{#relFolhas{margin:0!important;max-width:none!important}.relFolhaCab{display:none!important}.relAnexA4{break-before:page;page-break-before:always;padding:0;margin:0;box-shadow:none}
 body.pjRelImp>*:not(#relatorio){display:none!important}body.pjRelImp{visibility:visible!important}body.pjRelImp #relatorio{position:static!important}}`;
   document.head.appendChild(st); }
 // plano B: imprime só a prancha numa janela própria (1 folha por página) — se o "Salvar PDF" não mantiver folhas de tamanhos diferentes
 function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window.open('','_blank'); if(!w){ toast('Libere as janelas pop-up para imprimir a prancha'); return; }
   const css=[...new Set(imgs.map(i=>i.nm))].map(n=>{ const i=imgs.find(x=>x.nm===n); return '@page '+n+'{size:'+i.W+'mm '+i.H+'mm;margin:0}'; }).join('');
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prancha</title><style>'+css+'html,body{margin:0}div{overflow:hidden;break-after:page}div:last-child{break-after:auto}img{width:100%;height:100%;object-fit:contain;display:block}</style></head><body>'
-    +imgs.map(i=>'<div style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm"><img src="'+i.src+'"></div>').join('')+'</body></html>');
+  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Prancha</title><style>'+css+'html,body{margin:0}.pg{overflow:hidden;break-after:page;position:relative}.pg:last-child{break-after:auto}img{width:100%;height:100%;object-fit:contain;display:block}'
+    +'.relTarja{position:absolute;top:1.5mm;left:4mm;max-width:70%;background:rgba(255,255,255,.93);border:.35mm solid #0a7d5e;border-radius:1mm;color:#0a7d5e;font:700 var(--tf,10pt)/1.25 Arial,Helvetica,sans-serif;padding:1.2mm 2.6mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>'
+    +imgs.map(i=>'<div class="pg" style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm"><img src="'+i.src+'">'+(i.tj?pjTarjaHtml(i.tj,i.f):'')+'</div>').join('')+'</body></html>');
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(_){} },500); }
-// renderiza os anexos (PDFs das etapas de documento do pipeline) como páginas de imagem ao FINAL do relatório → sai mesclado num único PDF no "Salvar PDF"
+// renderiza os anexos (PDFs das etapas de documento do pipeline) como páginas de imagem depois do corpo do relatório (#relFolhas),
+// na ordem do sumário → sai mesclado num único PDF no "Salvar PDF". #relAnexos (no corpo) só mostra o progresso.
 async function pjRelRenderAnexos(iv){
   const box=document.getElementById('relAnexos'); if(!box) return;
   const docs=pjRelAnexos().anex.map(a=>({dc:{n:a.n+' — '+a.nomes.join(' · ')},doc:a.doc}));
@@ -6608,7 +6616,7 @@ async function pjRelRenderAnexos(iv){
   let lib=null; try{ lib=await pjLoadPdfJs(); }catch(e){ lib=null; }
   let done=0;
   for(const {dc,doc} of docs){
-    let seg='<div class="relSec" style="break-before:page;page-break-before:always"><span class="relNum">📎</span> Anexo '+dc.n+'</div>'+(doc.nome?'<div style="font-size:11px;color:#777;margin:4px 0 8px">'+doc.nome+'</div>':'');
+    let seg='<div class="relSec"><span class="relNum">📎</span> Anexo '+dc.n+'</div>'+(doc.nome?'<div style="font-size:11px;color:#777;margin:4px 0 8px">'+doc.nome+'</div>':''), direto=false;
     const url=fotoURL(doc.path), isPdf=/\.pdf(\?|$)/i.test(doc.path||'');
     try{
       if(isPdf && lib && fbox && PJ_FOLHA_MM[doc.folha]){
@@ -6618,13 +6626,13 @@ async function pjRelRenderAnexos(iv){
           const page=await pdf.getPage(pg), v1=page.getViewport({scale:1}), sc=Math.min(150/72,Math.sqrt(16e6/((v1.width*v1.height)||1))), vp=page.getViewport({scale:sc}), land=v1.width>v1.height;
           const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-          imgs.push({src:cv.toDataURL('image/jpeg',0.85),W:land?fb:fa,H:land?fa:fb,nm:'pjf_'+doc.folha+'_'+(land?'L':'P')});
+          imgs.push({src:cv.toDataURL('image/jpeg',0.85),W:land?fb:fa,H:land?fa:fb,nm:'pjf_'+doc.folha+'_'+(land?'L':'P'),f:doc.folha});
           cv.width=cv.height=0;
         }
-        const ix=pjRelPranchas.push(imgs)-1;
-        seg+='<p class="relPend">📐 '+imgs.length+' prancha(s) no fim deste documento, cada uma em folha <b>'+doc.folha+'</b> (escala da folha).</p>';
+        imgs.forEach((i,k)=>{ i.tj='Anexo '+dc.n+' · folha '+doc.folha+(imgs.length>1?' · pág. '+(k+1)+'/'+imgs.length:''); });
+        const ix=pjRelPranchas.push(imgs)-1; direto=true;
         fbox.insertAdjacentHTML('beforeend','<div class="relFolhaCab">📐 Anexo '+dc.n+' · folha '+doc.folha+' · '+imgs.length+' pág.<button type="button" data-relprancha="'+ix+'">Imprimir prancha</button></div>'
-          +imgs.map(i=>'<div class="relFolha" style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm;--ar:'+i.W+'/'+i.H+'"><img src="'+i.src+'" alt=""></div>').join(''));
+          +imgs.map(i=>'<div class="relFolha" style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm;--ar:'+i.W+'/'+i.H+'"><img src="'+i.src+'" alt="">'+pjTarjaHtml(i.tj,i.f)+'</div>').join(''));
       } else if(isPdf && lib){
         const pdf=await lib.getDocument(url).promise;
         for(let pg=1; pg<=pdf.numPages; pg++){
@@ -6640,10 +6648,11 @@ async function pjRelRenderAnexos(iv){
         seg+='<p class="relPend">Renderizador de PDF indisponível (sem internet?). <a href="'+url+'" target="_blank" rel="noopener">Abrir documento</a>.</p>';
       }
     }catch(err){ seg+='<p class="relPend">Não foi possível renderizar este anexo automaticamente ('+((err&&err.message)||err)+'). <a href="'+url+'" target="_blank" rel="noopener">Abrir documento</a>.</p>'; }
-    if(prog) prog.insertAdjacentHTML('beforebegin', seg); else box.insertAdjacentHTML('beforeend', seg);
+    if(!direto){ if(fbox) fbox.insertAdjacentHTML('beforeend','<div class="relAnexA4">'+seg+'</div>'); else if(prog) prog.insertAdjacentHTML('beforebegin',seg); else box.insertAdjacentHTML('beforeend',seg); }
     done++; if(prog) prog.textContent='⏳ Renderizando anexos ('+done+'/'+docs.length+')…';
   }
   if(prog) prog.remove();
+  if(!box.textContent.trim()) box.remove();
 }
 // Relatório consolidado = documento de comprovação para a COPASA (2026-12-10): sem aprovações internas (Qualidade), sem o
 // Relatório de Qualidade da Pavimentação, sem DMC, ramais e responsável. Entram só os itens de PJ_REL_DOCS que existem
