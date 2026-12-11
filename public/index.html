@@ -5844,8 +5844,8 @@ function pjRsRender(){
 // liberada com pendência · medida. Barra única (largura = nº de intervenções) + legenda que filtra a tabela embaixo; a tabela
 // mostra a situação, a pendência, a data da liberação, a medição e a metragem. O período vale para a data da liberação
 // (as não liberadas não têm data e aparecem sempre). "Por medição" só quando já há medição.
-// na ordem do fluxo (barra e botões); a tabela põe primeiro o que pede ação (PJ_MSIT_ORD)
-const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['medida','Medida','#0e639c']], PJ_MSIT_ORD={pend:0,ok:1,medida:2,nao:3};
+// na ordem do fluxo (barra e botões); a tabela vai pela coluna Intervenção
+const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['medida','Medida','#0e639c']];
 let pjRsMedSit='';
 const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s; };
 function pjRsMedRender(out){
@@ -5860,8 +5860,12 @@ function pjRsMedRender(out){
   const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=pjRsMedSit===k;
      return `<button type="button" data-msit="${k}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid ${sel?c:'var(--line)'};background:${sel?'var(--card)':'transparent'};box-shadow:${sel?'0 0 0 1px '+c:'none'}">${k?`<i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>`:''}<span>${n}</span><b>${a.length}</b><small style="color:var(--mut)">${fm(metr(a))} m</small></button>`; }).join('')}</div>`;
   const lst=(pjRsMedSit?por[pjRsMedSit]:todas).slice();
-  const ordK=PJ_MSIT_ORD;
-  lst.sort((a,b)=>(ordK[pjMedSit4(a)]-ordK[pjMedSit4(b)])||((pjMedDe(a)||{}).medicao||0)-((pjMedDe(b)||{}).medicao||0)||String((pjMedDe(a)||{}).data||'').localeCompare(String((pjMedDe(b)||{}).data||''))||String(a.cod).localeCompare(String(b.cod)));
+  // ordem pela coluna Intervenção (2026-12-11): nome natural ("AL_15" = "AL 15"; AL 13 antes de AL 15; F02 antes de F10), depois ID/código
+  const ivK=iv=>String(iv.local||'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim(), nat=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
+  lst.sort((a,b)=>nat(ivK(a),ivK(b))||nat(a.ref,b.ref)||nat(a.cod,b.cod));
+  // total de cada coluna de metragem no cabeçalho (2026-12-11): soma das redes da lista filtrada
+  const tM=[0,0,0,0]; lst.forEach(iv=>{ const M=pjMedMetr4(iv); if(M) [M.proj,M.pux,M.ab,M.fin].forEach((v,q)=>{ if(v!=null) tM[q]+=v; }); });
+  const thT=q=>`<div style="font-size:12.5px;font-weight:700;color:var(--ink);text-transform:none;letter-spacing:0;margin-top:2px;white-space:nowrap">${fm(tM[q])} m</div>`;
   const fmM=v=>v==null?'<span style="color:var(--mut)">—</span>':fm(v)+' m';
   const osDe=iv=>String((iv.pipe||{}).os||'').split(/[,;\s]+/).filter(Boolean);
   const sitTag=k=>{ const x=PJ_MSIT.find(y=>y[0]===k); return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:9px;height:9px;border-radius:50%;background:${x[2]}"></i>${x[1]}</span>`; };
@@ -5879,7 +5883,7 @@ function pjRsMedRender(out){
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td></tr>`; }).join('');
   out.innerHTML=barra+leg
    +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar Excel</button></div>`
-   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Situação</th><th>OS SIGOS</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Projeto</th><th class="c">Puxamento</th><th class="c">As built</th><th class="c">Final (medição)</th></tr></thead><tbody>${trs}</tbody></table></div>`
+   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Situação</th><th>OS SIGOS</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Projeto${thT(0)}</th><th class="c">Puxamento${thT(1)}</th><th class="c">As built${thT(2)}</th><th class="c">Final (medição)${thT(3)}</th></tr></thead><tbody>${trs}</tbody></table></div>`
      :'<p class="sub" style="margin-top:12px">Nenhuma intervenção nessa situação no período/filtros selecionados.</p>')
    +(porMed?`<div class="sec" style="margin-top:16px">Por medição</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total</th></tr></thead><tbody>${porMed}</tbody></table></div>`:'')
    +`<p class="pjhint" style="margin-top:8px">Projeto = geometria da intervenção; Puxamento = lançado pelas equipes (assentamento na VCA). A final vai para a medição: o as built; sem as built, o puxamento só quando a obra marcou essa opção. VRP, macromedidor e registro não têm metragem.</p>`;
