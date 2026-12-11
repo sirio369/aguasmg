@@ -2928,6 +2928,8 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
+    (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **PDF consolidado › 2 · Mobilização social (2026-12-11, sw v604, `docs/migracao_proj_rel_mobsocial.sql`):** entre a 1.1 Etapas e o
     Relatório fotográfico (que vira 3; Documentos vira 4 — só quando há mobilização; sem OS o tópico não aparece e a numeração fica
     como antes). `app_proj_mobsocial_os(p_kind,p_gid)`: OS 7327900 a até 35 m, só **EXECUTADA** e **NÃO EXEC. C/ VISITA**, 1 por
