@@ -2948,6 +2948,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
+  - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
+    período ("…a interditar a Rua X, entre…") e o mesmo arquivo vai em várias intervenções. No anexo da etapa `alvara` (só quando
+    o anexo não é compartilhado com outra etapa) entram só as páginas cuja rua interditada é uma das ruas da intervenção
+    (`iv.end.ruas`): `pjRelAlvaraPags` lê o texto pelo pdf.js e compara com `pjRuaKey` (sem acento, sem tipo de via, sem
+    de/da/dos, número por extenso, sem "s" final, letra dobrada = simples). Nenhuma página casou, PDF escaneado (sem texto) ou
+    outro formato (Transbetim = 1 AIV p/ todas as ruas) → arquivo inteiro. O arquivo no Storage não muda; o corte é só no PDF.
   - **Mapas do PDF consolidado viram imagem (2026-12-11, sw v617):** o mapa do cabeçalho e o da Mobilização social eram Leaflet
     vivo e, no PDF baixado, os blocos saíam espalhados fora da caixa. Agora são PNG do `relMapaCanvas` (`pjRelImgMapa`, desenho
     em 2× com `zmax:19`, mostrado em 320×240 / 300×420 px): traçado + I/F ou ponto; buffer, traçado e 1 bola por imóvel. Mapa novo
