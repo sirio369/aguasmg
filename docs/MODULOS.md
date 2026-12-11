@@ -2928,6 +2928,15 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **6 · Medição: puxamento + pendência (2026-12-11, sw v599, `docs/migracao_proj_medicao_pend.sql`):** a seção "Liberado
+    para medição" virou **6 · Medição**. Rede **sem as built** ganha a opção **"Usar a metragem do puxamento da tubulação"**
+    (HDD, `av_pullback`; na VCA, Assentamento de tubulação) como metragem final (`intervencao_medicao.usa_puxamento`; o as built,
+    quando existir, sempre prevalece — `pjMedFonte`/`pjMedMetr`). Novo campo **Pendências** (Com/Sem + "Qual pendência?",
+    `pendencia`/`pendencia_obs`, só com a liberação; desmarcar a liberação limpa) p/ rastrear o que foi liberado mas ficou "para
+    trás". `app_proj_medicao_set` ganhou `p_usa_puxamento`/`p_pendencia`/`p_pendencia_obs` (null = mantém). Lista: filtro
+    **Pendências** (multi, Com/Sem) ao lado do Medição (`pjFpend`, `pjFiltroDd` genérico) e etiqueta "Com pendência" no card.
+    Resumo › Medição: cartão e tabela **Liberadas com pendência** (aguardando × já medidas, com a descrição), coluna Pendência e
+    origem da metragem na lista e no CSV.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
