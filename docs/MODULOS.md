@@ -2982,6 +2982,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Pendências** (multi, Com/Sem) ao lado do Medição (`pjFpend`, `pjFiltroDd` genérico) e etiqueta "Com pendência" no card.
     Resumo › Medição: cartão e tabela **Liberadas com pendência** (aguardando × já medidas, com a descrição), coluna Pendência e
     origem da metragem na lista e no CSV.
+  - **Metragem final: projeto OU puxamento (2026-12-11, sw v614, `docs/migracao_proj_medicao_metr_origem.sql`):** a caixinha
+    do puxamento virou o seletor **Metragem final (sem as built)** — Aguardar o as built · Puxamento da tubulação · **Projeto**
+    (`iv.ext`). Coluna nova `intervencao_medicao.metr_origem` ('pux'|'proj'|null; `usa_puxamento` espelha 'pux');
+    `app_proj_medicao_set(..., p_metr_origem)` (null = mantém, '' = sem; tela antiga com `p_usa_puxamento` segue valendo);
+    json da medição devolve `metr`. O mesmo seletor (curto) aparece na coluna **Final** do Resumo › Medição p/ quem é de obras,
+    só nas redes sem as built — grava na hora (`data-morig`). O as built sempre prevalece. Origem "Projeto" na lista e no Excel.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
