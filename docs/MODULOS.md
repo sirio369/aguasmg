@@ -6078,3 +6078,13 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - 2026-12-09 (sw v578): Validação gestor avisa (faixa amarela) quem está ativo no app mas ainda não está no Kairos — recém-contratado; o app não inventa ponto. RPC `app_rh_sem_kairos` em `docs/migracao_rh_sem_kairos.sql` (SQL já aplicado em produção em 09/12; sem ela a faixa simplesmente não aparece).
 
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
+
+### Abas ocultas no Power BI: só administrador (2026-12-10, sw v587)
+
+- Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
+- A restrição é só na tela: as funções do banco continuam entregando os dados a quem tem acesso ao BI.
+- Gestão da Produção ganhou também Visão Geral, Plano Semanal e Mensal e Performance (IRVP), todas só para admin (sw v588). A Performance precisa de `docs/migracao_prod_perf.sql` e da carga do `Parametros_Performance.xlsx`; os volumes vêm direto das tabelas do AcquaHub (o Power BI usa CSVs, que podem estar um ou dois meses atrás).
+- Gestão Financeira ganhou Verificação Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas e Adiantamentos, e o QSMS a Visão Geral, todas só para admin (sw v589).
+- Reembolsos, Fora das Contas e Adiantamentos precisam de `docs/migracao_fin_bi_ocultas.sql` e de um novo envio da Consulta de Parcelas (a carga passou a levar a "Data de cadastro").
+- Na Verificação, o Power BI lista os títulos dentro da matriz; no app a matriz vai até a conta N4 e os títulos a pagar vêm na tabela ao lado.
+- Conferido com o Power BI: Reembolsos, Fora das Contas, Verificação e Detalhes batem. Em Adiantamentos os valores batem, mas em 19 de 150 a lista "NFs de substituição" difere: são NFs do mesmo fornecedor pagas no mesmo dia, e o Power Query ordena só pela data.
