@@ -11206,7 +11206,7 @@ const spbObras=a=>(a&&a.length)?a.map(o=>SPB_OBRA[o]||('Obra '+o)).join(' + '):'
 // d = data, n = número, t = texto. chave = coluna que precisa estar preenchida (linha de total da planilha fica de fora).
 const FIN_DEF={
   extrato:{aba:'Lancamentos',chave:['Data'],somas:['Saidas','Entradas'],cols:{Empresa:'t',Conta:'t',Data:'d',Origem:'t',Historico:'t',Documento:'t',Titulo:'t',Saidas:'n',Entradas:'n',Saldo:'n',Conciliacao:'d'}},
-  parcelas:{aba:'Sheet1',chave:['Título'],somas:['Valor líquido','Valor da baixa'],cols:{'Grupo':'t','Título':'t','Parcela':'t','Cód. obra':'n','Obra':'t','Cód. Item orçamento':'t','Item orçamento':'t','% apropriação obra':'n','Cód. empresa':'n','Empresa':'t','Cód. credor':'n','Credor':'t','Documento':'t','N° documento':'t','Origem':'t','Data vencimento':'d','Valor bruto':'n','Acréscimo':'n','Valor líquido':'n','Valor da baixa':'n','Data do pagamento':'d','Data emissão':'d','Status da parcela':'t','Conta corrente':'t','Observação do título':'t'}},
+  parcelas:{aba:'Sheet1',chave:['Título'],somas:['Valor líquido','Valor da baixa'],cols:{'Grupo':'t','Título':'t','Parcela':'t','Cód. obra':'n','Obra':'t','Cód. Item orçamento':'t','Item orçamento':'t','% apropriação obra':'n','Cód. empresa':'n','Empresa':'t','Cód. credor':'n','Credor':'t','Documento':'t','N° documento':'t','Origem':'t','Data vencimento':'d','Valor bruto':'n','Acréscimo':'n','Valor líquido':'n','Valor da baixa':'n','Data do pagamento':'d','Data emissão':'d','Data de cadastro':'d','Status da parcela':'t','Conta corrente':'t','Observação do título':'t'}},
   plano:{aba:'Plano de Contas',chave:['nivel 4'],somas:[],cols:{'nivel 1':'t','Desc. Nível 1':'t','nivel 2':'t','Desc. Nível 2':'t','nivel 3':'t','Desc. Nível 3':'t','nivel 4':'t','Desc. Nível 4':'t','Categoria Interna 1':'t','Categoria Interna 2':'t','Chave':'t','Coordenação':'t'}},
   orcamento:{aba:'Planilha1',chave:['Consórcio','Mês Calendário'],somas:['Soma de Valor'],dataObrig:'Mês Calendário',cols:{'Consórcio':'t','Nível 4 - Aprop Obra':'t','Aprop Contabil':'t','Mês Calendário':'d','Soma de Valor':'n'}},
   orcamento_det:{aba:'Detalhe',chave:['Consórcio','Mês Calendário'],somas:['Valor'],dataObrig:'Mês Calendário',cols:{'Consórcio':'t','Nível 4 - Aprop Obra':'t','Aprop Contabil':'t','Tipo de custo':'t','Descrição':'t','Atributo':'t','Mês Calendário':'d','Valor':'n'}},
@@ -11582,10 +11582,10 @@ const FINB_P=(()=>{
   const noCaminho=(rows,campos,cam)=>rows.filter(x=>cam.every((nome,i)=>(x.p?x.p[campos[i]]:MO)===nome));
   return {prep,mesContrato,mesIdx,filtra,medidas,trajetoria,semaforo,arvore,noCaminho};
 })();
-const FINB_ABAS=[['vg','Visão Geral'],['orx','Orçado × Realizado'],['fc','Fluxo de Caixa'],['cp','Contas a Pagar'],['prev','Previsão de Pagamento'],['eco','Econômico']];
+const FINB_ABAS=[['vg','Visão Geral'],['orx','Orçado × Realizado'],['fc','Fluxo de Caixa'],['cp','Contas a Pagar'],['prev','Previsão de Pagamento'],['eco','Econômico'],['verif','Verificação Apropriações'],['detorc','Detalhe Orçado'],['detreal','Detalhe Realizado'],['reemb','Reembolsos'],['forac','Fora das Contas'],['adt','Adiantamentos']];
 // Econômico: filtra e agrupa pela data de emissão, como o Custos 3.0 ('em'; 'ds' = Data Status).
 const FINB_ECO_DATA='em';
-const FINB_CAMPOS={conta:['n1','n3','n4j'],gestor:['resp','n3','n4j'],fc:['n2','n3','n4j'],cp:['n3','n4j'],orx:['n2','n3','n4j'],prev:['n3','n4j'],eco:['n2','n3','n4j']};
+const FINB_CAMPOS={conta:['n1','n3','n4j'],gestor:['resp','n3','n4j'],fc:['n2','n3','n4j'],cp:['n3','n4j'],orx:['n2','n3','n4j'],prev:['n3','n4j'],eco:['n2','n3','n4j'],verif:['n3','n4j'],detorc:['n2','n3','n4j'],detreal:['n2','n3','n4j'],reemb:['n3','n4j'],forac:['n3','n4j'],adt:['n3','n4j']};
 const FINB_EMP={'11':'Águas Integradas','12':'Eficiência Hídrica'};
 let finb={aba:'vg',r:null,det:null,detErro:'',visao:'conta',f:{e:'',resp:'',n3:'',d4:'',de:'',ate:''},ab:new Set(),sel:null,sub:'real'};
 const finbDt=d=>d?spbDia(d):'—';
@@ -11662,7 +11662,135 @@ function finbLinhaK(ks,series){
 }
 const finbPct=v=>v==null?'—':spbP1(v);
 const finbC=v=>Math.round(v*100)/100;
+// ----- abas ocultas no Power BI (só administrador): Verificação, Detalhes, Reembolsos, Fora das Contas, Adiantamentos -----
+// Reembolsos, Adiantamentos e Fora das Contas repetem as consultas do Custos 3.0 sobre a Consulta de Parcelas e o Extrato (app_fin_bi_aux).
+function finbAuxCalc(d){
+  const nz=v=>v==null?'':String(v), num=v=>v==null||v===''?null:+v, dia=v=>v==null||v===''?null:String(v).slice(0,10), tx=v=>v==null||v===''?null:String(v);
+  const P=(d.parc||[]).map(a=>({tit:tx(a[0]),parc:tx(a[1]),cred:tx(a[2]),doc:tx(a[3]),ndoc:tx(a[4]),liq:num(a[5]),bruto:num(a[6]),baixa:num(a[7]),pag:dia(a[8]),cad:dia(a[9]),st:tx(a[10]),conta:tx(a[11]),cod:num(a[12]),item:tx(a[13]),obs:tx(a[14])})).filter(x=>x.tit!=null);
+  const E=(d.ext||[]).map(a=>({conta:tx(a[0]),d:dia(a[1]),doc:tx(a[2]),tit:tx(a[3]),s:num(a[4])}));
+  const antes=(s,c)=>{ const i=s.indexOf(c); return i<0?s:s.slice(0,i); }, depois=(s,c)=>{ const i=s.indexOf(c); return i<0?'':s.slice(i+1); };
+  const unico=(L,ch)=>{ const v=new Set(); return L.filter(x=>{ const k=ch(x); if(v.has(k)) return false; v.add(k); return true; }); };
+  const porCod=L=>L.slice().sort((a,b)=>(b.cod??-Infinity)-(a.cod??-Infinity));
+  const dias=(a,b)=>(!a||!b)?null:Math.round((Date.parse(a)-Date.parse(b))/864e5), c2=v=>Math.round(v*100)/100;
+  // saídas das contas monitoradas, por documento + número do título
+  const mon={}; E.forEach(x=>{ if(!x.s||x.conta==null||!(x.conta.startsWith('130085736')||x.conta.startsWith('130086177'))||x.doc==null||x.tit==null) return;
+    const k=x.doc+'|'+antes(x.tit,'/'), g=mon[k]||(mon[k]={v:0,d:null}); g.v+=x.s; if(x.d&&(!g.d||x.d<g.d)) g.d=x.d; });
+  // Reembolsos
+  const dd=unico(porCod(P),x=>x.tit+'|'+x.parc);
+  const nfs={}; dd.filter(x=>(x.conta==='TRANSITO'||x.conta==='C-TRANSITO')&&(x.doc==='NFE'||x.doc==='NFSE')&&x.liq>0).forEach(x=>{ const k=c2(x.liq); (nfs[k]=nfs[k]||[]).push(x); });
+  const reemb=dd.filter(x=>x.doc==='RAD').map(r=>{ const cand=r.liq>0?(nfs[c2(r.liq)]||[]):[], dist=n=>{ const q=dias(n.cad,r.cad); return q==null?9999:Math.abs(q); };
+    const nf=cand.slice().sort((a,b)=>dist(a)-dist(b))[0]||null, ex=mon['RAD.'+nz(r.ndoc)+'|'+r.tit], dn=nf?dias(nf.cad,r.cad):null;
+    return {func:r.cred,tit:r.tit,rel:r.ndoc,desc:r.obs,st:r.st,valor:r.bruto,cad:r.cad,pagto:ex?ex.d:null,pago:ex?ex.v:null,item:r.item,
+      equiv:!nf?'Sem NF equivalente (valor)':cand.length>1?'NF equivalente - '+cand.length+' candidatas de mesmo valor':'NF equivalente (valor igual)',
+      nfForn:nf&&nf.cred,nfDoc:nf?nf.doc+'.'+nz(nf.ndoc):null,nfTit:nf&&nf.tit,nfValor:nf?nf.liq:null,nfCad:nf&&nf.cad,nfBaixa:nf&&nf.pag,
+      mesmo:!nf||nf.item==null||r.item==null?null:r.item===nf.item?'Sim':'Não',dias:dn,depois:dn==null?null:dn>=0?'Sim':'Não'}; });
+  // Adiantamentos: abatimento por NF em ordem de pagamento (FIFO por fornecedor)
+  const pagas=unico(P.filter(x=>x.st==='PAGA'&&x.baixa>0),x=>[x.tit,x.parc,x.baixa,x.pag,x.conta,x.liq].join('|'));
+  const abat=pagas.filter(x=>x.conta==='REAPROPFIN'||x.liq==null||x.liq===0);
+  const adts=unico(porCod(P.filter(x=>x.doc==='ADT')),x=>x.tit+'|'+x.parc).map(a=>{ const ex=mon['ADT.'+nz(a.ndoc)+'|'+a.tit]; return {...a,pe:ex?ex.v:null,de:ex?ex.d:null}; });
+  const asc=(a,b)=>a===b?0:a==null?-1:b==null?1:a<b?-1:1;
+  const adt=[]; [...new Set(adts.map(a=>a.cred).filter(c=>c!=null))].forEach(cred=>{
+    const pool=abat.filter(x=>x.cred===cred).sort((a,b)=>asc(a.pag,b.pag)).map(x=>({...x,resta:x.baixa}));
+    adts.filter(a=>a.cred===cred).sort((a,b)=>asc(a.de,b.de)||asc(a.tit,b.tit)).forEach(a=>{ let precisa=a.pe||0, abatido=0, primeira=null; const L=[];
+      pool.forEach(p=>{ if(precisa<=0.004||p.resta<=0.004) return; const q=Math.min(precisa,p.resta); precisa-=q; p.resta-=q; abatido+=q;
+        L.push(nz(p.doc)+'.'+nz(p.ndoc)+' (tít. '+nz(p.tit)+') R$ '+c2(q).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}));
+        if(p.pag&&(!primeira||p.pag<primeira)) primeira=p.pag; });
+      const saldo=(a.pe||0)-abatido;
+      adt.push({forn:cred,tit:a.tit,num:a.ndoc,desc:a.obs,item:a.item,st:a.st,valor:a.bruto,pagto:a.de,pago:a.pe,abatido,saldo,
+        sit:a.pe==null?'Não pago':saldo<=0.01?'Substituído por NF':abatido>0.01?'Parcialmente substituído':'Sem NF lançada',nfs:L.join('; '),nfData:primeira,dias:dias(primeira,a.de)}); }); });
+  // Fora das contas monitoradas
+  const ag={}; E.forEach(x=>{ if(x.doc==null||x.tit==null||x.conta==null) return; const k=x.doc+'|'+antes(x.tit,'/')+'|'+depois(x.tit,'/'), g=ag[k]||(ag[k]={contas:[],v:null});
+    if(!g.contas.includes(x.conta)) g.contas.push(x.conta); if(x.s!=null) g.v=(g.v||0)+x.s; });
+  const nfReemb=new Set(reemb.map(r=>r.nfTit).filter(Boolean));
+  const fora=pagas.filter(x=>!((x.conta==='0130085736'||x.conta==='0130086177')&&x.liq>0)).map(x=>{
+    const tipo=(x.conta==='REAPROPFIN'||x.liq==null||x.liq===0)?'Abatimento de adiantamento':(x.conta==='TRANSITO'||x.conta==='C-TRANSITO')?'NF em conta transitória':'Outra conta';
+    const doc=nz(x.doc)+'.'+nz(x.ndoc), ex=ag[doc+'|'+x.tit+'|'+antes(nz(x.parc),'/')];
+    return {forn:x.cred,doc,tit:x.tit,parc:x.parc,valor:x.baixa,data:x.pag,cad:x.cad,contaS:x.conta,contaE:ex?ex.contas.join(' | '):'Não consta no extrato',valorE:ex?ex.v:null,
+      classe:tipo==='NF em conta transitória'&&nfReemb.has(x.tit)?'Reembolso (NF equivalente)':tipo,item:x.item,desc:x.obs}; });
+  return {reemb,adt,fora};
+}
+const FINB_AUX_ABAS=['reemb','forac','adt'];
+let FINB_AUX=null, FINB_AUX_E=null;
+function finbAuxCarregar(){
+  if(FINB_AUX==='...') return; FINB_AUX='...'; FINB_AUX_E=null;
+  sb.rpc('app_fin_bi_aux').then(({data,error})=>{ if(error) throw error; FINB_AUX=finbAuxCalc(data||{}); })
+    .catch(e=>{ FINB_AUX=null; FINB_AUX_E=e.message||String(e); }).then(()=>{ if(FINB_AUX_ABAS.includes(finb.aba)) finbRender(); });
+}
+const finbMesDe=d=>d?d.slice(5,7)+'/'+d.slice(0,4):'(sem data)';
+// filtros próprios de cada tela (as segmentações do Power BI)
+function finbAuxTela(aba){
+  if(FINB_AUX_E) return '<div class="banner bad">Não foi possível carregar: '+segH(FINB_AUX_E)+'</div>';
+  if(!FINB_AUX||FINB_AUX==='...'){ finbAuxCarregar(); return '<p class="sbvz">Carregando…</p>'; }
+  const C={reemb:{base:FINB_AUX.reemb,sel:[['func','Funcionário'],['equiv','Equivalência'],['depois','NF lançada depois?'],['st','Status da parcela'],['mes','Mês do pagamento']],data:'pagto',rot:'Data Pagto (Extrato)'},
+    adt:{base:FINB_AUX.adt,sel:[['sit','Situação'],['forn','Fornecedor'],['item','Item orçamento'],['mes','Mês do pagamento']],data:'pagto',rot:'Data Pagto (Extrato)'},
+    forac:{base:FINB_AUX.fora.filter(x=>x.classe!=='Reembolso (NF equivalente)'&&x.classe!=='Abatimento de adiantamento'),sel:[['classe','Classificação'],['contaS','Conta no SIENGE'],['contaE','Conta no Extrato'],['forn','Fornecedor'],['mes','Mês da baixa']],data:'data',rot:'Data da Baixa'}}[aba];
+  const F=(finb.aux=finb.aux||{})[aba]||(finb.aux[aba]={}), val=(x,k)=>k==='mes'?finbMesDe(x[C.data]):(x[k]??'(em branco)');
+  const L=C.base.filter(x=>C.sel.every(([k])=>!F[k]||val(x,k)===F[k])&&(!F.de||(x[C.data]&&x[C.data]>=F.de))&&(!F.ate||(x[C.data]&&x[C.data]<=F.ate)));
+  const ordMes=m=>m.length===7&&m[2]==='/'?m.slice(3)+m.slice(0,2):'0';
+  let h='<div class="sbfil" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px">'+C.sel.map(([k,n])=>{ const op=[...new Set(C.base.map(x=>val(x,k)))].sort((a,b)=>k==='mes'?ordMes(a).localeCompare(ordMes(b)):String(a).localeCompare(String(b),'pt-BR',{numeric:true}));
+      return '<label>'+n+'<br><select data-aux="'+k+'"><option value="">Todos</option>'+op.map(o=>'<option'+(F[k]===o?' selected':'')+'>'+segH(o)+'</option>').join('')+'</select></label>'; }).join('')
+    +'<label>'+C.rot+' de<br><input type="date" data-aux="de" value="'+(F.de||'')+'"></label><label>até<br><input type="date" data-aux="ate" value="'+(F.ate||'')+'"></label></div>';
+  const MO='Mão de Obra', mo=L.filter(x=>x.item===MO), resto=L.filter(x=>x.item!==MO), s=(a,k)=>a.reduce((t,x)=>t+(x[k]||0),0);
+  const porItem=cols=>{ const g={}; L.forEach(x=>{ const k=x.item??'(em branco)'; (g[k]=g[k]||[]).push(x); });
+    return Object.keys(g).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(k=>[k,g[k].length,...cols.map(c=>s(g[k],c))]); };
+  const desc=(a,b)=>String(b.pagto||b.data||'').localeCompare(String(a.pagto||a.data||''));
+  const aviso=(t,v)=>mo.length?'<p class="sbnota">👷 Mão de obra — somente o total: '+spbI(mo.length)+' lançamento(s) · '+t+' <b>'+spbBRL(v)+'</b> (sem nome nem descrição).</p>':'';
+  const R=resto.slice().sort(desc);
+  if(aba==='reemb'){
+    h+=sbKs([spbK('Reembolsos',spbI(L.length)),spbK('Valor dos reembolsos',spbBRL(s(L,'valor'))),spbK('Pago no extrato',spbBRL(s(L,'pago'))),spbK('NF equivalente',spbBRL(s(L,'nfValor')))]);
+    h+=finbBloco('Por item de orçamento','reembI','reembolsos_por_item',['Item orçamento','Qtd','Valor dos reembolsos','Pago no extrato'],porItem(['valor','pago']),['','','m','m'],200);
+    h+=aviso('reembolsos',s(mo,'valor'))+finbBloco('Reembolsos e a NF do fornecedor de valor igual','reemb','reembolsos',
+      ['Título','Funcionário','Valor pago (extrato)','Valor do Reembolso','Nº Relatório','Descrição','Data Pagto (Extrato)','Item orçamento','Equivalência','NF Fornecedor','NF Título','NF Valor','NF Cadastro','Mesmo item de orçamento?','Dias até a NF','NF lançada depois?'],
+      R.map(x=>[x.tit,x.func,x.pago,x.valor,x.rel,x.desc,x.pagto,x.item,x.equiv,x.nfForn,x.nfTit,x.nfValor,x.nfCad,x.mesmo,x.dias,x.depois]),['','','m','m','','','d','','','','','m','d','','',''],200);
+  } else if(aba==='adt'){
+    h+=sbKs([spbK('Adiantamentos',spbI(L.length)),spbK('Total adiantado (extrato)',spbBRL(s(L,'pago'))),spbK('Abatido por NF',spbBRL(s(L,'abatido'))),spbK('Saldo',spbBRL(s(L,'saldo')))]);
+    h+=finbBloco('Por item de orçamento','adtI','adiantamentos_por_item',['Item orçamento','Qtd','Adiantado (extrato)','Abatido por NF','Saldo'],porItem(['pago','abatido','saldo']),['','','m','m','m'],200);
+    h+=aviso('adiantado',s(mo,'pago'))+finbBloco('Adiantamentos pagos e se houve NF lançada depois (abatimento por fornecedor, do mais antigo)','adt','adiantamentos',
+      ['Título','Fornecedor','Valor adiantado (extrato)','Abatido por NF','Saldo','Situação','Nº Adiantamento','Descrição','Item orçamento','Data Pagto (Extrato)','NFs de substituição','Data da 1ª NF','Dias até a NF'],
+      R.map(x=>[x.tit,x.forn,x.pago,x.abatido,x.saldo,x.sit,x.num,x.desc,x.item,x.pagto,x.nfs,x.nfData,x.dias]),['','','m','m','m','','','','','d','','d',''],200);
+  } else {
+    h+=sbKs([spbK('Baixas fora das contas',spbI(L.length)),spbK('Valor da baixa',spbBRL(s(L,'valor'))),spbK('Valor no extrato',spbBRL(s(L,'valorE')))]);
+    h+=finbBloco('Por item de orçamento','foraI','fora_das_contas_por_item',['Item orçamento','Qtd','Valor da baixa'],porItem(['valor']),['','','m'],200);
+    h+=aviso('valor da baixa',s(mo,'valor'))+finbBloco('Baixas do SIENGE que não saíram das contas 130085736 / 130086177 (sem reembolso e sem abatimento de adiantamento)','fora','fora_das_contas',
+      ['Fornecedor','Documento','Título','Parcela','Valor da baixa','Data da baixa','Conta no SIENGE','Conta no extrato','Valor no extrato','Classificação','Item orçamento','Descrição'],
+      R.map(x=>[x.forn,x.doc,x.tit,x.parc,x.valor,x.data,x.contaS,x.contaE,x.valorE,x.classe,x.item,x.desc]),['','','','','m','d','','','m','','',''],200);
+  }
+  return h;
+}
+const finbPorN4=(rows,t)=>{ const g=new Map(); rows.forEach(x=>{ const k=x.p?x.p.n4j:'(sem item de orçamento)'; g.set(k,(g.get(k)||0)+x.v); }); return [...g].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR',{numeric:true})); };
 const FINB_PAG={
+verif(m){ const campos=['n3','n4j'], arv=FINB_P.arvore(m,['n3','n4j']), L=[];
+  [...arv.filhos.values()].forEach(a=>[...(a.filhos.size?a.filhos.values():[a])].forEach(b=>{ if(!b.o&&(b.s||b.a)) L.push([a===b?'':a.nome,b.nome,b.s,b.a]); }));
+  L.sort((a,b)=>String(a[0]).localeCompare(String(b[0]),'pt-BR',{numeric:true})||String(a[1]).localeCompare(String(b[1]),'pt-BR',{numeric:true}));
+  const semOrc=new Set(L.map(x=>x[1])), tit=new Map(); m.A.forEach(x=>{ const n=x.p?x.p.n4j:'(sem item de orçamento)'; if(!semOrc.has(n)||(x.p&&x.p.mo)) return; const k=JSON.stringify([n,x.tit,x.cred]); tit.set(k,(tit.get(k)||0)+x.v); });
+  let h='<p class="sub" style="margin:0 0 8px">Orçado: Orçamento Aprovado · Realizado: SIENGE (pago + a pagar) e extrato Santander</p>';
+  h+=finbBloco('Apropriações erradas: contas com gasto e sem orçado no Orçamento Aprovado','verifA','apropriacoes_sem_orcado',['Nível 3','Nível 4','Saídas','A pagar'],L,['','','m','m'],300);
+  h+=finbBloco('Títulos a pagar dessas contas (sem mão de obra)','verifT','titulos_sem_orcado',['Conta N4','Título','Credor','A pagar'],[...tit].map(([k,v])=>[...JSON.parse(k),v]).sort((a,b)=>b[3]-a[3]),['','','','m'],300);
+  const s=finbSepara(m.E.filter(x=>x.t==='S')), g=new Map(); s.resto.forEach(x=>{ const k=JSON.stringify([x.tit,x.hist]); g.set(k,(g.get(k)||0)+x.v); });
+  h+=(s.temMo?finbAvisoMo('pago',s.mo):'')+finbBloco('Saídas do extrato','verifE','saidas_do_extrato',['Título','Histórico','Saídas'],[...g].map(([k,v])=>[...JSON.parse(k),v]).sort((a,b)=>b[2]-a[2]),['','','m'],200);
+  const P=new Map(), poe=(x,i)=>{ const k=x.p?x.p.n4j:'(sem apropriação)', o=P.get(k)||[0,0]; o[i]+=x.v; P.set(k,o); }; m.E.forEach(x=>{ if(x.t==='S') poe(x,0); }); m.A.forEach(x=>poe(x,1));
+  h+=finbBloco('Por item de orçamento','verifI','por_item',['Conta N4','Saídas','A pagar'],[...P].sort((a,b)=>a[0].localeCompare(b[0],'pt-BR',{numeric:true})).map(([k,o])=>[k,...o]),['','m','m'],400);
+  const a=finbSepara(m.A), q=new Map(); a.resto.forEach(x=>{ const k=JSON.stringify([x.tit,x.cred]); q.set(k,(q.get(k)||0)+x.v); });
+  h+=(a.temMo?finbAvisoMo('a pagar',a.mo):'')+finbBloco('Títulos a pagar','verifP','titulos_a_pagar',['Título','Credor','A pagar'],[...q].map(([k,v])=>[...JSON.parse(k),v]).sort((x,y)=>y[2]-x[2]),['','','m'],200);
+  return h; },
+detorc(){ if(!finb.det){ if(!finb.detErro) finbCarregarDet(); return finb.detErro?'<div class="banner bad">'+segH(finb.detErro)+'</div>':'<p class="sbvz">Carregando o orçamento detalhado…</p>'; }
+  const s=finbSepara(FINB_P.filtra(finb.det,finb.f)), mo=FINB_P.filtra(finb.det,finb.f).filter(x=>x.p&&x.p.mo), g=new Map();
+  s.resto.forEach(x=>{ const k=JSON.stringify([x.p?x.p.n4j:'',FINB_EMP[x.e]||x.e,x.tc,x.desc]); const o=g.get(k)||{v:0,a:new Set()}; o.v+=x.v; if(x.atr) o.a.add(x.atr); g.set(k,o); });
+  let h='<p class="sub" style="margin:0 0 8px">Fonte: Orçamento Aprovado (registro a registro)</p>';
+  h+=finbBloco('Mão de obra: somente o valor total orçado (sem descrição)','detoM','orcado_mao_de_obra',['Conta N4 (Mão de Obra)','Total orçado'],finbPorN4(mo),['','m'],100);
+  h+=finbBloco('Orçado linha a linha; mão de obra fica só no total acima','deto','orcado_detalhado',['Conta N4','Empresa','Tipo de custo','Descrição','Composição (atributos)','Orçado'],
+    [...g.entries()].map(([k,o])=>[...JSON.parse(k),[...o.a].sort().join(', '),o.v]).sort((a,b)=>b[5]-a[5]),['','','','','','m'],300);
+  return h; },
+detreal(m){ const S=m.E.filter(x=>x.t==='S'), mo=L=>L.filter(x=>x.p&&x.p.mo), a=finbSepara(m.A), e=finbSepara(S);
+  let h='<p class="sub" style="margin:0 0 8px">Realizado = saídas do extrato (igual à matriz) · A Pagar = parcelas em aberto do SIENGE</p>';
+  h+=finbBloco('Mão de obra: somente o valor total realizado (sem credor nem descrição)','detrM','realizado_mao_de_obra',['Conta N4 (Mão de Obra)','Total realizado'],finbPorN4(mo(S)),['','m'],100);
+  h+=finbBloco('Mão de obra: somente o valor total a pagar (sem credor nem descrição)','detaM','a_pagar_mao_de_obra',['Conta N4 (Mão de Obra)','Total a pagar'],finbPorN4(mo(m.A)),['','m'],100);
+  h+=finbBloco('Realizado = saídas do extrato; mão de obra fica só no total acima','detr','realizado_detalhado',['Data','Conta bancária','Conta N4','Histórico','Documento','Título','Observação do título','Saídas'],
+    e.resto.slice().sort((x,y)=>String(y.d).localeCompare(String(x.d))).map(x=>[x.d,x.conta,x.p?x.p.n4j:'(sem item de orçamento)',x.hist,x.doc,x.tit,x.obs,x.v]),['d','','','','','','','m'],300);
+  h+=finbBloco('A pagar = parcelas em aberto do SIENGE; mão de obra fica só no total acima','deta','a_pagar_detalhado',['Vencimento','Conta N4','Empresa','Credor','Documento','Título','Parcela','Origem','% apropriação obra','Valor bruto','Valor apropriado','Observação do título'],
+    a.resto.slice().sort((x,y)=>String(x.venc).localeCompare(String(y.venc))).map(x=>[x.venc,x.p?x.p.n4j:'(sem item de orçamento)',FINB_EMP[x.e]||x.e,x.cred,x.doc,x.tit,x.parc,x.orig,x.pct,x.bruto,x.v,x.obs]),['d','','','','','','','','','m','m',''],300);
+  return h; },
+reemb(){ return finbAuxTela('reemb'); }, forac(){ return finbAuxTela('forac'); }, adt(){ return finbAuxTela('adt'); },
 vg(m){ const r=finb.r;
   let h=sbKs([spbK('Orçado',spbBRL(m.orc),'no filtro'),spbK('Contas pagas',spbBRL(m.saidas),'saídas das contas monitoradas'),spbK('Contas a pagar',spbBRL(m.apagar),'parcelas em aberto no SIENGE'),
     spbK('Saldo orçamentário',spbBRL(m.saldoOrc),m.comprometido==null?'Comprometido: sem orçado no filtro':'Comprometido: '+spbP1(m.comprometido)+' do orçado',m.saldoOrc<0)]);
@@ -11761,7 +11889,8 @@ async function finbCarregarDet(){
   catch(e){ finb.detErro='Não foi possível carregar o orçamento detalhado: '+(e.message||e); }
   finb.detCarregando=false; finbRender();
 }
-function finbNav(){ const n=$('#finbNav'); n.innerHTML=FINB_ABAS.map(([k,l])=>`<button type="button" data-fina="${k}" class="${k===finb.aba?'sel':''}">${l}</button>`).join('');
+function finbNav(){ const n=$('#finbNav'), vis=abasVis(FINB_ABAS,['verif','detorc','detreal','reemb','forac','adt']); if(!vis.some(([k])=>k===finb.aba)) finb.aba=vis[0][0];
+  n.innerHTML=vis.map(([k,l])=>`<button type="button" data-fina="${k}" class="${k===finb.aba?'sel':''}">${l}</button>`).join('');
   n.querySelectorAll('[data-fina]').forEach(b=>b.onclick=()=>{ finb.aba=b.dataset.fina; finbNav(); finbRender(); }); }
 function finbFiltros(){
   const box=$('#finbFil'); if(!finb.r){ box.innerHTML=''; return; }
@@ -11777,7 +11906,9 @@ function finbFiltros(){
 function finbRender(){
   const v=$('#finbView'); if(!v||!finb.r) return;
   if(!finb.r.orc.length&&!finb.r.ext.length&&!finb.r.apg.length){ v.innerHTML='<p class="sbvz">Nada carregado ainda — use Auxiliar › Planejamento › Carga dos BIs › Custos.</p>'; return; }
+  $('#finbFil').classList.toggle('hidden',FINB_AUX_ABAS.includes(finb.aba));   // essas telas têm os filtros próprios
   v.innerHTML='<div class="sbgrid">'+FINB_PAG[finb.aba](FINB_P.medidas(finb.r,finb.f))+'</div>';
+  v.querySelectorAll('[data-aux]').forEach(s=>s.onchange=()=>{ (finb.aux[finb.aba]=finb.aux[finb.aba]||{})[s.dataset.aux]=s.value; finbRender(); });
   v.querySelectorAll('[data-finx]').forEach(b=>b.onclick=()=>{ const e=FINB_EXP[b.dataset.finx]; exportarXlsx('financeiro_'+e.nome+'_'+finb.r.hoje+'.xlsx',e.nome,e.aoa.map((l,i)=>i?l.map(c=>c==null?'':c):l)); });
   v.querySelectorAll('[data-finv]').forEach(b=>b.onclick=()=>{ finb.visao=b.dataset.finv; finb.sel=null; finb.ab=new Set(); finbRender(); });
   v.querySelectorAll('[data-fins]').forEach(b=>b.onclick=()=>{ finb.sub=b.dataset.fins; finbRender(); if(finb.sub==='orc') finbCarregarDet(); });
@@ -11794,6 +11925,7 @@ async function finbInit(){
       +'\n#fin_bi h1{margin-bottom:2px} #fin_bi>.sub{margin:0 0 12px} #fin_bi tr.finno{cursor:pointer} #fin_bi tr.finno.sel td{background:var(--ok-bg)} #fin_bi tr.finno:hover td{background:var(--bg)}'
       +'\n@media(min-width:860px){#app.wrap:has(#fin_bi:not(.hidden)){max-width:none;padding:0 24px} #app main#fin_bi{max-width:1500px}}';
     document.head.appendChild(st); }
+  await supGetMe(); FINB_AUX=null; finb.aux={};
   const a=await finAcesso(true);
   if(!(a&&a.ver)){ toast('Acesso restrito'); irPara('home'); return; }
   $('#finbAcessoBtn').classList.toggle('hidden',!a.admin);
@@ -20727,7 +20859,7 @@ const sgKv=pares=>'<div class="segkv">'+pares.filter(p=>p[1]!=null&&p[1]!=='').m
 // Área filtra tudo menos a CIPA (no BI a CIPA não tem relação com Área). "Sem dados" = tabela inteira vazia (cartão do BI).
 // abas ocultas no Power BI: só o administrador vê (2026-12-10)
 const abasVis=(abas,ocultas)=>abas.filter(([k])=>!ocultas.includes(k)||!!(ME&&ME.is_admin));
-const SB_ABAS=[['acid','Acidentes'],['vinc','Próprios × terceiros'],['insp','Inspeções'],['apr','APR'],['saude','Saúde ocupacional'],['dds','DDS'],['trein','Treinamentos'],['cipa','CIPA'],['ck','Reaterro e pavimento']];
+const SB_ABAS=[['geral','Visão Geral'],['acid','Acidentes'],['vinc','Próprios × terceiros'],['insp','Inspeções'],['apr','APR'],['saude','Saúde ocupacional'],['dds','DDS'],['trein','Treinamentos'],['cipa','CIPA'],['ck','Reaterro e pavimento']];
 // segmentações de cada página do BI: [tabela, coluna]
 const SB_SEG={acid:[['acidentes','Gravidade'],['acidentes','Tipo']],vinc:[['vinculo','Vínculo'],['vinculo','Empresa']],
   insp:[['inspecoes','Cargo'],['inspecoes','Responsável']],saude:[['saude','Cargo'],['saude','Tipo de Exame'],['saude','Situação ASO']],
@@ -20852,6 +20984,25 @@ function sbTab(rows,cols,max=300){ if(!rows.length) return sbVazio;
     +(rows.length>max?`<p class="sbnota">Mostrando ${max} de ${rows.length}.</p>`:''); }
 // ---- páginas (mesmos visuais do BI) ----
 const SB_PAG={
+// Visão Geral (aba oculta no Power BI: só administrador). ASO e situação dos treinamentos são a posição de hoje.
+geral(){ const A=sbF('acidentes'), I=sbF('inspecoes'), D=sbF('dds'), S=sbF('saude',{periodo:false}), Tt=sbF('treinamentos',{periodo:false}), T=sbF('treinamentos',{col:'Data de Realização'});
+  const a=sbAcid(A), i=sbInsp(I), d=sbDds(D), s=sbSaude(S), tr=sbTrein(T,Tt);
+  let h=sbKs([sbK('Acidentes',a.n,'n','acidentes',`C/ afast.: ${sbC(a.com,'n','acidentes')} · dias perdidos: ${sbC(a.dp,'n','acidentes')}`,1),
+    sbK('Dias sem acidente c/ afastamento',sbDiasSem(sbF('acidentes',{periodo:false})),'n','acidentes'),
+    sbK('% conformidade inspeções',i.conf,'%','inspecoes',`Participação no DDS: ${sbC(d.part,'%','dds')}`),
+    sbK('% ASO válidos',s.valid,'%','saude',`Treinamentos em dia: ${sbC(tr.emDia,'%','treinamentos')}`)]);
+  const ka=sbMeses([[A,'Data']]);
+  h+=sbBox('Acidentes '+sbPorT(),sbColChart(ka,[{nome:'Com afastamento',cor:SB_VE,v:sbSerie(ka,A,'Data',x=>sbCnt(x,'Classificação','Com Afastamento'))},
+    {nome:'Sem afastamento',cor:SB_COR[1],v:sbSerie(ka,A,'Data',x=>sbCnt(x,'Classificação','Sem Afastamento'))}],null),sbTempoCtl());
+  const ki=sbMeses([[I,'Data'],[D,'Data']]);
+  h+=sbBox('Inspeções e DDS '+sbPorT()+' × % conformidade',sbColChart(ki,[{nome:'Inspeções',cor:SB_COR[0],v:sbSerie(ki,I,'Data',x=>x.length)},{nome:'DDS realizados',cor:SB_COR[1],v:sbSerie(ki,D,'Data',x=>x.length)}],
+    {nome:'% Conformidade',cor:SB_OK,v:sbSerie(ki,I,'Data',x=>sbInsp(x).conf)}),sbTempoCtl());
+  const areas=[...new Set([A,I,D,S,Tt].flatMap(L=>L.map(x=>x['Área']||'(em branco)')))].sort((x,y)=>x.localeCompare(y,'pt-BR'));
+  const lin=(nome,f)=>{ const aa=sbAcid(f(A)), ii=sbInsp(f(I)), dd=sbDds(f(D)); return {nome,n:aa.n,com:aa.com,dp:aa.dp,insp:ii.n,conf:ii.conf,pend:ii.pend,dds:dd.n,part:dd.part,aso:sbSaude(f(S)).ve,trv:sbCnt(f(Tt),'Situação','Vencido')}; };
+  const M=areas.map(ar=>lin(ar,L=>L.filter(x=>(x['Área']||'(em branco)')===ar))); if(M.length) M.push(lin('Total',L=>L));
+  h+=sbBox('Indicadores por área',sbTab(M,[['Área','nome'],['Acidentes','n','n'],['C/ afast.','com','n'],['Dias perdidos','dp','n'],['Inspeções','insp','n'],['% Conformidade','conf','%'],
+    ['NCs pendentes','pend','n'],['DDS','dds','n'],['% part. DDS','part','%'],['ASO vencidos','aso','n'],['Treinamentos vencidos','trv','n']]));
+  return h; },
 acid(){ const A=sbF('acidentes'), a=sbAcid(A);
   let h=sbKs([sbK('Acidentes',a.n,'n','acidentes',`C/ afast.: ${sbC(a.com,'n','acidentes')} · s/ afast.: ${sbC(a.sem,'n','acidentes')}`,1),
     sbK('Acidentes graves',a.graves,'n','acidentes','',1),sbK('Dias perdidos',a.dp,'n','acidentes',`Dias debitados: ${sbC(a.dd,'n','acidentes')}`),
@@ -20984,7 +21135,7 @@ function sbMosaico(g){ if(!g) return; let grupo=null; [...g.children].forEach(el
     cols.forEach(c=>{ c.className='sbcol'; m.appendChild(c); }); m.classList.add('cols'); }); }
 function sbFiltrosAtivos(){ return !!($('#sbDe').value||$('#sbAte').value||$('#sbArea').value||$('#sbCons').value||Object.values(sbi.seg).some(Boolean)); }
 function sbRender(){ const v=$('#sbView'); if(!sbi.r) return;
-  const vis=abasVis(SB_ABAS,['acid','vinc','saude','trein']); if(!vis.some(([k])=>k===sbi.aba)) sbi.aba=vis[0][0];
+  const vis=abasVis(SB_ABAS,['geral','acid','vinc','saude','trein']); if(!vis.some(([k])=>k===sbi.aba)) sbi.aba=vis[0][0];
   $('#sbNav').innerHTML=vis.map(([k,l])=>`<button type="button" data-sba="${k}" class="${sbi.aba===k?'sel':''}"${sbi.aba===k?' aria-current="page"':''}>${l}</button>`).join('');
   const de=$('#sbDe').value, ate=$('#sbAte').value;
   $('#sbSegs').innerHTML=sbSegHtml();

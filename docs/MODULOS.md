@@ -6084,4 +6084,6 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
 - A restrição é só na tela: as funções do banco continuam entregando os dados a quem tem acesso ao BI.
 - Gestão da Produção ganhou também Visão Geral, Plano Semanal e Mensal e Performance (IRVP), todas só para admin (sw v588). A Performance precisa de `docs/migracao_prod_perf.sql` e da carga do `Parametros_Performance.xlsx`; os volumes vêm direto das tabelas do AcquaHub (o Power BI usa CSVs, que podem estar um ou dois meses atrás).
-- Faltam trazer: Custos (6 abas) e a Visão Geral do QSMS.
+- Gestão Financeira ganhou Verificação Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas e Adiantamentos, e o QSMS a Visão Geral, todas só para admin (sw v589).
+- Reembolsos, Fora das Contas e Adiantamentos precisam de `docs/migracao_fin_bi_ocultas.sql` e de um novo envio da Consulta de Parcelas (a carga passou a levar a "Data de cadastro").
+- Na Verificação, o Power BI lista os títulos dentro da matriz; no app a matriz vai até a conta N4 e os títulos a pagar vêm na tabela ao lado.
