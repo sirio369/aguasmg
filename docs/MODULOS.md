@@ -2928,6 +2928,13 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **PDF consolidado › 2 · Mobilização social (2026-12-11, sw v604, `docs/migracao_proj_rel_mobsocial.sql`):** entre a 1.1 Etapas e o
+    Relatório fotográfico (que vira 3; Documentos vira 4 — só quando há mobilização; sem OS o tópico não aparece e a numeração fica
+    como antes). `app_proj_mobsocial_os(p_kind,p_gid)`: OS 7327900 a até 35 m, só **EXECUTADA** e **NÃO EXEC. C/ VISITA**, 1 por
+    base de 10 dígitos, com o ponto do imóvel. Mapa 300×420 px à esquerda (intervenção, limite de 35 m e 1 bola por imóvel — verde
+    = alguma OS executada, laranja = só tentativa; prédio em leque) e, à direita, matrícula · OS · situação (bolinha) da mesma
+    altura do mapa, em até 3 colunas (linhas encolhem até 7 px; acima de ~170 OS passa da altura do mapa). O mapa é enquadrado
+    antes de desenhar (vetor em mapa sem vista quebra o SVG do Leaflet) e o "Imprimir" espera os dois mapas.
   - **Teste de estanqueidade = Relatório de Estanqueidade (2026-12-11, sw v603 — a v602 tinha um anexo próprio, substituído —, `docs/migracao_proj_estanq_relatorio.sql`, aplicado):** a etapa
     da execução `av_estanqueidade` não tem mais lançamento de % + foto (botão "Ver", sem "Lançar"): segue o documento **Relatório de
     Estanqueidade** (`rel_estanq`, 5 · Encerramento) — anexado = 100%, sem ele = 0%. No banco, `proj_estanq_aplica` roda em toda
