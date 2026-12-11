@@ -11670,13 +11670,13 @@ function finbAuxCalc(d){
   const E=(d.ext||[]).map(a=>({conta:tx(a[0]),d:dia(a[1]),doc:tx(a[2]),tit:tx(a[3]),s:num(a[4])}));
   const antes=(s,c)=>{ const i=s.indexOf(c); return i<0?s:s.slice(0,i); }, depois=(s,c)=>{ const i=s.indexOf(c); return i<0?'':s.slice(i+1); };
   const unico=(L,ch)=>{ const v=new Set(); return L.filter(x=>{ const k=ch(x); if(v.has(k)) return false; v.add(k); return true; }); };
-  const porCod=L=>L.slice().sort((a,b)=>(b.cod??-Infinity)-(a.cod??-Infinity));
+  // título com vários itens: o Power BI fica com a primeira linha do arquivo (a ordenação do Power Query não vale para o Distinct)
   const dias=(a,b)=>(!a||!b)?null:Math.round((Date.parse(a)-Date.parse(b))/864e5), c2=v=>Math.round(v*100)/100;
   // saídas das contas monitoradas, por documento + número do título
   const mon={}; E.forEach(x=>{ if(!x.s||x.conta==null||!(x.conta.startsWith('130085736')||x.conta.startsWith('130086177'))||x.doc==null||x.tit==null) return;
     const k=x.doc+'|'+antes(x.tit,'/'), g=mon[k]||(mon[k]={v:0,d:null}); g.v+=x.s; if(x.d&&(!g.d||x.d<g.d)) g.d=x.d; });
   // Reembolsos
-  const dd=unico(porCod(P),x=>x.tit+'|'+x.parc);
+  const dd=unico(P,x=>x.tit+'|'+x.parc);
   const nfs={}; dd.filter(x=>(x.conta==='TRANSITO'||x.conta==='C-TRANSITO')&&(x.doc==='NFE'||x.doc==='NFSE')&&x.liq>0).forEach(x=>{ const k=c2(x.liq); (nfs[k]=nfs[k]||[]).push(x); });
   const reemb=dd.filter(x=>x.doc==='RAD').map(r=>{ const cand=r.liq>0?(nfs[c2(r.liq)]||[]):[], dist=n=>{ const q=dias(n.cad,r.cad); return q==null?9999:Math.abs(q); };
     const nf=cand.slice().sort((a,b)=>dist(a)-dist(b))[0]||null, ex=mon['RAD.'+nz(r.ndoc)+'|'+r.tit], dn=nf?dias(nf.cad,r.cad):null;
@@ -11687,7 +11687,7 @@ function finbAuxCalc(d){
   // Adiantamentos: abatimento por NF em ordem de pagamento (FIFO por fornecedor)
   const pagas=unico(P.filter(x=>x.st==='PAGA'&&x.baixa>0),x=>[x.tit,x.parc,x.baixa,x.pag,x.conta,x.liq].join('|'));
   const abat=pagas.filter(x=>x.conta==='REAPROPFIN'||x.liq==null||x.liq===0);
-  const adts=unico(porCod(P.filter(x=>x.doc==='ADT')),x=>x.tit+'|'+x.parc).map(a=>{ const ex=mon['ADT.'+nz(a.ndoc)+'|'+a.tit]; return {...a,pe:ex?ex.v:null,de:ex?ex.d:null}; });
+  const adts=unico(P.filter(x=>x.doc==='ADT'),x=>x.tit+'|'+x.parc).map(a=>{ const ex=mon['ADT.'+nz(a.ndoc)+'|'+a.tit]; return {...a,pe:ex?ex.v:null,de:ex?ex.d:null}; });
   const asc=(a,b)=>a===b?0:a==null?-1:b==null?1:a<b?-1:1;
   const adt=[]; [...new Set(adts.map(a=>a.cred).filter(c=>c!=null))].forEach(cred=>{
     const pool=abat.filter(x=>x.cred===cred).sort((a,b)=>asc(a.pag,b.pag)).map(x=>({...x,resta:x.baixa}));
