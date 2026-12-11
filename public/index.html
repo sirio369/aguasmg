@@ -6312,6 +6312,17 @@ function pjXSit(n){ const p=pjPct(n)||0, m=n.k==='m', f=v=>String(v||0).replace(
 function pjXEnsaio(n){ const rb=pjReatBloco(pjCurIv(),n); if(!rb) return ''; const st=rb.req&&rb.req.status;
   return st==='reprovado'?'ensaio reprovado':(!st&&(rb.rea.p||0)>=100?'definir ensaio':''); }
 const PJ_FIN_CH=['av_piloto','av_pullback'];
+// Teste de estanqueidade (2026-12-11, app_proj_estanq_relatorio): não se lança % nem foto — Obras anexa o relatório (PDF) e a
+// etapa conta 100%; o relatório fica no nó (n.rel). Árvore antiga sem `c` é reconhecida pelo nome.
+const pjIsEstanq=n=>!!n&&(n.c==='av_estanqueidade'||(!n.c&&n.k==='%'&&/^teste de estanqueidade/i.test(n.n||'')));
+function pjEstBox(n,ents){ const ok=pjExecOk, r=n.rel, inp=t=>`<label class="btn ghost pjmini" style="cursor:pointer">${t}<input type="file" accept="application/pdf" data-pjestf hidden></label>`;
+  let h='<div class="pjfin">';
+  if(r) h+=`<span>Relatório: <a href="${SBASE+r.path}" target="_blank" rel="noopener">${pjEsc(r.nome||'abrir')}</a>${r.por?' · '+pjEsc(r.por):''}${r.em?' em '+pjDDMM(r.em):''}</span>${ok?`<span style="display:flex;gap:6px">${inp('Trocar')}<button type="button" class="btn ghost pjmini" data-pjestrm>Remover</button></span>`:''}`;
+  else if((pjPct(n)||0)>=100) h+=`<span>Concluído por lançamentos anteriores, sem relatório anexado</span>${ok?inp('Anexar relatório'):''}`;
+  else h+=ok?`<span>Anexe o relatório do teste (PDF) para concluir a etapa</span>${inp('Anexar relatório')}`:'<span>Aguardando o relatório do teste</span>';
+  h+='</div>';
+  if(ents.length) h+=`<div class="pjhint" style="margin:0">Lançamentos anteriores: ${ents.length}</div>`;
+  return h; }
 const pjXReg=n=>{ const rid='pn'+Math.random().toString(36).slice(2,8); pjReg[rid]=n; return rid; };
 function pjXSel(n){ const ed=pjIsValaSel(n)&&pjPodeObras(), opts=n.opts||PJ_PECA_TIPOS;
   return ed?`<select class="pjselc" data-sel="${pjXReg(n)}" aria-label="${pjEsc(n.n)}"><option value=""${n.v?'':' selected'}>— tipo —</option>${opts.map(o=>`<option${o===n.v?' selected':''}>${o}</option>`).join('')}</select>`
@@ -6333,6 +6344,7 @@ function pjXPainel(n,rid,vala){
   const iv=pjCurIv(), m=n.k==='m', fim=(pjPct(n)||0)>=100, pux=pjIsPux(iv,n), ents=(iv?pjAvancosCur[pjNodeKey(iv,n)]:null)||[];
   let h=`<div class="pjlaunch" id="${rid}L">`;
   if(vala) h+=`<div class="pjlh"><b>${pjEsc(vala.n)} · ${pjEsc(n.n)}</b><span>${pjXSit(n)}</span></div>`;
+  if(pjIsEstanq(n)) return h+pjEstBox(n,ents)+`</div>`;
   // Finalizado (2026-12-10): a obra declara a perfuração piloto / o puxamento terminados mesmo abaixo da metragem do projeto
   if(m&&PJ_FIN_CH.includes(n.c)){
     if(n.fin) h+=`<div class="pjfin"><span>Finalizada${n.fin_por?' por '+pjEsc(n.fin_por):''}${n.fin_em?' em '+pjDDMM(n.fin_em):''}</span>${pjPodeObras()?`<button type="button" class="btn ghost pjmini" data-pjfin="${n.c}" data-v="0">Desfazer</button>`:''}</div>`;
@@ -6422,6 +6434,22 @@ function pjWireTree(d,rerender){
       Object.values(pjAvancosCur).forEach(arr=>(arr||[]).forEach(x=>{ if(x&&x.id===id) Object.assign(x,data||{}); }));
       toast('Diâmetro e rua salvos'); const k=pjSnapOpen(d); rerender(k); }
     catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
+  // Teste de estanqueidade: anexar/trocar/remover o relatório (2026-12-11, app_proj_estanq_relatorio)
+  const pjEstSet=async(path,nome)=>{ const iv=pjCurIv(), n=iv&&iv.arv.find(pjIsEstanq); if(!n) return false;
+    const k=iv.kind+'|'+iv.gid; if(pjSaveT[k]){ clearTimeout(pjSaveT[k]); delete pjSaveT[k]; await pjSaveNow(iv); }
+    const {data,error}=await sb.rpc('app_proj_estanq_relatorio',{p_kind:iv.kind,p_gid:iv.gid,p_path:path,p_nome:nome}); if(error) throw error;
+    delete n.rel; if(data&&data.no){ n.c=data.no.c; n.p=data.no.p; if(data.no.rel) n.rel=data.no.rel; }
+    if(data&&data.old_path){ try{ await sb.storage.from('fotos-campo').remove([data.old_path]); }catch(_){} }
+    pjPipeLoad(iv,true); const kk=pjSnapOpen(d); rerender(kk); return true; };
+  d.querySelectorAll('[data-pjestf]').forEach(inp=>{ inp.onclick=e=>e.stopPropagation(); inp.onchange=async()=>{ const iv=pjCurIv(), file=inp.files&&inp.files[0]; inp.value=''; if(!iv||!file) return;
+    if(file.type&&file.type!=='application/pdf'){ toast('Envie um arquivo PDF'); return; }
+    toast('Enviando relatório…'); const path='projetos/'+iv.kind+'/'+iv.gid+'/estanqueidade_'+crypto.randomUUID()+'.pdf';
+    try{ const up=await sb.storage.from('fotos-campo').upload(path,file,{contentType:'application/pdf',upsert:true}); if(up.error) throw up.error;
+      await pjEstSet(path,file.name); toast('Relatório anexado · teste de estanqueidade concluído'); }
+    catch(err){ try{ await sb.storage.from('fotos-campo').remove([path]); }catch(_){} toast('Erro ao anexar: '+(err.message||err)); } }; });
+  d.querySelectorAll('[data-pjestrm]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation();
+    if(!confirm('Remover o relatório do teste de estanqueidade? A etapa volta a 0%.')) return; b.disabled=true;
+    try{ await pjEstSet(null,null); toast('Relatório removido'); }catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
   // Finalizado / Desfazer (2026-12-10, app_proj_item_finalizar): só Obras; o servidor marca o nó e recalcula o %
   d.querySelectorAll('[data-pjfin]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const iv=pjCurIv(), ch=b.dataset.pjfin, fin=b.dataset.v==='1';
     const n=iv&&iv.arv.find(x=>x.c===ch); if(!n) return;
