@@ -2928,7 +2928,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
-  - **Teste de estanqueidade = Relatório de Estanqueidade (2026-12-11, sw v602, `docs/migracao_proj_estanq_relatorio.sql`):** a etapa
+  - **Teste de estanqueidade = Relatório de Estanqueidade (2026-12-11, sw v603 — a v602 tinha um anexo próprio, substituído —, `docs/migracao_proj_estanq_relatorio.sql`, aplicado):** a etapa
     da execução `av_estanqueidade` não tem mais lançamento de % + foto (botão "Ver", sem "Lançar"): segue o documento **Relatório de
     Estanqueidade** (`rel_estanq`, 5 · Encerramento) — anexado = 100%, sem ele = 0%. No banco, `proj_estanq_aplica` roda em toda
     gravação da árvore (trigger BEFORE `proj_estado_estanq`, antes do `proj_estado_pct`) e o trigger `proj_doc_estanq` em
