@@ -4178,7 +4178,7 @@ function pjInit(ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx]; const st=$('#'+E.ti
 }
 // busca: todas as palavras digitadas, sem acento/maiúscula e ignorando separadores ("des37" = "DES_37"); cada campo comparado à parte
 const pjBNorm=x=>String(x==null?'':x).normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z0-9 ]+/g,'');
-function pjBusca(iv){ const q=pjBNorm(pjFq.replace(/[_\-./]+/g,'')).trim(); if(!q) return true;
+function pjBusca(iv,qq){ const q=pjBNorm((qq==null?pjFq:qq).replace(/[_\-./]+/g,'')).trim(); if(!q) return true;
   const os=((iv.pipe||{}).os)||'', h=[iv.cod,iv.ref,iv.local,iv.dmc,(PJ_TIPOS[iv.tipo]||{}).n,iv.resp,iv.cons,pjEndTxt(iv),os].map(x=>pjBNorm(x).replace(/ /g,'')).join('|');
   // sigla curta + número = um termo só ("AL 13" → "AL13"): senão o "13" casava com o F13 de outra AL (2026-12-11)
   const ws=[]; q.split(/ +/).forEach(w=>{ const ant=ws[ws.length-1]; if(ant&&/^[0-9]+$/.test(w)&&/^[A-Z]{1,4}$/.test(ant)) ws[ws.length-1]=ant+w; else ws.push(w); });
@@ -4736,6 +4736,10 @@ const pjMedPuxM=iv=>{ const c=PJ_RS_METRO[iv.tipo], n=c&&(iv.arv||[]).find(x=>x.
 const pjMedAb=iv=>pjMedEhRede(iv)?pjMetrNum(((iv.pipe||{}).asbuilt_m)):null;
 const pjMedFonte=iv=>{ if(!pjMedEhRede(iv)) return null; if(pjMedAb(iv)!=null) return 'ab'; const m=pjMedDe(iv); return m&&m.usa_pux&&pjMedPuxM(iv)!=null?'pux':null; };
 const pjMedMetr=iv=>{ const f=pjMedFonte(iv); return f==='ab'?pjMedAb(iv):f==='pux'?pjMedPuxM(iv):null; };
+// as 4 metragens de uma rede (Resumo › Medição e Excel, 2026-12-11): projeto = geometria importada (extensao_m), puxamento/assentamento
+// lançado pelas equipes, as built (oficial) e a final que vai para a medição + de onde veio (as built; puxamento só c/ a opção da obra)
+const pjMedMetr4=iv=>{ if(!pjMedEhRede(iv)) return null; const f=pjMedFonte(iv), pj=iv.ext!=null&&iv.ext!==''?+iv.ext:null;
+  return {proj:pj,pux:pjMedPuxM(iv),ab:pjMedAb(iv),fin:pjMedMetr(iv),org:f==='ab'?'As built':f==='pux'?pjMedPuxNome(iv):'Sem as built'}; };
 const pjMedMetrTxt=iv=>{ const f=pjMedFonte(iv); return f==='ab'?pjMetrFmt(pjMedAb(iv))+' m':f==='pux'?pjMetrFmt(pjMedPuxM(iv))+' m ('+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+')':'sem as built'; };
 let pjMedEdit=null;   // id da intervenção com o formulário aberto
 function pjMedSecHtml(iv,ctx){ const m=pjMedDe(iv)||{}, pode=pjPodeObras(), ed=pode&&pjMedEdit===iv.id;
@@ -5723,7 +5727,9 @@ function pjSupAcessoRender(){
 // % total = pjIvPct (média das etapas de topo, igual ao card); % no período = % no fim do período − % no início, reconstruindo a
 // árvore "no tempo" (desfaz os lançamentos de intervencao_avanco posteriores à data; ts = data da execução, inclusive retroativo).
 // Metragem de rede (sem dupla contagem): HDD = Puxamento (av_pullback), VCA = Assentamento de tubulação (av_assentamento).
-let pjRsVis='exec', pjRsQuick='mes', pjRsDe='', pjRsAte='', pjRsCons='', pjRsTipo='', pjRsTodas=false;
+let pjRsVis='exec', pjRsQuick='mes', pjRsDe='', pjRsAte='', pjRsCons='', pjRsTipo='', pjRsTodas=false, pjRsQ='';
+// filtros do Resumo (as 2 abas): consórcio, tipo e a busca por texto da lista de Intervenções (pjBusca, 2026-12-11)
+const pjRsIvOk=iv=>(!pjRsCons||iv.cons===pjRsCons)&&(!pjRsTipo||iv.tipo===pjRsTipo)&&pjBusca(iv,pjRsQ);
 let pjRsFeed=[];
 const PJ_RS_METRO={rede_hdd:'av_pullback',rede_vca:'av_assentamento'};
 async function pjResumoLoad(){
@@ -5765,6 +5771,7 @@ function pjResumo(){
   $('#pjRsBody').innerHTML=`
    <div class="rsseg" id="pjRsVisSeg" style="margin-bottom:10px"><button data-v="exec">Execução</button><button data-v="med">Medição</button></div>
    <div class="rsf">
+     <input type="search" id="pjRsQ" value="${pjEsc(pjRsQ)}" placeholder="Código, nome, rua, DMC ou OS SIGOS" style="flex:1 1 100%;min-width:0;font-size:14px;padding:9px 10px">
      <div class="rsseg" id="pjRsQuickSeg"><button data-q="hoje">Hoje</button><button data-q="7d">7 dias</button><button data-q="mes">Este mês</button><button data-q="tudo">Tudo</button></div>
      <div class="rsdt"><input type="date" id="pjRsDe" value="${pjRsDe}" title="De"><span>até</span><input type="date" id="pjRsAte" value="${pjRsAte}" title="Até"></div>
      <select id="pjRsCons"><option value="">Todos os consórcios</option>${consOpts.map(c=>`<option${c===pjRsCons?' selected':''}>${c}</option>`).join('')}</select>
@@ -5778,13 +5785,14 @@ function pjResumo(){
   b.querySelector('#pjRsAte').onchange=e=>{ pjRsAte=e.target.value; pjRsQuick='custom'; pjResumo(); };
   b.querySelector('#pjRsCons').onchange=e=>{ pjRsCons=e.target.value; pjRsRender(); };
   b.querySelector('#pjRsTipo').onchange=e=>{ pjRsTipo=e.target.value; pjRsRender(); };
+  { const qi=b.querySelector('#pjRsQ'); let tm=null; qi.oninput=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if(pjRsQ!==qi.value){ pjRsQ=qi.value; pjRsRender(); } },250); }; qi.onsearch=()=>{ pjRsQ=qi.value; pjRsRender(); }; }
   b.querySelectorAll('#pjRsVisSeg button').forEach(bt=>{ bt.classList.toggle('sel',bt.dataset.v===pjRsVis); bt.onclick=()=>{ pjRsVis=bt.dataset.v; pjResumo(); }; });
   const td=b.querySelector('#pjRsTodas'); if(td) td.onchange=e=>{ pjRsTodas=e.target.checked; pjRsRender(); };
   pjRsRender();
 }
 function pjRsLinhas(){
   const [from,to]=pjRsRange();
-  return PJ_IVS.filter(iv=>(!pjRsCons||iv.cons===pjRsCons)&&(!pjRsTipo||iv.tipo===pjRsTipo)&&pjRsEmExec(iv)).map(iv=>{
+  return PJ_IVS.filter(iv=>pjRsIvOk(iv)&&pjRsEmExec(iv)).map(iv=>{
     const evs=pjRsFeed.filter(e=>e.ivId===iv.id);
     const noPer=evs.filter(e=>(from==null||e.ts>=from)&&(to==null||e.ts<=to));
     const pFim=to==null?pjIvPct(iv):pjRsPctSem(iv,evs.filter(e=>e.ts>to));
@@ -5804,7 +5812,7 @@ function pjRsRender(){
   const soma=(t,f)=>rows.filter(r=>r.iv.tipo===t).reduce((a,r)=>a+(f(r)||0),0);
   const hP=soma('rede_hdd',r=>r.mPer), vP=soma('rede_vca',r=>r.mPer);
   // acumulado = toda a rede já executada (consórcio/tipo filtrados), independente do período
-  const acu=t=>PJ_IVS.filter(iv=>iv.tipo===t&&(!pjRsCons||iv.cons===pjRsCons)&&(!pjRsTipo||iv.tipo===pjRsTipo)).reduce((a,iv)=>{ const m=pjRsMetroIv(iv); return a+(m?m.exec:0); },0);
+  const acu=t=>PJ_IVS.filter(iv=>iv.tipo===t&&pjRsIvOk(iv)).reduce((a,iv)=>{ const m=pjRsMetroIv(iv); return a+(m?m.exec:0); },0);
   const hA=acu('rede_hdd'), vA=acu('rede_vca'), fA=rows.reduce((a,r)=>a+(r.mt?r.mt.exec:0),0);
   const comAv=rows.filter(r=>r.nPer>0).length;
   const bar=p=>`<div class="pjrsbarra"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></div>`;
@@ -5842,7 +5850,7 @@ let pjRsMedSit='';
 const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s; };
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
-  const base=PJ_IVS.filter(iv=>(!pjRsCons||iv.cons===pjRsCons)&&(!pjRsTipo||iv.tipo===pjRsTipo)&&pjPipeStatus(iv)!=='configuracao');
+  const base=PJ_IVS.filter(iv=>pjRsIvOk(iv)&&pjPipeStatus(iv)!=='configuracao');
   const noPer=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return true; const t=new Date(m.data+'T12:00').getTime(); return (from==null||t>=from)&&(to==null||t<=to); };
   const todas=base.filter(noPer), por={}; PJ_MSIT.forEach(([k])=>por[k]=[]); todas.forEach(iv=>por[pjMedSit4(iv)].push(iv));
   const metr=a=>a.reduce((t,iv)=>{ const m=pjMedEhRede(iv)?pjMedMetr(iv):null; return t+(m||0); },0);
@@ -5854,31 +5862,77 @@ function pjRsMedRender(out){
   const lst=(pjRsMedSit?por[pjRsMedSit]:todas).slice();
   const ordK=PJ_MSIT_ORD;
   lst.sort((a,b)=>(ordK[pjMedSit4(a)]-ordK[pjMedSit4(b)])||((pjMedDe(a)||{}).medicao||0)-((pjMedDe(b)||{}).medicao||0)||String((pjMedDe(a)||{}).data||'').localeCompare(String((pjMedDe(b)||{}).data||''))||String(a.cod).localeCompare(String(b.cod)));
+  const fmM=v=>v==null?'<span style="color:var(--mut)">—</span>':fm(v)+' m';
+  const osDe=iv=>String((iv.pipe||{}).os||'').split(/[,;\s]+/).filter(Boolean);
   const sitTag=k=>{ const x=PJ_MSIT.find(y=>y[0]===k); return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:9px;height:9px;border-radius:50%;background:${x[2]}"></i>${x[1]}</span>`; };
   const trs=lst.map(iv=>{ const m=pjMedDe(iv)||{}, t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, k=pjMedSit4(iv), mt=pjMedEhRede(iv)?pjMedMetr(iv):null;
     return `<tr data-rsiv="${iv.id}"><td><b>${iv.local}</b><div class="pjmono">${iv.cod}${iv.ref&&iv.ref!==iv.cod?' · '+iv.ref:''}</div><div class="tp">${t.n}${iv.cons?' · '+iv.cons:''}</div></td>
       <td>${sitTag(k)}${k==='medida'&&m.pend?'<div class="tp" style="color:#b45309">com pendência</div>':''}</td>
+      <td>${osDe(iv).map(o=>`<div class="pjmono">${pjEsc(o)}</div><div>${sgxS(o).replace('class="sgx"','class="sgx" style="margin-left:0"')}</div>`).join('')||'<span style="color:var(--mut)">—</span>'}</td>
       <td>${m.pend?(m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'):'—'}</td>
       <td class="c">${m.liberado?pjDMA(m.data):'—'}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
-      <td class="c">${pjMedEhRede(iv)?(mt!=null?`<b>${fm(mt)} m</b>${pjMedFonte(iv)==='pux'?'<div class="tp">'+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+'</div>':''}`:'<span style="color:var(--mut)">sem as built</span>'):'—'}</td></tr>`; }).join('');
+      ${(M=>!M?'<td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td>':`<td class="c">${fmM(M.proj)}</td><td class="c">${fmM(M.pux)}</td><td class="c">${fmM(M.ab)}</td>
+      <td class="c">${M.fin!=null?`<b>${fm(M.fin)} m</b><div class="tp">${M.org==='As built'?'as built':M.org.split(' ')[0].toLowerCase()}</div>`:'<span style="color:var(--mut)">sem as built</span>'}</td>`)(pjMedMetr4(iv))}</tr>`; }).join('');
   // por medição: só quando já existe medição
   const medidas=por.medida, grupos={}; medidas.forEach(iv=>{ const k=pjMedDe(iv).medicao; (grupos[k]=grupos[k]||[]).push(iv); });
   const porMed=Object.keys(grupos).map(Number).sort((a,b)=>a-b).map(k=>{ const a=grupos[k], h=metr(a.filter(x=>x.tipo==='rede_hdd')), v=metr(a.filter(x=>x.tipo==='rede_vca'));
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td></tr>`; }).join('');
   out.innerHTML=barra+leg
-   +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar CSV</button></div>`
-   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Situação</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Metragem</th></tr></thead><tbody>${trs}</tbody></table></div>`
+   +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar Excel</button></div>`
+   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Situação</th><th>OS SIGOS</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Projeto</th><th class="c">Puxamento</th><th class="c">As built</th><th class="c">Final (medição)</th></tr></thead><tbody>${trs}</tbody></table></div>`
      :'<p class="sub" style="margin-top:12px">Nenhuma intervenção nessa situação no período/filtros selecionados.</p>')
    +(porMed?`<div class="sec" style="margin-top:16px">Por medição</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total</th></tr></thead><tbody>${porMed}</tbody></table></div>`:'')
-   +`<p class="pjhint" style="margin-top:8px">Metragem = as built, só nas redes HDD e VCA; sem as built, a do puxamento (HDD) ou do assentamento (VCA) quando a obra marcou essa opção. VRP, macromedidor e registro não têm metragem.</p>`;
+   +`<p class="pjhint" style="margin-top:8px">Projeto = geometria da intervenção; Puxamento = lançado pelas equipes (assentamento na VCA). A final vai para a medição: o as built; sem as built, o puxamento só quando a obra marcou essa opção. VRP, macromedidor e registro não têm metragem.</p>`;
   out.querySelectorAll('[data-msit]').forEach(b=>b.onclick=()=>{ const k=b.dataset.msit; pjRsMedSit=pjRsMedSit===k?'':k; pjRsMedRender(out); });
   out.querySelectorAll('[data-rsiv]').forEach(tr=>tr.onclick=()=>pjOpen(tr.dataset.rsiv,'projeto_resumo'));
-  const cs=$('#pjRsMedCsv'); if(cs) cs.onclick=()=>{
-    const n=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
-    const rows=[['Intervencao','Codigo da folha','ID','Consorcio','Tipo','Situacao','Pendencia','Liberada em','Medicao','Mes da medicao','Metragem (m)','Origem da metragem'],
-      ...lst.map(iv=>{ const m=pjMedDe(iv)||{}; return [iv.local,iv.cod,iv.ref||'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,PJ_MSIT.find(x=>x[0]===pjMedSit4(iv))[1],m.pend?(m.pend_obs||'sim'):'',m.liberado?pjDMA(m.data):'',m.medicao||'',m.medicao?pjMedMes(m.medicao):'',pjMedEhRede(iv)?n(pjMedMetr(iv)):'',pjMedEhRede(iv)?(({ab:'As built',pux:pjMedPuxNome(iv)})[pjMedFonte(iv)]||''):'']; })];
-    const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-    try{ const u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); const a=document.createElement('a'); a.href=u; a.download='medicao_projetos.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast('CSV gerado'); }catch(e){ toast('Não consegui gerar o CSV'); } };
+  const cs=$('#pjRsMedCsv'); if(cs) cs.onclick=async()=>{ if(cs.disabled) return; cs.disabled=true; const t0=cs.textContent; cs.textContent='Gerando…';
+    try{ const ExcelJS=await excelJsLib(); const oss=[...new Set(lst.flatMap(osDe))]; const sg={}; await Promise.all(oss.map(o=>sgxGet(o).then(i=>sg[o]=i)));
+      const buf=await pjRsMedXlsx(ExcelJS,lst,osDe,sg); const u=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+      const a=document.createElement('a'); a.href=u; a.download='medicao_projetos_'+new Date().toISOString().slice(0,10)+'.xlsx'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast('Excel gerado'); }
+    catch(e){ toast('Não consegui gerar o Excel'); } finally{ cs.disabled=false; cs.textContent=t0; } };
+}
+// Excel da aba Medição (2026-12-11): mesma lista da tela (filtros + situação escolhida), faixa de título no padrão dos relatórios
+// do app, situação colorida, OS SIGOS com a situação no SIGOS, metragem numérica e linha de total; uma OS por linha da intervenção.
+async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
+  const NAVY='FF1F3864', TEAL='FF0E7490', ZEBRA='FFF7F9FC', BRANCO='FFFFFFFF';
+  const SIT={nao:['FFF1F5F9','FF475569'],pend:['FFFEF3C7','FF92400E'],ok:['FFDCFCE7','FF15803D'],medida:['FFDBEAFE','FF1D4ED8']};
+  const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}), fonte=o=>Object.assign({name:'Calibri',size:10},o||{});
+  const dt=s=>{ if(!s) return null; const [y,m,d]=String(s).slice(0,10).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
+  const sgTxt=i=>!i?'':i.sit==='executada'?'Executada'+(i.ex?' em '+sgxDt(i.ex):''):i.sit==='encerrada_sem_execucao'?'Encerrada sem execução'+(i.st?' ('+i.st+')':''):i.sit==='pendente'?(i.st||'Pendente'):i.sit==='nao_encontrada'?'Não aparece nos relatórios SIGOS':i.sit==='invalida'?'Número fora do padrão SIGOS':'';
+  const TIT='Projetos — liberação para medição';
+  const filtros=[pjRsPerTxt()+' (data da liberação)',pjRsCons||'Todos os consórcios',pjRsTipo?(PJ_TIPOS[pjRsTipo]||{}).n:'Todos os tipos',
+    pjRsMedSit?(PJ_MSIT.find(x=>x[0]===pjRsMedSit)||[])[1]:'Todas as situações',pjRsQ.trim()?'Busca: '+pjRsQ.trim():''].filter(Boolean).join('   |   ');
+  const wb=new ExcelJS.Workbook(); wb.creator='AcquaHub'; wb.created=new Date(); wb.title=TIT;
+  const cols=[['Intervenção',34],['Código da folha',24],['ID',18],['Consórcio',18],['Tipo',18],['Situação',22],['OS SIGOS',17],['Situação no SIGOS',28],
+    ['Pendência',34],['Liberada em',12],['Medição',12],['Mês da medição',14],['Projeto (m)',12],['Puxamento (m)',13],['As built (m)',12],['Final p/ medição (m)',14],['Origem da final',22]], NC=cols.length, NUM=[13,14,15,16];
+  const ws=wb.addWorksheet('Medição',{views:[{state:'frozen',xSplit:1,ySplit:5,showGridLines:false}],
+    pageSetup:{paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,margins:{left:0.4,right:0.4,top:0.6,bottom:0.6,header:0.25,footer:0.25}},
+    headerFooter:{oddHeader:'&L&8&K64748BAcquaHub · '+TIT,oddFooter:'&L&8&K64748BGerado em '+new Date().toLocaleDateString('pt-BR')+'&R&8&K64748BPágina &P de &N'}});
+  ws.columns=cols.map(([,w])=>({width:w}));
+  ws.mergeCells(1,1,1,NC); ws.getCell(1,1).value=TIT; ws.getCell(1,1).font=fonte({bold:true,size:16,color:{argb:BRANCO}});
+  ws.mergeCells(2,1,2,NC); ws.getCell(2,1).value=filtros; ws.getCell(2,1).font=fonte({size:9,color:{argb:'FFD6E0F0'}});
+  for(let c=1;c<=NC;c++){ ws.getCell(1,c).fill=fill(NAVY); ws.getCell(2,c).fill=fill(NAVY); ws.getCell(3,c).fill=fill(TEAL); }
+  [1,2].forEach(r=>ws.getCell(r,1).alignment={vertical:'middle',indent:1}); ws.getRow(1).height=30; ws.getRow(2).height=18; ws.getRow(3).height=4;
+  const h=ws.getRow(5); h.values=cols.map(([l])=>l); h.height=30;
+  for(let c=1;c<=NC;c++){ const x=h.getCell(c); x.font=fonte({bold:true,color:{argb:BRANCO}}); x.fill=fill(NAVY); x.alignment={vertical:'middle',horizontal:'center',wrapText:true}; }
+  ws.autoFilter={from:{row:5,column:1},to:{row:5,column:NC}};
+  let r=6, zb=false; const tot=[0,0,0,0], r2=v=>v==null?null:Math.round(v*100)/100;
+  lst.forEach(iv=>{ zb=!zb; const m=pjMedDe(iv)||{}, k=pjMedSit4(iv), M=pjMedMetr4(iv), oss=osDe(iv); if(M) [M.proj,M.pux,M.ab,M.fin].forEach((v,q)=>{ if(v!=null) tot[q]+=v; });
+    (oss.length?oss:['']).forEach((o,oi)=>{ const row=ws.getRow(r++);
+      row.values=[iv.local,iv.cod,iv.ref&&iv.ref!==iv.cod?iv.ref:'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,(PJ_MSIT.find(x=>x[0]===k)||[])[1]+(k==='medida'&&m.pend?' (com pendência)':''),
+        o,o?sgTxt(sg[o]):'',m.pend?(m.pend_obs||'não descrita'):'',m.liberado?dt(m.data):null,m.medicao?'Medição '+m.medicao:'',m.medicao?pjMedMes(m.medicao):'',
+        ...(oi||!M?[null,null,null,null,'']:[r2(M.proj),r2(M.pux),r2(M.ab),r2(M.fin),M.org])];
+      for(let c=1;c<=NC;c++){ const x=row.getCell(c); x.font=fonte(); x.border={bottom:{style:'hair',color:{argb:'FFCBD5E1'}}}; x.alignment={vertical:'middle',wrapText:c===1||c===9};
+        if(zb) x.fill=fill(ZEBRA); }
+      const st=row.getCell(6); st.fill=fill(SIT[k][0]); st.font=fonte({bold:true,color:{argb:SIT[k][1]}}); st.alignment={horizontal:'center',vertical:'middle'};
+      const i=o&&sg[o]; if(i){ const x=row.getCell(8); x.font=fonte({bold:true,color:{argb:i.sit==='executada'?'FF15803D':i.sit==='pendente'?'FF92400E':i.sit==='nao_encontrada'?'FF64748B':'FFB91C1C'}}); }
+      row.getCell(7).font=fonte({name:'Consolas'}); row.getCell(10).numFmt='dd/mm/yyyy'; row.getCell(10).alignment={horizontal:'center',vertical:'middle'};
+      [11,12].forEach(c=>row.getCell(c).alignment={horizontal:'center',vertical:'middle'}); NUM.forEach(c=>row.getCell(c).numFmt='#,##0.00');
+      if(!oi&&M){ const f=row.getCell(16); f.font=fonte({bold:true}); f.fill=fill('FFE0F2FE'); } }); });
+  const t=ws.getRow(r); t.getCell(1).value='Total ('+lst.length+' intervenç'+(lst.length===1?'ão':'ões')+')'; NUM.forEach((c,q)=>{ const L=String.fromCharCode(64+c); t.getCell(c).value=r>6?{formula:'SUM('+L+'6:'+L+(r-1)+')',result:Math.round(tot[q]*100)/100}:0; });
+  for(let c=1;c<=NC;c++){ const x=t.getCell(c); x.font=fonte({bold:true}); x.fill=fill('FFE2E8F0'); x.border={top:{style:'thin',color:{argb:'FF1F3864'}}}; }
+  NUM.forEach(c=>t.getCell(c).numFmt='#,##0.00'); t.height=20;
+  return wb.xlsx.writeBuffer();
 }
 function pjResumoCsv(rows){
   const [from,to]=pjRsRange(), per=(from?pjFmtD(from):'início')+' a '+(to?pjFmtD(to):'hoje');
