@@ -2990,6 +2990,8 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     só nas redes sem as built — grava na hora (`data-morig`). O as built sempre prevalece. Origem "Projeto" na lista e no Excel.
   - **Excel da Medição com Rua(s) e Bairro(s)** (2026-12-11, sw v615): colunas depois do Tipo, do endereço automático (`iv.end`,
     `pjEndRuas`/`pjEndBairros`; várias ruas separadas por " · ").
+  - **Chips de situação com seleção múltipla** (2026-12-11, sw v616): `pjRsMedSit` virou lista; cada chip liga/desliga,
+    "Todas" limpa; tabela, totais, barra e Excel (filtros no cabeçalho) seguem a seleção.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
