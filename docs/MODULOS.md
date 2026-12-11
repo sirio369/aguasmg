@@ -2928,6 +2928,13 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Finalizado na perfuração piloto e no puxamento (2026-12-10, sw v597, `docs/migracao_proj_finalizado.sql`):** no painel
+    de lançamento dessas duas etapas (HDD, `av_piloto`/`av_pullback`), o responsável de obras toca **Marcar como finalizada**
+    quando a atividade terminou abaixo da metragem do projeto: é o ponto final e a etapa passa a contar **100%**, independente
+    dos lançamentos (Desfazer volta a contar pela metragem). O nó ganha `fin`/`fin_por`/`fin_em`, gravados só pela RPC
+    `app_proj_item_finalizar(p_kind,p_gid,p_chave,p_fin)` (gate `proj_obras_pode`, histórico `finalizado`/`desfinalizado` em
+    `intervencao_etapa_evento`); `proj_no_pct` e `pjPct` dão 100% p/ nó `m` com `fin`, e `proj_arv_preserva` mantém o `fin` ao
+    gravar a árvore. A **metragem executada continua a real** (Consolidador, RDO, extensão e medição seguem pelos metros lançados).
   - **Sem nome de arquivo (2026-12-10, sw v596, só front):** o PDF consolidado não mostra o nome dos arquivos — nem na seção 3 · Documentos (só "Anexo N", "mesmo arquivo de …" e a metragem do as built) nem abaixo do título das páginas de anexo.
   - **Sem o aviso dos anexos (2026-12-10, sw v595, só front):** a seção 3 · Documentos não tem mais a frase "Os anexos são incluídos na íntegra ao final deste documento…"; os anexos seguem logo depois.
   - **Sem % de execução (2026-12-10, sw v593, só front):** o PDF consolidado não mostra mais o % de execução: saiu o campo da seção 1 (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN) e o selo "N% execução" do topo (o `.relBadge` fica vazio e escondido só como âncora do logo do `relComLogo`).

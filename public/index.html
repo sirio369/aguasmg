@@ -290,6 +290,7 @@ body.pjcheio{overflow:hidden}
 .pjregv{font-family:ui-monospace,monospace;font-size:12px;color:var(--ink);background:var(--bg);border:1px solid var(--line);padding:2px 8px;border-radius:6px}
 .pjlaunch{display:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:11px;margin:0 0 10px 27px}
 .pjlaunch.on{display:block}
+.pjfin{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);font-size:12.5px;color:var(--mut)}
 .pjlaunch .lin{display:flex;gap:8px;align-items:center;margin-bottom:9px}
 .pjlaunch input{flex:1;font-size:15px;padding:9px 10px}
 .pjlaunch .btn{margin-top:0}
@@ -4106,6 +4107,7 @@ async function pjAvancosLoad(iv){ pjAvancosCur={}; if(!iv||iv.gid==null) return 
 function pjPct(node){
   if(node.ativo===false||node.k==='reg'||node.k==='sel'||node.k==='doc')return null;   // documento é etapa do pipeline, não avanço
   if(node.k==='%')return node.p;
+  if(node.k==='m'&&node.fin)return 100;   // finalizado pela obra (2026-12-10, app_proj_item_finalizar): ponto final, conta 100%
   if(node.k==='m')return node.meta?Math.min(100,Math.round(node.exec/node.meta*100)):0;   // metro acima da meta não passa de 100% (não esconde etapa faltando)
   if(node.f&&node.f.length){const vs=node.f.map(pjPct).filter(v=>v!=null);return vs.length?Math.round(vs.reduce((a,b)=>a+b,0)/vs.length):0;}
   return 0;
@@ -6258,11 +6260,13 @@ function pjNodeHtml(node){
 // ---- execução no campo (projeto_det, bloco 4) — 2026-12-01: marcador por etapa, valas em cartões e lançamento curto (quanto + foto + Salvar)
 const pjXIc=p=>p>=100?'<span class="pjxi ok" role="img" aria-label="Concluída">✓</span>':p>0?`<span class="pjxi go" style="--p:${p}" role="img" aria-label="Em andamento"></span>`:'<span class="pjxi" role="img" aria-label="A fazer"></span>';
 function pjXSit(n){ const p=pjPct(n)||0, m=n.k==='m', f=v=>String(v||0).replace('.',','), q=m?`${f(n.exec)} de ${f(n.meta)} ${n.un}`:`${f(n.p)}%`;
+  if(m&&n.fin) return `Finalizada · ${q}`;
   if(p>=100) return m?`Concluída · ${(n.exec||0)>(n.meta||0)?q+' (acima da meta)':f(n.exec)+' '+n.un}`:'Concluída';
   return p>0?`Em andamento · ${q}`:(m?`A fazer · ${f(n.meta)} ${n.un}`:'A fazer'); }
 // pendência do ensaio de compactação que pede ação de Obras (informativa): fica visível sem abrir a etapa
 function pjXEnsaio(n){ const rb=pjReatBloco(pjCurIv(),n); if(!rb) return ''; const st=rb.req&&rb.req.status;
   return st==='reprovado'?'ensaio reprovado':(!st&&(rb.rea.p||0)>=100?'definir ensaio':''); }
+const PJ_FIN_CH=['av_piloto','av_pullback'];
 const pjXReg=n=>{ const rid='pn'+Math.random().toString(36).slice(2,8); pjReg[rid]=n; return rid; };
 function pjXSel(n){ const ed=pjIsValaSel(n)&&pjPodeObras(), opts=n.opts||PJ_PECA_TIPOS;
   return ed?`<select class="pjselc" data-sel="${pjXReg(n)}" aria-label="${pjEsc(n.n)}"><option value=""${n.v?'':' selected'}>— tipo —</option>${opts.map(o=>`<option${o===n.v?' selected':''}>${o}</option>`).join('')}</select>`
@@ -6284,6 +6288,10 @@ function pjXPainel(n,rid,vala){
   const iv=pjCurIv(), m=n.k==='m', fim=(pjPct(n)||0)>=100, pux=pjIsPux(iv,n), ents=(iv?pjAvancosCur[pjNodeKey(iv,n)]:null)||[];
   let h=`<div class="pjlaunch" id="${rid}L">`;
   if(vala) h+=`<div class="pjlh"><b>${pjEsc(vala.n)} · ${pjEsc(n.n)}</b><span>${pjXSit(n)}</span></div>`;
+  // Finalizado (2026-12-10): a obra declara a perfuração piloto / o puxamento terminados mesmo abaixo da metragem do projeto
+  if(m&&PJ_FIN_CH.includes(n.c)){
+    if(n.fin) h+=`<div class="pjfin"><span>Finalizada${n.fin_por?' por '+pjEsc(n.fin_por):''}${n.fin_em?' em '+pjDDMM(n.fin_em):''}</span>${pjPodeObras()?`<button type="button" class="btn ghost pjmini" data-pjfin="${n.c}" data-v="0">Desfazer</button>`:''}</div>`;
+    else if(pjPodeObras()) h+=`<div class="pjfin"><span>Terminou abaixo do projeto?</span><button type="button" class="btn ghost pjmini" data-pjfin="${n.c}" data-v="1">Marcar como finalizada</button></div>`; }
   // OS SIGOS da recomposição (sgos/sgos_em no próprio nó, salvo no snapshot): selo + aviso pelo vínculo SIGOS (SGX_INPUTS, campo "OS da recomposição")
   if(!m&&n.n==='Recomposição de pavimento'){ const os=n.sgos||'';
     h+=`<div class="pjrecos"><span class="lbl">OS SIGOS da recomposição</span>`
@@ -6368,6 +6376,16 @@ function pjWireTree(d,rerender){
     try{ const {data,error}=await sb.rpc('app_proj_avanco_pux_set',{p_id:id,p_diametro_mm:parseFloat(dv.replace(',','.')),p_rua:rua}); if(error) throw error;
       Object.values(pjAvancosCur).forEach(arr=>(arr||[]).forEach(x=>{ if(x&&x.id===id) Object.assign(x,data||{}); }));
       toast('Diâmetro e rua salvos'); const k=pjSnapOpen(d); rerender(k); }
+    catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
+  // Finalizado / Desfazer (2026-12-10, app_proj_item_finalizar): só Obras; o servidor marca o nó e recalcula o %
+  d.querySelectorAll('[data-pjfin]').forEach(b=>b.onclick=async ev=>{ ev.stopPropagation(); const iv=pjCurIv(), ch=b.dataset.pjfin, fin=b.dataset.v==='1';
+    const n=iv&&iv.arv.find(x=>x.c===ch); if(!n) return;
+    if(!confirm(fin?`Marcar "${n.n}" como finalizada com ${pjMmFmt(n.exec||0)} de ${pjMmFmt(n.meta||0)} m? A etapa passa a contar 100%.`:`Desfazer a finalização de "${n.n}"? Volta a contar pela metragem lançada.`)) return;
+    b.disabled=true;
+    try{ const k=iv.kind+'|'+iv.gid; if(pjSaveT[k]){ clearTimeout(pjSaveT[k]); delete pjSaveT[k]; await pjSaveNow(iv); }
+      const {data,error}=await sb.rpc('app_proj_item_finalizar',{p_kind:iv.kind,p_gid:iv.gid,p_chave:ch,p_fin:fin}); if(error) throw error;
+      delete n.fin; delete n.fin_por; delete n.fin_em; if(data&&data.no) Object.assign(n,{fin:data.no.fin,fin_por:data.no.fin_por,fin_em:data.no.fin_em});
+      pjPipeLoad(iv,true); toast(fin?'Etapa finalizada':'Finalização desfeita'); const kk=pjSnapOpen(d); rerender(kk); }
     catch(err){ toast('Erro: '+(err.message||err)); b.disabled=false; } });
   // Corrigir / Excluir abrem um formulário de cada vez embaixo do lançamento
   const pjAvForm=(b,id,qual)=>{ const fe=d.querySelector('[data-pjavedf="'+id+'"]'), fx=d.querySelector('[data-pjavdelf="'+id+'"]'), f=qual==='ed'?fe:fx, o=qual==='ed'?fx:fe;
