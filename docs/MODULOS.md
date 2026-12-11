@@ -2928,6 +2928,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **"Não se aplica" no Relatório de Qualidade da Pavimentação (2026-12-11, sw v611, `docs/migracao_proj_rel_pav_nao_aplica.sql`):**
+    `rel_pav` entrou em `PJ_NA_FASE5` e na RPC `app_proj_etapa_nao_aplica` (junto do `rel_solda`); quem marca é a Qualidade (ator da
+    etapa). Conta como feito e dá para desfazer.
   - **Aprovar item de intervenção legado (2026-12-11, `docs/migracao_proj_aprov_legado.sql`, só banco, aplicado):** `app_proj_etapa_avaliar`
     aceita item `acionavel` **ou** `pend_legado` (legado marca os pendentes das fases 1–3 como pend_legado, fora de fila/prazo, mas a
     tela mostra Aprovar/Reprovar). Antes dava "não há documento aguardando esta aprovação" (ex.: Vistoria cautelar da CON-06-AL-16-F14).
