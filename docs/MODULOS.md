@@ -2928,6 +2928,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Sem o aviso dos anexos (2026-12-10, sw v595, só front):** a seção 3 · Documentos não tem mais a frase "Os anexos são incluídos na íntegra ao final deste documento…"; os anexos seguem logo depois.
   - **Sem % de execução (2026-12-10, sw v593, só front):** o PDF consolidado não mostra mais o % de execução: saiu o campo da seção 1 (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN) e o selo "N% execução" do topo (o `.relBadge` fica vazio e escondido só como âncora do logo do `relComLogo`).
   - **Relatório fotográfico por dia (2026-12-10, sw v590, só front):** o PDF consolidado não tem mais "Progresso por atividade" nem
     "Avanços por atividade · subatividade" (quantitativos, %, autor, obs). No lugar, a seção **2 Relatório fotográfico**: as fotos dos
