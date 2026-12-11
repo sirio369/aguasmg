@@ -2928,6 +2928,14 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **⚙️ Acessos do Projetos (2026-12-11, sw v600, `docs/migracao_proj_acessos.sql`):** engrenagem no topo do hub (só admin)
+    abre `projeto_acesso` (agora **Projetos · Acessos**, volta p/ Projetos): tabela usuário × **Obras · Engenharia · Qualidade**
+    com busca e filtro ("com algum acesso", "com acesso a …") e a contagem por coluna. O switch liga/desliga a liberação
+    individual (`perfil.proj_obras_acesso` / `proj_sup_acesso` / `qualidade_acesso`, RPC `app_proj_acessos_set`); quem tem pelo
+    **cargo** (Obras: `proj_obras_cargos()`; Qualidade: Técnico de Qualidade / Coord. QSMSS) ou é **admin** aparece marcado e
+    travado. `app_proj_acessos_listar` (admin). A Qualidade é a mesma da Gestão de Pavimento › Ensaios. Saiu o 🔐 ao lado de
+    Engenharia (e o do `projeto_sup`). **Busca da lista:** sigla curta + número viram um termo só ("AL 13" = "AL13") — antes o
+    "13" casava com o F13 de outra AL.
   - **6 · Medição: puxamento + pendência (2026-12-11, sw v599, `docs/migracao_proj_medicao_pend.sql`):** a seção "Liberado
     para medição" virou **6 · Medição**. Rede **sem as built** ganha a opção **"Usar a metragem do puxamento da tubulação"**
     (HDD, `av_pullback`; na VCA, Assentamento de tubulação) como metragem final (`intervencao_medicao.usa_puxamento`; o as built,
