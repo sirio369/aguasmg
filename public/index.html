@@ -6751,14 +6751,14 @@ function pjLoadPdfJs(){ return new Promise((res,rej)=>{ if(window.pdfjsLib){res(
 async function pjRelPdf(iv){ if(!iv)return;
   if(!document.getElementById('relStyle')){ const s=document.createElement('style'); s.id='relStyle'; s.textContent=REL_CSS; document.head.appendChild(s); }
   let ov=document.getElementById('relatorio'); if(!ov){ ov=document.createElement('div'); ov.id='relatorio'; document.body.appendChild(ov); }
-  pjFolhaCss(); pjRelPranchas=[]; await pjRelHashLoad(iv);
+  pjFolhaCss(); pjRelPranchas=[]; await pjRelHashLoad(iv); await pjRelMobLoad(iv);
   // nome do PDF salvo = nº da OS SIGOS (o "Salvar como PDF" usa o título da página); volta ao fechar
   const osN=String((pjPipeItem('os_sigos')||{}).valor||'').replace(/\D/g,''), tit0=document.title;
   document.title=osN||String(iv.cod||'relatorio').replace(/[\\/:*?"<>|]+/g,'_');
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
   ov.style.display='block'; document.body.classList.add('pjRelImp');
-  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); document.title=tit0; if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; } };
-  const mapaOk=pjRelMapa(iv);
+  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); document.title=tit0; if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; } if(pjRelMobMap){ try{ pjRelMobMap.remove(); }catch(_){} pjRelMobMap=null; } };
+  const mapaOk=Promise.all([pjRelMapa(iv),pjRelMobMapa(iv)]);
   const pb=document.getElementById('relPrint'); if(pb) pb.onclick=()=>window.print();
   try{ await pjRelRenderAnexos(iv); }catch(e){ const bx=document.getElementById('relAnexos'); if(bx) bx.innerHTML='<p class="relPend">Falha ao preparar anexos: '+((e&&e.message)||e)+'</p>'; }
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
@@ -6768,6 +6768,44 @@ async function pjRelPdf(iv){ if(!iv)return;
 // tamanho fixo em px (320×240): na impressão a folha é mais estreita que a tela e um mapa de largura variável sairia deslocado
 // mapa da intervenção no bloco de dados (mesmo desenho do mapa do detalhe: traçado na cor do status + I/F, ou o ponto), sem
 // controles e sem interação. Resolve quando os blocos do mapa carregam (ou em 8 s), p/ não imprimir o mapa em branco.
+// 2 · Mobilização social (2026-12-11, app_proj_mobsocial_os): OS 7327900 a até 35 m, só EXECUTADA e NÃO EXEC. C/ VISITA.
+// Mapa (300×420 px fixos, como o do cabeçalho) à esquerda com 1 bola por imóvel (verde = alguma OS executada; laranja = só
+// tentativa) e, à direita, a tabela matrícula · OS · situação da MESMA altura do mapa, em até 3 colunas; muita OS = linhas mais
+// baixas (mín. 7 px, ~170 OS); acima disso a tabela passa da altura do mapa.
+let pjRelMob=null, pjRelMobMap=null;
+const PJ_RMOB_H=420, PJ_RMOB_EX='#16a34a', PJ_RMOB_TE='#d97706';
+async function pjRelMobLoad(iv){ pjRelMob=null;
+  try{ const {data,error}=await sb.rpc('app_proj_mobsocial_os',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error; pjRelMob=data||null; }catch(_){ pjRelMob=null; } }
+const pjRelMobOs=()=>(pjRelMob&&pjRelMob.os)||[];
+function pjRelMobHtml(num){ const os=pjRelMobOs(); if(!os.length) return '';
+  const ncol=Math.min(3,Math.max(1,Math.ceil(os.length/32))), per=Math.ceil(os.length/ncol), RH=Math.max(7,Math.min(13,Math.floor((PJ_RMOB_H-16)/per))), fs=Math.min(8.5,RH*.68).toFixed(1);
+  const gc='grid-template-columns:46px 1fr 8px;gap:4px;align-items:center';
+  const head=`<div style="display:grid;${gc};height:16px;font-size:8.5px;font-weight:700;color:#555;border-bottom:1px solid #ccc"><span>Matrícula</span><span>OS SIGOS</span><span></span></div>`;
+  const cel=o=>`<div style="display:grid;${gc};height:${RH}px;border-bottom:1px solid #f0f0f0;font-size:${fs}px;white-space:nowrap"><span>${pjEsc(o.m)}</span><span style="font-family:monospace">${pjEsc(o.os)}</span><i style="width:7px;height:7px;border-radius:50%;background:${o.ex?PJ_RMOB_EX:PJ_RMOB_TE}"></i></div>`;
+  const cols=[]; for(let c=0;c<ncol;c++) cols.push(os.slice(c*per,(c+1)*per));
+  const leg=(c,t)=>`<span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};vertical-align:-1px"></i> ${t}</span>`;
+  return `<div class="relSec"><span class="relNum">${num}</span> Mobilização social</div>`
+    +`<div style="display:flex;gap:12px;align-items:flex-start;margin-top:8px;break-inside:avoid;page-break-inside:avoid">`
+    +`<div style="flex:0 0 300px"><div id="relMobMapa" style="width:300px;height:${PJ_RMOB_H}px;border:1px solid #ccc"></div>`
+    +`<div style="font-size:9.5px;color:#444;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">${leg(PJ_RMOB_EX,'Executada')}${leg(PJ_RMOB_TE,'Não exec. c/ visita')}</div></div>`
+    +`<div style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(${ncol},minmax(0,1fr));gap:0 10px;align-items:start">${cols.map(c=>`<div>${head}${c.map(cel).join('')}</div>`).join('')}</div></div>`; }
+function pjRelMobMapa(iv){ const el=document.getElementById('relMobMapa'); if(!el||typeof L==='undefined') return Promise.resolve();
+  if(pjRelMobMap){ try{ pjRelMobMap.remove(); }catch(_){} pjRelMobMap=null; }
+  const map=pjRelMobMap=L.map(el,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,fadeAnimation:false,zoomAnimation:false,inertia:false});
+  const tl=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+  const col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
+  // enquadra ANTES de desenhar (vetor num mapa sem vista quebra o renderizador SVG)
+  const buf=pjRelMob&&pjRelMob.buffer?L.geoJSON(pjRelMob.buffer,{style:{color:'#7c3aed',weight:1,dashArray:'4 3',fillOpacity:.04},interactive:false}):null;
+  if(buf) map.fitBounds(buf.getBounds(),{padding:[6,6],animate:false}); else if(iv.ll) map.setView(iv.ll,18,{animate:false}); else map.fitBounds(L.latLngBounds(iv.lls),{padding:[28,28],animate:false});
+  if(buf) buf.addTo(map);
+  if(iv.ll) L.circleMarker(iv.ll,{radius:8,color:'#fff',weight:3,fillColor:col,fillOpacity:1,interactive:false}).addTo(map);
+  else { L.polyline(iv.lls,{color:'#fff',weight:8,opacity:.95,interactive:false}).addTo(map); L.polyline(iv.lls,{color:col,weight:5,interactive:false}).addTo(map); }
+  // 1 bola por imóvel; imóveis no mesmo ponto (prédio) em leque em volta do ponto
+  const im={}; pjRelMobOs().forEach(o=>{ const x=im[o.m]||(im[o.m]={lat:o.lat,lon:o.lon,ex:false}); if(o.ex) x.ex=true; });
+  const grp={}; Object.values(im).forEach(m=>{ const k=(+m.lat).toFixed(6)+','+(+m.lon).toFixed(6); (grp[k]=grp[k]||[]).push(m); });
+  Object.values(grp).forEach(arr=>arr.forEach((m,i)=>{ const r=arr.length>1?0.00004*Math.min(1.4,.5+arr.length/6):0, a=i/arr.length*2*Math.PI;
+    L.circleMarker([+m.lat+Math.sin(a)*r,+m.lon+Math.cos(a)*r],{radius:5,color:'#fff',weight:1.5,fillColor:m.ex?PJ_RMOB_EX:PJ_RMOB_TE,fillOpacity:1,interactive:false}).addTo(map); }));
+  return new Promise(ok=>{ let feito=false; const fim=()=>{ if(!feito){ feito=true; ok(); } }; tl.once('load',fim); setTimeout(fim,8000); }); }
 let pjRelMap=null;
 function pjRelMapa(iv){ const el=document.getElementById('relMapa'); if(!el||typeof L==='undefined'){ if(el) el.remove(); return Promise.resolve(); }
   if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; }
@@ -6904,9 +6942,11 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
   // 1.1 Etapas = sumário de tudo o que o relatório contém
   const linha=(num,nome,onde)=>'<tr><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#777;width:44px">'+num+'</td><td style="padding:4px 6px;border-bottom:1px solid #eee"><b>'+nome+'</b></td><td style="padding:4px 6px;border-bottom:1px solid #eee;color:#555;white-space:nowrap">'+onde+'</td></tr>';
   h+='<div class="relSec"><span class="relNum">1.1</span> Etapas</div>';
-  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')+linha('2','Relatório fotográfico','neste documento')
-    +(itens.length?linha('3','Documentos','neste documento'):'')
-    +itens.map((it,k)=>linha('3.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
+  const temMob=pjRelMobOs().length>0, nF=temMob?3:2, nD=nF+1;
+  h+='<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:6px">'+linha('1','Dados da intervenção','neste documento')
+    +(temMob?linha('2','Mobilização social','neste documento'):'')+linha(String(nF),'Relatório fotográfico','neste documento')
+    +(itens.length?linha(String(nD),'Documentos','neste documento'):'')
+    +itens.map((it,k)=>linha(nD+'.'+(k+1),it.nome,it.natureza==='os'?('nº '+it.valor):(anexDe(it.chave)+(it.chave==='as_built'&&mAb?' · '+fm(mAb):'')))).join('')+'</table>';
   // 2 Relatório fotográfico (2026-12-10): sem datas, sem %/quantitativos/autor — as fotos dos lançamentos separadas por
   // atividade, cada atividade em ordem cronológica e as atividades na ordem em que começaram; legenda = subatividade.
   const ats=[];
@@ -6914,16 +6954,17 @@ function pjRelDocHtml(iv){ const t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, p=Math.round(
     g.subs.forEach(sb=>sb.avs.forEach(e=>(e.fotos||[]).filter(Boolean).forEach(f=>fs.push([sb.sub!==g.atividade?sb.sub:'',f,+new Date(e.ts)]))));
     if(fs.length){ fs.sort((a,b)=>a[2]-b[2]); ats.push({n:g.atividade,fs}); } });
   ats.sort((a,b)=>a.fs[0][2]-b.fs[0][2]);
-  h+='<div class="relSec"><span class="relNum">2</span> Relatório fotográfico</div>';
+  if(temMob) h+=pjRelMobHtml(2);
+  h+='<div class="relSec"><span class="relNum">'+nF+'</span> Relatório fotográfico</div>';
   if(!ats.length) h+='<div class="relPend">Nenhuma foto registrada nesta intervenção.</div>';
   else ats.forEach(a=>{
     h+='<div style="margin-top:14px;font-weight:700;color:#0a7d5e;border-bottom:1px solid #d7e5df;padding-bottom:3px">'+pjEsc(a.n)+' <span style="color:#777;font-weight:400">· '+a.fs.length+' foto'+(a.fs.length>1?'s':'')+'</span></div>'
       +relFotos(a.fs.map(f=>[f[0]||a.n,f[1]])); });
   if(itens.length){
-    h+='<div class="relSec"><span class="relNum">3</span> Documentos</div>';
+    h+='<div class="relSec"><span class="relNum">'+nD+'</span> Documentos</div>';
     itens.forEach((it,k)=>{
-      if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">3.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
-      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">3.'+(k+1)+'</span> <b>'+it.nome+'</b> — '+anexDe(it.chave)+(junto(it.chave).length?' (mesmo arquivo de '+junto(it.chave).join(', ')+')':'')+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')+'</div>';   // sem o nome dos arquivos (2026-12-10)
+      if(it.natureza==='os') h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">'+nD+'.'+(k+1)+'</span> <b>'+it.nome+'</b> — nº '+it.valor+'</div>';
+      else h+='<div style="font-size:12px;margin-top:7px"><span style="color:#777">'+nD+'.'+(k+1)+'</span> <b>'+it.nome+'</b> — '+anexDe(it.chave)+(junto(it.chave).length?' (mesmo arquivo de '+junto(it.chave).join(', ')+')':'')+(it.chave==='as_built'&&mAb?' · metragem '+fm(mAb):'')+'</div>';   // sem o nome dos arquivos (2026-12-10)
     });
   }
   h+='<div id="relAnexos">'+(anex.length?'<p class="relPend">⏳ Preparando anexos…</p>':'')+'</div>';
