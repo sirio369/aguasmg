@@ -5682,8 +5682,8 @@ async function pjImpProcessar(){
 }
 // Suporte · Acesso — mini-cadeado da categoria: define quem acessa (protótipo localStorage; lista real de usuários via sup_admin_usuarios)
 let _pjAcessoUsers=[];
-// ⚙️ Acessos do Projetos (2026-12-11, admin): por pessoa, Obras · Engenharia · Qualidade. A liberação individual liga/desliga aqui;
-// admin e cargo (Obras: proj_obras_cargos; Qualidade: Técnico de Qualidade / Coord. QSMSS) aparecem marcados e travados.
+// ⚙️ Acessos do Projetos (2026-12-11, admin): por pessoa, Obras · Engenharia · Qualidade. Só a liberação individual daqui vale
+// (o cargo não libera nada desde docs/migracao_proj_acesso_sem_cargo.sql); admin aparece marcado e travado.
 // RPCs app_proj_acessos_listar / app_proj_acessos_set (docs/migracao_proj_acessos.sql)
 const PJ_AC_PAPEIS=[['obras','Obras','Lançar avanço, OS, vistoria, liberar para medição e finalizar'],['eng','Engenharia','Configurar, importar e liberar intervenções'],['qual','Qualidade','Aprovações e ensaios de reaterro (vale também na Gestão de Pavimento)']];
 let pjAcF='';
@@ -5699,15 +5699,15 @@ async function pjSupAcesso(){
   const sf=$('#pjAcessoF'); sf.value=pjAcF; sf.onchange=()=>{ pjAcF=sf.value; pjSupAcessoRender(); };
   pjSupAcessoRender();
 }
-const pjAcTem=(u,k)=>!!(u.admin||u[k].ind||u[k].cargo);
+const pjAcTem=(u,k)=>!!(u.admin||u[k].ind);
 function pjSupAcessoRender(){
   const termo=(($('#pjAcessoBusca')||{}).value||'').toLowerCase().trim();
   PJ_AC_PAPEIS.forEach(([k])=>{ const el=$('#pjAcN_'+k); if(el) el.textContent='('+_pjAcessoUsers.filter(u=>pjAcTem(u,k)).length+')'; });
   const arr=_pjAcessoUsers.filter(u=>(!termo||[u.nome,u.email,u.cargo].some(x=>(x||'').toLowerCase().includes(termo)))
     &&(!pjAcF||(pjAcF==='algum'?PJ_AC_PAPEIS.some(([k])=>pjAcTem(u,k)):pjAcTem(u,pjAcF))));
   const box=$('#pjAcessoList'); if(!box) return;
-  const cel=(u,k)=>{ const fixo=u.admin?'admin':(u[k].cargo?'pelo cargo':''), on=u.admin||u[k].cargo||u[k].ind;
-    return `<td class="c"><span class="pjsw sm ${on?'on':''} ${fixo?'dis':''}" ${fixo?`title="Acesso ${fixo==='admin'?'de administrador':'pelo cargo '+pjEsc(u.cargo||'')}"`:`data-acc="${u.id}" data-pap="${k}" role="switch" aria-checked="${on}" tabindex="0"`}></span>${fixo?`<small class="pjacfx">${fixo}</small>`:''}</td>`; };
+  const cel=(u,k)=>{ const fixo=u.admin?'admin':'', on=u.admin||u[k].ind;
+    return `<td class="c"><span class="pjsw sm ${on?'on':''} ${fixo?'dis':''}" ${fixo?`title="Acesso de administrador"`:`data-acc="${u.id}" data-pap="${k}" role="switch" aria-checked="${on}" tabindex="0"`}></span>${fixo?`<small class="pjacfx">${fixo}</small>`:''}</td>`; };
   box.innerHTML=arr.length?arr.map(u=>`<tr><td><b>${pjEsc(u.nome||'—')}</b><div class="tp">${pjEsc(u.cargo||'sem cargo')}${u.email&&u.email!==u.nome?' · '+pjEsc(u.email):''}</div></td>${PJ_AC_PAPEIS.map(([k])=>cel(u,k)).join('')}</tr>`).join('')
     :'<tr><td colspan="4" class="sub">Ninguém com esse filtro.</td></tr>';
   box.querySelectorAll('[data-acc]').forEach(sw=>sw.onclick=async()=>{ const id=sw.dataset.acc, k=sw.dataset.pap, on=!sw.classList.contains('on'), u=_pjAcessoUsers.find(x=>x.id===id);
@@ -6583,7 +6583,7 @@ function pjRenderDet(keep){
   // sem portões de fase (2026-11-18): a Execução fica aberta desde o início; o status mostra só onde o pipeline está
   // aviso só para quem não pode lançar; quem pode vê direto as etapas
   const aviso=!ab4?`<div class="pjbanner warn">⏳ <span><b>Execução fechada</b> — atualize a tela para carregar o pipeline.</span></div>`
-    :(pjExecOk?'':`<div class="pjbanner warn"><span>Você pode consultar, mas não lançar. O avanço é dos responsáveis de obras: Supervisor de Produção, Coordenador de Serviços, Gestor de Obras e Assistente de Engenharia.</span></div>`);
+    :(pjExecOk?'':`<div class="pjbanner warn"><span>Você pode consultar, mas não lançar. O avanço é de quem tem acesso de Obras (Projetos › ⚙️ Acessos).</span></div>`);
   const execHtml=`${aviso}<div class="pjtree">${iv.arv.map(pjNodeHtml).join('')}</div>`;
   $('#pjDet').innerHTML=`${pjHdHtml(iv)}
    ${pjRamHtml(iv)}
@@ -8178,7 +8178,7 @@ if($('#pqeSalvar')) $('#pqeSalvar').addEventListener('click',async()=>{ if(!pqe)
   if(!ok){ btn.textContent='Salvar ensaio'; pqeValidar(); return; }
   g.itens=(g.itens||[]).filter(i=>i.id!==it.id); if(!g.itens.length) pqlUltimo=pqlUltimo.filter(x=>x!==g); // sai da fila local já (o servidor tira quando o ensaio sincroniza)
   pqe=null; irPara('pavqual'); });
-// ⚙️ acesso da Qualidade (admin): engrenagem perfil.qualidade_acesso; cargos Técnico de Qualidade / Coordenador de QSMSS têm sempre
+// ⚙️ acesso da Qualidade (admin): engrenagem perfil.qualidade_acesso (o cargo não libera mais, 2026-12-11; mesma liberação da ⚙️ do Projetos)
 let _pqlAcUsers=[];
 async function pqlAcInit(){ if(!(ME&&ME.is_admin)){ irPara('home'); return; }
   const cont=$('#pqlAcList'); if(cont) cont.innerHTML='<p class="sub">Carregando…</p>';

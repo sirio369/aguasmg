@@ -374,7 +374,7 @@ pwa/
   `app_pav_executar(p_id,p_data)` segue no banco sem uso.
   **Ensaio de reaterro (2026-11-02, sw v314):** antes da OS o programador responde por tipo "Necessita ensaio de compactação
   do reaterro?" (`app_pav_reaterro_decidir`); Sim → fila da **Qualidade** (tela `pavqual`, Home › 🛠️ Execução, gate
-  `ME.qualidade` = admin/engrenagem `qualidade_acesso`/cargo Téc. Qualidade ou Coord. QSMSS) que registra o ensaio em campo
+  `ME.qualidade` = admin/engrenagem `qualidade_acesso`; cargo não libera desde 2026-12-11) que registra o ensaio em campo
   (GPS travado, resultado, método, GC, laudo PDF/foto, fotos — `app_pav_reaterro_ensaio`, fila offline); reprovado → "Reaterro
   refeito em [data]" (`app_pav_reaterro_refeito`) → novo ensaio; aprovado/Não → criação da OS. A pavprog virou uma **esteira**
   (Análise › Ensaio › Refazer › Criação de OS › Execução › Executada, com contagem; o ponto aparece em cada etapa onde tem tipo)
@@ -596,7 +596,7 @@ da árvore tem o campo da OS SIGOS (nó `sgos`), com selo/aviso do vínculo SIGO
 `projeto_qual`); lista/mapa com status do pipeline, "com quem está" e busca por palavra-chave (chips de prazo da lista removidos na v521); **Etapas** em acordeão na
 configuração (No escopo?, Liberar) e no detalhe (anexar com folha A0–A4, link da vistoria, OS, aprovar/reprovar); a
 árvore ficou só com a execução (chave estável `c` por etapa de topo). **Lançar avanço e salvar a árvore exigem ator**
-(Obras = admin ou cargo Supervisor de Produção/Coordenador de Serviços/Gestor de Obras; Engenharia = `proj_sup_acesso`)
+(Obras = admin ou `proj_obras_acesso`; Engenharia = `proj_sup_acesso`; Qualidade = `qualidade_acesso` — todos pela ⚙️ Projetos · Acessos, sem cargo desde 2026-12-11)
 e só a Engenharia mexe no cadeado; `situacao_atual` saiu do schema 7. **Ensaio de reaterro no projeto (sw v320,
 `docs/migracao_proj_reaterro.sql`):** a Recomposição de pavimento de cada bloco (Vala N, Câmara, Caixa, Obra civil, Peça; raiz na VCA)
 só libera com o ensaio de compactação aprovado pela Qualidade — Obras pede no `projeto_det` (`app_proj_reaterro_solicitar`), a

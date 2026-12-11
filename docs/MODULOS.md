@@ -2928,6 +2928,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Acesso só pela engrenagem (2026-12-11, sw v601, `docs/migracao_proj_acesso_sem_cargo.sql`):** o cargo deixou de liberar
+    Obras (`proj_obras_pode`/`proj_obras_uuids`) e Qualidade (`pav_qualidade_pode`/`_uuids`, vale também na Gestão de Pavimento);
+    só admin ou a liberação individual. Na virada, quem tinha só pelo cargo ganhou a liberação individual (14 de Obras, 1 de
+    Qualidade). `proj_obras_cargos()` ficou sem uso.
   - **⚙️ Acessos do Projetos (2026-12-11, sw v600, `docs/migracao_proj_acessos.sql`):** engrenagem no topo do hub (só admin)
     abre `projeto_acesso` (agora **Projetos · Acessos**, volta p/ Projetos): tabela usuário × **Obras · Engenharia · Qualidade**
     com busca e filtro ("com algum acesso", "com acesso a …") e a contagem por coluna. O switch liga/desliga a liberação
