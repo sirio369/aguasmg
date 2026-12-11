@@ -5855,7 +5855,8 @@ function pjRsRender(){
 // (as não liberadas não têm data e aparecem sempre). "Por medição" só quando já há medição.
 // na ordem do fluxo (barra e botões); a tabela vai pela coluna Intervenção
 const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['mpend','Medida com pendência','#7c3aed'],['medida','Medida sem pendência','#0e639c']];   // medida separada por pendência (2026-12-11)
-let pjRsMedSit='', pjRsMedOrd={k:'iv',d:1};   // ordenação da tabela (clique no título: 1º clique = maior→menor, 2º inverte)
+let pjRsMedSit=[],   // situações marcadas nos chips (seleção múltipla, 2026-12-11; vazio = todas)
+    pjRsMedOrd={k:'iv',d:1};   // ordenação da tabela (clique no título: 1º clique = maior→menor, 2º inverte)
 const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s==='medida'?(pjMedPend(iv)?'mpend':'medida'):s; };
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
@@ -5863,12 +5864,12 @@ function pjRsMedRender(out){
   const noPer=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return true; const t=new Date(m.data+'T12:00').getTime(); return (from==null||t>=from)&&(to==null||t<=to); };
   const todas=base.filter(noPer), por={}; PJ_MSIT.forEach(([k])=>por[k]=[]); todas.forEach(iv=>por[pjMedSit4(iv)].push(iv));
   const metr=a=>a.reduce((t,iv)=>{ const m=pjMedEhRede(iv)?pjMedMetr(iv):null; return t+(m||0); },0);
-  if(pjRsMedSit&&!por[pjRsMedSit]) pjRsMedSit='';
+  pjRsMedSit=pjRsMedSit.filter(k=>por[k]); const tem=k=>!pjRsMedSit.length||pjRsMedSit.includes(k);
   const tot=todas.length||1;
-  const barra=`<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:6px 0 10px">${PJ_MSIT.map(([k,n,c])=>por[k].length?`<button type="button" data-msit="${k}" title="${n}: ${por[k].length}" style="all:unset;cursor:pointer;width:${por[k].length/tot*100}%;background:${c};opacity:${!pjRsMedSit||pjRsMedSit===k?1:.3}"></button>`:'').join('')}</div>`;
-  const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=pjRsMedSit===k;
+  const barra=`<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:6px 0 10px">${PJ_MSIT.map(([k,n,c])=>por[k].length?`<button type="button" data-msit="${k}" title="${n}: ${por[k].length}" style="all:unset;cursor:pointer;width:${por[k].length/tot*100}%;background:${c};opacity:${tem(k)?1:.3}"></button>`:'').join('')}</div>`;
+  const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=k?pjRsMedSit.includes(k):!pjRsMedSit.length;
      return `<button type="button" data-msit="${k}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid ${sel?c:'var(--line)'};background:${sel?'var(--card)':'transparent'};box-shadow:${sel?'0 0 0 1px '+c:'none'}">${k?`<i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>`:''}<span>${n}</span><b>${a.length}</b></button>`; }).join('')}</div>`;
-  const lst=(pjRsMedSit?por[pjRsMedSit]:todas).slice();
+  const lst=todas.filter(iv=>tem(pjMedSit4(iv)));
   // ordem pela coluna Intervenção (2026-12-11): nome natural ("AL_15" = "AL 15"; AL 13 antes de AL 15; F02 antes de F10), depois ID/código
   const ivK=iv=>String(iv.local||'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim(), nat=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
   // ordenação por qualquer coluna (2026-12-11): vazio sempre no fim; empate = ordem da coluna Intervenção
@@ -5914,7 +5915,7 @@ function pjRsMedRender(out){
         if(error) throw error; iv.pipe=Object.assign(iv.pipe||{},{medicao:data}); toast('Metragem final salva'); pjRsMedRender(out); }
       catch(x){ toast(x.message||String(x)); sel.disabled=false; sel.value=pjMedOrig(iv); } }; });
   out.querySelectorAll('[data-mord]').forEach(h=>h.onclick=()=>{ const k=h.dataset.mord; pjRsMedOrd=pjRsMedOrd.k===k?{k,d:-pjRsMedOrd.d}:{k,d:1}; pjRsMedRender(out); });
-  out.querySelectorAll('[data-msit]').forEach(b=>b.onclick=()=>{ const k=b.dataset.msit; pjRsMedSit=pjRsMedSit===k?'':k; pjRsMedRender(out); });
+  out.querySelectorAll('[data-msit]').forEach(b=>b.onclick=()=>{ const k=b.dataset.msit; pjRsMedSit=!k?[]:pjRsMedSit.includes(k)?pjRsMedSit.filter(x=>x!==k):pjRsMedSit.concat(k); pjRsMedRender(out); });
   out.querySelectorAll('[data-rsiv]').forEach(tr=>tr.onclick=()=>pjOpen(tr.dataset.rsiv,'projeto_resumo'));
   const cs=$('#pjRsMedCsv'); if(cs) cs.onclick=async()=>{ if(cs.disabled) return; cs.disabled=true; const t0=cs.textContent; cs.textContent='Gerando…';
     try{ const ExcelJS=await excelJsLib(); const oss=[...new Set(lst.flatMap(osDe))]; const sg={}; await Promise.all(oss.map(o=>sgxGet(o).then(i=>sg[o]=i)));
@@ -5932,7 +5933,7 @@ async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
   const sgTxt=i=>!i?'':i.sit==='executada'?'Executada'+(i.ex?' em '+sgxDt(i.ex):''):i.sit==='encerrada_sem_execucao'?'Encerrada sem execução'+(i.st?' ('+i.st+')':''):i.sit==='pendente'?(i.st||'Pendente'):i.sit==='nao_encontrada'?'Não aparece nos relatórios SIGOS':i.sit==='invalida'?'Número fora do padrão SIGOS':'';
   const TIT='Projetos — liberação para medição';
   const filtros=[pjRsPerTxt()+' (data da liberação)',pjRsCons||'Todos os consórcios',pjRsTipo?(PJ_TIPOS[pjRsTipo]||{}).n:'Todos os tipos',
-    pjRsMedSit?(PJ_MSIT.find(x=>x[0]===pjRsMedSit)||[])[1]:'Todas as situações',pjRsQ.trim()?'Busca: '+pjRsQ.trim():''].filter(Boolean).join('   |   ');
+    pjRsMedSit.length?PJ_MSIT.filter(x=>pjRsMedSit.includes(x[0])).map(x=>x[1]).join(', '):'Todas as situações',pjRsQ.trim()?'Busca: '+pjRsQ.trim():''].filter(Boolean).join('   |   ');
   const wb=new ExcelJS.Workbook(); wb.creator='AcquaHub'; wb.created=new Date(); wb.title=TIT;
   const cols=[['Intervenção',34],['Código da folha',24],['ID',18],['Consórcio',18],['Tipo',18],['Rua(s)',40],['Bairro(s)',22],['Situação',22],['OS SIGOS',17],['Situação no SIGOS',28],
     ['Pendência',34],['Liberada em',12],['Medição',12],['Mês da medição',14],['Projeto (m)',12],['Puxamento (m)',13],['As built (m)',12],['Final p/ medição (m)',14],['Origem da final',22]], NC=cols.length, NUM=[15,16,17,18];   // ruas/bairros pelos eixos de logradouro (iv.end, 2026-12-11)
