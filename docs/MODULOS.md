@@ -2935,7 +2935,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     "Exportar Excel" (`pjRsMedXlsx`, ExcelJS) substitui o CSV: faixa de título com os filtros, situação colorida, situação no SIGOS
     por escrito (1 linha por OS), metragens numéricas, final destacada e linha de total com SOMA.
   - **Resumo › Medição redesenhada (2026-12-11, sw v606, só front):** cada intervenção cai em UMA situação — Não liberada ·
-    Liberada com pendência · Liberada sem pendência · Medida (`pjMedSit4`). Barra única proporcional + botões com nº e metragem
+    Liberada com pendência · Liberada sem pendência · Medida (`pjMedSit4`). Barra única proporcional + botões com o nº de intervenções (sem metragem desde a v609; os totais ficam no cabeçalho da tabela)
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
