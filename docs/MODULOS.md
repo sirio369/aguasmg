@@ -2928,6 +2928,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Resumo: busca, OS SIGOS, 4 metragens e Excel (2026-12-11, sw v607, só front):** busca por texto no topo do Resumo (as 2 abas),
+    a mesma da lista de Intervenções (`pjBusca(iv,pjRsQ)`; filtros juntos em `pjRsIvOk`). Na Medição, coluna **OS SIGOS** com o selo
+    de situação (`sgxS`) e 4 metragens das redes (`pjMedMetr4`): **Projeto** (geometria, `extensao_m`), **Puxamento** (lançado pelas
+    equipes; assentamento na VCA), **As built** e **Final (medição)** com a origem (as built; puxamento só com a opção da obra). O
+    "Exportar Excel" (`pjRsMedXlsx`, ExcelJS) substitui o CSV: faixa de título com os filtros, situação colorida, situação no SIGOS
+    por escrito (1 linha por OS), metragens numéricas, final destacada e linha de total com SOMA.
   - **Resumo › Medição redesenhada (2026-12-11, sw v606, só front):** cada intervenção cai em UMA situação — Não liberada ·
     Liberada com pendência · Liberada sem pendência · Medida (`pjMedSit4`). Barra única proporcional + botões com nº e metragem
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
