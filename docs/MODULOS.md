@@ -2928,6 +2928,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
+    árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
+    "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
+    Obras usa "Marcar como finalizada". No detalhe e na configuração, **toda intervenção abre com as etapas fechadas** (inclusive
+    Execução e Programação; re-render mantém como o usuário deixou) e a **fase atual não tem mais borda azul** (`.pjfase.atual` sem estilo).
   - **Finalizado na perfuração piloto e no puxamento (2026-12-10, sw v597, `docs/migracao_proj_finalizado.sql`):** no painel
     de lançamento dessas duas etapas (HDD, `av_piloto`/`av_pullback`), o responsável de obras toca **Marcar como finalizada**
     quando a atividade terminou abaixo da metragem do projeto: é o ponto final e a etapa passa a contar **100%**, independente
