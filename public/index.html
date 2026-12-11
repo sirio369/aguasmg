@@ -5769,7 +5769,7 @@ function pjResumo(){
      <div class="rsdt"><input type="date" id="pjRsDe" value="${pjRsDe}" title="De"><span>até</span><input type="date" id="pjRsAte" value="${pjRsAte}" title="Até"></div>
      <select id="pjRsCons"><option value="">Todos os consórcios</option>${consOpts.map(c=>`<option${c===pjRsCons?' selected':''}>${c}</option>`).join('')}</select>
      <select id="pjRsTipo"><option value="">Todos os tipos</option>${Object.entries(PJ_TIPOS).map(([k,t])=>`<option value="${k}"${k===pjRsTipo?' selected':''}>${t.n}</option>`).join('')}</select>
-     <div class="rsrod"><span class="rsper">📅 ${pjRsPerTxt()}${pjRsVis==='med'?' · data da liberação (liberadas e medidas)':''}</span>${pjRsVis==='med'?'':`<label class="chk"><input type="checkbox" id="pjRsTodas"${pjRsTodas?' checked':''}> Mostrar também as sem avanço no período</label>`}</div>
+     <div class="rsrod"><span class="rsper">📅 ${pjRsPerTxt()}${pjRsVis==='med'?' · pela data da liberação':''}</span>${pjRsVis==='med'?'':`<label class="chk"><input type="checkbox" id="pjRsTodas"${pjRsTodas?' checked':''}> Mostrar também as sem avanço no período</label>`}</div>
    </div>
    <div id="pjRsOut"></div>`;
   const b=$('#pjRsBody');
@@ -5832,54 +5832,53 @@ function pjRsRender(){
 }
 // Resumo › Medição (2026-12-10): liberadas × medidas por medição do contrato. Todas as intervenções entram (contagem);
 // metragem = as built, só nas redes HDD/VCA. Período = data da liberação (as não liberadas não têm data e sempre contam).
+// Resumo › Medição (redesenho 2026-12-11): cada intervenção cai em UMA situação — não liberada · liberada sem pendência ·
+// liberada com pendência · medida. Barra única (largura = nº de intervenções) + legenda que filtra a tabela embaixo; a tabela
+// mostra a situação, a pendência, a data da liberação, a medição e a metragem. O período vale para a data da liberação
+// (as não liberadas não têm data e aparecem sempre). "Por medição" só quando já há medição.
+// na ordem do fluxo (barra e botões); a tabela põe primeiro o que pede ação (PJ_MSIT_ORD)
+const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['medida','Medida','#0e639c']], PJ_MSIT_ORD={pend:0,ok:1,medida:2,nao:3};
+let pjRsMedSit='';
+const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s; };
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
   const base=PJ_IVS.filter(iv=>(!pjRsCons||iv.cons===pjRsCons)&&(!pjRsTipo||iv.tipo===pjRsTipo)&&pjPipeStatus(iv)!=='configuracao');
-  const noPer=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return false; const t=new Date(m.data+'T12:00').getTime(); return (from==null||t>=from)&&(to==null||t<=to); };
-  const lib=base.filter(noPer), nao=base.filter(iv=>pjMedSit(iv)==='nao');
-  const med=lib.filter(iv=>pjMedSit(iv)==='medida'), agu=lib.filter(iv=>pjMedSit(iv)==='liberada');
-  const soma=a=>{ const o={n:a.length,hdd:0,vca:0,pont:0,sem:0}; a.forEach(iv=>{ if(!pjMedEhRede(iv)){ o.pont++; return; } const m=pjMedMetr(iv); if(m==null){ o.sem++; return; } o[iv.tipo==='rede_hdd'?'hdd':'vca']+=m; }); return o; };
-  const mT=o=>`${fm(o.hdd+o.vca)} m`, det=o=>`HDD ${fm(o.hdd)} m · VCA ${fm(o.vca)} m${o.pont?' · '+o.pont+' pontua'+(o.pont>1?'is':'l'):''}${o.sem?' · '+o.sem+' sem as built':''}`;
-  const sL=soma(lib), sM=soma(med), sA=soma(agu), sN=soma(nao);
-  // liberadas que ficaram com pendência (2026-12-11): o que foi para a medição e tem algo "para trás"
-  const pend=lib.filter(pjMedPend), sP=soma(pend), pendMed=pend.filter(iv=>pjMedSit(iv)==='medida').length;
-  // 3 situações em sequência, sem sobreposição: 1 não liberadas · 2 liberadas (ainda sem medição) · 3 medidas
-  const kpi=`<div class="rsk">
-     <div><span>1 · Não liberadas p/ medição</span><b>${sN.n}</b><i>${mT(sN)}</i></div>
-     <div class="vca"><span>2 · Liberadas p/ medição</span><b>${sA.n}</b><i>${mT(sA)}</i></div>
-     <div class="hdd"><span>3 · Medidas</span><b>${sM.n}</b><i>${mT(sM)}</i></div>
-     <div class="pend"><span>Liberadas com pendência</span><b>${sP.n}</b><i>${sP.n?`${sP.n-pendMed} aguardando · ${pendMed} já medida${pendMed===1?'':'s'}`:'nenhuma'}</i></div>
-   </div>`;
-  const pendTb=pend.length?`<div class="sec" style="margin-top:14px">Liberadas com pendência</div>
-   <div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Metragem</th></tr></thead><tbody>${
-     pend.slice().sort((a,b)=>String(pjMedDe(a).data).localeCompare(String(pjMedDe(b).data))||String(a.cod).localeCompare(String(b.cod))).map(iv=>{ const m=pjMedDe(iv), t=PJ_TIPOS[iv.tipo]||{n:iv.tipo};
-       return `<tr data-rsiv="${iv.id}"><td><b>${iv.local}</b><div class="pjmono">${iv.cod}</div><div class="tp">${t.n}${iv.cons?' · '+iv.cons:''}</div></td><td>${m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'}</td>
-         <td class="c">${pjDMA(m.data)}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td><td class="c">${pjMedEhRede(iv)?pjMedMetrTxt(iv):'—'}</td></tr>`; }).join('')}</tbody></table></div>`:'';
-  // por medição
-  const grupos={}; lib.forEach(iv=>{ const k=pjMedDe(iv).medicao||0; (grupos[k]=grupos[k]||[]).push(iv); });
-  const ks=Object.keys(grupos).map(Number).sort((a,b)=>(a||1e9)-(b||1e9));
-  const porMed=ks.map(k=>{ const o=soma(grupos[k]); return `<tr><td><b>${k?pjMedTxt(k):'Ainda não medidas'}</b></td><td class="c">${o.n}</td><td class="c">${fm(o.hdd)} m</td><td class="c">${fm(o.vca)} m</td><td class="c"><b>${fm(o.hdd+o.vca)} m</b></td><td class="c">${o.pont||'—'}</td><td class="c">${o.sem||'—'}</td></tr>`; }).join('');
-  // lista das liberadas
-  const ord=lib.slice().sort((a,b)=>((pjMedDe(a).medicao||1e9)-(pjMedDe(b).medicao||1e9))||String(pjMedDe(a).data).localeCompare(String(pjMedDe(b).data))||String(a.cod).localeCompare(String(b.cod)));
-  const trs=ord.map(iv=>{ const m=pjMedDe(iv), t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, mt=pjMedMetr(iv);
+  const noPer=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return true; const t=new Date(m.data+'T12:00').getTime(); return (from==null||t>=from)&&(to==null||t<=to); };
+  const todas=base.filter(noPer), por={}; PJ_MSIT.forEach(([k])=>por[k]=[]); todas.forEach(iv=>por[pjMedSit4(iv)].push(iv));
+  const metr=a=>a.reduce((t,iv)=>{ const m=pjMedEhRede(iv)?pjMedMetr(iv):null; return t+(m||0); },0);
+  if(pjRsMedSit&&!por[pjRsMedSit]) pjRsMedSit='';
+  const tot=todas.length||1;
+  const barra=`<div style="display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin:6px 0 10px">${PJ_MSIT.map(([k,n,c])=>por[k].length?`<button type="button" data-msit="${k}" title="${n}: ${por[k].length}" style="all:unset;cursor:pointer;width:${por[k].length/tot*100}%;background:${c};opacity:${!pjRsMedSit||pjRsMedSit===k?1:.3}"></button>`:'').join('')}</div>`;
+  const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=pjRsMedSit===k;
+     return `<button type="button" data-msit="${k}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid ${sel?c:'var(--line)'};background:${sel?'var(--card)':'transparent'};box-shadow:${sel?'0 0 0 1px '+c:'none'}">${k?`<i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>`:''}<span>${n}</span><b>${a.length}</b><small style="color:var(--mut)">${fm(metr(a))} m</small></button>`; }).join('')}</div>`;
+  const lst=(pjRsMedSit?por[pjRsMedSit]:todas).slice();
+  const ordK=PJ_MSIT_ORD;
+  lst.sort((a,b)=>(ordK[pjMedSit4(a)]-ordK[pjMedSit4(b)])||((pjMedDe(a)||{}).medicao||0)-((pjMedDe(b)||{}).medicao||0)||String((pjMedDe(a)||{}).data||'').localeCompare(String((pjMedDe(b)||{}).data||''))||String(a.cod).localeCompare(String(b.cod)));
+  const sitTag=k=>{ const x=PJ_MSIT.find(y=>y[0]===k); return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:9px;height:9px;border-radius:50%;background:${x[2]}"></i>${x[1]}</span>`; };
+  const trs=lst.map(iv=>{ const m=pjMedDe(iv)||{}, t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, k=pjMedSit4(iv), mt=pjMedEhRede(iv)?pjMedMetr(iv):null;
     return `<tr data-rsiv="${iv.id}"><td><b>${iv.local}</b><div class="pjmono">${iv.cod}${iv.ref&&iv.ref!==iv.cod?' · '+iv.ref:''}</div><div class="tp">${t.n}${iv.cons?' · '+iv.cons:''}</div></td>
-      <td class="c">${pjDMA(m.data)}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
-      <td class="c">${pjMedEhRede(iv)?(mt!=null?`<b>${fm(mt)} m</b>${pjMedFonte(iv)==='pux'?'<div class="tp">'+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+'</div>':''}`:'<span style="color:var(--bad)">sem as built</span>'):'—'}</td>
-      <td class="c">${m.pend?'<span class="pjtag pend">Com pendência</span>':'—'}</td></tr>`; }).join('');
-  out.innerHTML=kpi+pendTb+(lib.length?`<div class="sec" style="margin-top:14px">Por medição</div>
-   <div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total</th><th class="c">Pontuais</th><th class="c">Redes sem as built</th></tr></thead><tbody>${porMed}</tbody>
-   <tfoot><tr><td>Total</td><td class="c">${sL.n}</td><td class="c">${fm(sL.hdd)} m</td><td class="c">${fm(sL.vca)} m</td><td class="c">${fm(sL.hdd+sL.vca)} m</td><td class="c">${sL.pont||'—'}</td><td class="c">${sL.sem||'—'}</td></tr></tfoot></table></div>
-   <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:14px 0 6px"><span class="sec" style="margin:0">Liberadas e medidas</span><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar CSV</button></div>
-   <div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Metragem</th><th class="c">Pendência</th></tr></thead><tbody>${trs}</tbody></table></div>
-   <p class="pjhint" style="margin-top:8px">Metragem = as built, só nas redes HDD e VCA; sem as built, a do puxamento (HDD) ou do assentamento (VCA) quando a obra marcou essa opção. VRP, macromedidor e registro entram pela quantidade (pontuais). ${det(sL)}.</p>`
-   :'<p class="sub" style="margin-top:12px">Nenhuma intervenção liberada para medição no período/filtros selecionados.</p>');
+      <td>${sitTag(k)}${k==='medida'&&m.pend?'<div class="tp" style="color:#b45309">com pendência</div>':''}</td>
+      <td>${m.pend?(m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'):'—'}</td>
+      <td class="c">${m.liberado?pjDMA(m.data):'—'}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
+      <td class="c">${pjMedEhRede(iv)?(mt!=null?`<b>${fm(mt)} m</b>${pjMedFonte(iv)==='pux'?'<div class="tp">'+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+'</div>':''}`:'<span style="color:var(--mut)">sem as built</span>'):'—'}</td></tr>`; }).join('');
+  // por medição: só quando já existe medição
+  const medidas=por.medida, grupos={}; medidas.forEach(iv=>{ const k=pjMedDe(iv).medicao; (grupos[k]=grupos[k]||[]).push(iv); });
+  const porMed=Object.keys(grupos).map(Number).sort((a,b)=>a-b).map(k=>{ const a=grupos[k], h=metr(a.filter(x=>x.tipo==='rede_hdd')), v=metr(a.filter(x=>x.tipo==='rede_vca'));
+    return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td></tr>`; }).join('');
+  out.innerHTML=barra+leg
+   +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar CSV</button></div>`
+   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Intervenção</th><th>Situação</th><th>Pendência</th><th class="c">Liberada em</th><th class="c">Medição</th><th class="c">Metragem</th></tr></thead><tbody>${trs}</tbody></table></div>`
+     :'<p class="sub" style="margin-top:12px">Nenhuma intervenção nessa situação no período/filtros selecionados.</p>')
+   +(porMed?`<div class="sec" style="margin-top:16px">Por medição</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total</th></tr></thead><tbody>${porMed}</tbody></table></div>`:'')
+   +`<p class="pjhint" style="margin-top:8px">Metragem = as built, só nas redes HDD e VCA; sem as built, a do puxamento (HDD) ou do assentamento (VCA) quando a obra marcou essa opção. VRP, macromedidor e registro não têm metragem.</p>`;
+  out.querySelectorAll('[data-msit]').forEach(b=>b.onclick=()=>{ const k=b.dataset.msit; pjRsMedSit=pjRsMedSit===k?'':k; pjRsMedRender(out); });
   out.querySelectorAll('[data-rsiv]').forEach(tr=>tr.onclick=()=>pjOpen(tr.dataset.rsiv,'projeto_resumo'));
   const cs=$('#pjRsMedCsv'); if(cs) cs.onclick=()=>{
     const n=v=>v==null?'':String(Math.round(v*100)/100).replace('.',',');
-    const rows=[['Intervencao','Codigo da folha','ID','Consorcio','Tipo','Liberada em','Medicao','Mes da medicao','Metragem (m)','Origem da metragem','Pendencia','Qual pendencia'],
-      ...ord.map(iv=>{ const m=pjMedDe(iv); return [iv.local,iv.cod,iv.ref||'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,pjDMA(m.data),m.medicao||'',m.medicao?pjMedMes(m.medicao):'',n(pjMedMetr(iv)),({ab:'As built',pux:pjMedPuxNome(iv)})[pjMedFonte(iv)]||'',m.pend?'Com pendencia':'Sem pendencia',m.pend?(m.pend_obs||''):'']; })];
+    const rows=[['Intervencao','Codigo da folha','ID','Consorcio','Tipo','Situacao','Pendencia','Liberada em','Medicao','Mes da medicao','Metragem (m)','Origem da metragem'],
+      ...lst.map(iv=>{ const m=pjMedDe(iv)||{}; return [iv.local,iv.cod,iv.ref||'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,PJ_MSIT.find(x=>x[0]===pjMedSit4(iv))[1],m.pend?(m.pend_obs||'sim'):'',m.liberado?pjDMA(m.data):'',m.medicao||'',m.medicao?pjMedMes(m.medicao):'',pjMedEhRede(iv)?n(pjMedMetr(iv)):'',pjMedEhRede(iv)?(({ab:'As built',pux:pjMedPuxNome(iv)})[pjMedFonte(iv)]||''):'']; })];
     const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(';')).join('\r\n');
-    try{ const u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); const a=document.createElement('a'); a.href=u; a.download='liberadas_medicao_projetos.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast('CSV gerado'); }catch(e){ toast('Não consegui gerar o CSV'); } };
+    try{ const u=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'})); const a=document.createElement('a'); a.href=u; a.download='medicao_projetos.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),5000); toast('CSV gerado'); }catch(e){ toast('Não consegui gerar o CSV'); } };
 }
 function pjResumoCsv(rows){
   const [from,to]=pjRsRange(), per=(from?pjFmtD(from):'início')+' a '+(to?pjFmtD(to):'hoje');
