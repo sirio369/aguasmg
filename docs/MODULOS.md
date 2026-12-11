@@ -2948,6 +2948,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
+  - **Mapas do PDF consolidado viram imagem (2026-12-11, sw v617):** o mapa do cabeçalho e o da Mobilização social eram Leaflet
+    vivo e, no PDF baixado, os blocos saíam espalhados fora da caixa. Agora são PNG do `relMapaCanvas` (`pjRelImgMapa`, desenho
+    em 2× com `zmax:19`, mostrado em 320×240 / 300×420 px): traçado + I/F ou ponto; buffer, traçado e 1 bola por imóvel. Mapa novo
+    em relatório para imprimir = imagem, nunca Leaflet.
   - **PDF consolidado › 2 · Mobilização social (2026-12-11, sw v604, `docs/migracao_proj_rel_mobsocial.sql`):** entre a 1.1 Etapas e o
     Relatório fotográfico (que vira 3; Documentos vira 4 — só quando há mobilização; sem OS o tópico não aparece e a numeração fica
     como antes). `app_proj_mobsocial_os(p_kind,p_gid)`: OS 7327900 a até 35 m, só **EXECUTADA** e **NÃO EXEC. C/ VISITA**, 1 por
