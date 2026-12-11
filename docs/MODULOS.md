@@ -2928,6 +2928,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **Teste de estanqueidade = relatório (2026-12-11, sw v602, `docs/migracao_proj_estanq_relatorio.sql`):** a etapa de topo
+    `av_estanqueidade` não tem mais lançamento de % + foto no `projeto_det`: Obras anexa o relatório (PDF, `fotos-campo/projetos/<kind>/<gid>/estanqueidade_*.pdf`)
+    e a etapa conta 100% (`app_proj_estanq_relatorio(p_kind,p_gid,p_path,p_nome)`; `p_path` nulo remove e volta a 0%). O relatório
+    fica no nó (`rel` = path/nome/por/em) e `proj_arv_preserva` o mantém ao gravar a árvore; eventos `relatorio`/`relatorio_removido`
+    em `intervencao_etapa_evento`. As 16 que já estavam em 100% por lançamento continuam (aviso "sem relatório anexado"). O relatório
+    ainda não entra no PDF consolidado.
   - **Acesso só pela engrenagem (2026-12-11, sw v601, `docs/migracao_proj_acesso_sem_cargo.sql`):** o cargo deixou de liberar
     Obras (`proj_obras_pode`/`proj_obras_uuids`) e Qualidade (`pav_qualidade_pode`/`_uuids`, vale também na Gestão de Pavimento);
     só admin ou a liberação individual. Na virada, quem tinha só pelo cargo ganhou a liberação individual (14 de Obras, 1 de
