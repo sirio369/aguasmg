@@ -2956,7 +2956,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     dos lançamentos (Desfazer volta a contar pela metragem). O nó ganha `fin`/`fin_por`/`fin_em`, gravados só pela RPC
     `app_proj_item_finalizar(p_kind,p_gid,p_chave,p_fin)` (gate `proj_obras_pode`, histórico `finalizado`/`desfinalizado` em
     `intervencao_etapa_evento`); `proj_no_pct` e `pjPct` dão 100% p/ nó `m` com `fin`, e `proj_arv_preserva` mantém o `fin` ao
-    gravar a árvore. A **metragem executada continua a real** (Consolidador, RDO, extensão e medição seguem pelos metros lançados).
+    gravar a árvore. **Árvore antiga sem `c`** (ex.: linha 23, gravada em 30/10, "Perfuração piloto" sem o "de"): a RPC acha a
+    etapa pelo nome e grava o `c` no nó (`docs/migracao_proj_finalizado_legado.sql`, 2026-12-11) — antes dava "atividade não encontrada".
+    A **metragem executada continua a real** (Consolidador, RDO, extensão e medição seguem pelos metros lançados).
   - **Sem nome de arquivo (2026-12-10, sw v596, só front):** o PDF consolidado não mostra o nome dos arquivos — nem na seção 3 · Documentos (só "Anexo N", "mesmo arquivo de …" e a metragem do as built) nem abaixo do título das páginas de anexo.
   - **Sem o aviso dos anexos (2026-12-10, sw v595, só front):** a seção 3 · Documentos não tem mais a frase "Os anexos são incluídos na íntegra ao final deste documento…"; os anexos seguem logo depois.
   - **Sem % de execução (2026-12-10, sw v593, só front):** o PDF consolidado não mostra mais o % de execução: saiu o campo da seção 1 (fica Código, Tipo, OS SIGOS, Consórcio, metragens e DN) e o selo "N% execução" do topo (o `.relBadge` fica vazio e escondido só como âncora do logo do `relComLogo`).
