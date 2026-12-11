@@ -6843,12 +6843,12 @@ async function pjRelPdf(iv){ if(!iv)return;
   document.title=osN||String(iv.cod||'relatorio').replace(/[\\/:*?"<>|]+/g,'_');
   ov.innerHTML='<div id="relToolbar"><button id="relClose" style="background:#444;color:#fff">Fechar</button><button id="relPrint" style="background:#0aa07a;color:#fff" disabled>Imprimir / Salvar PDF</button></div><div id="relDoc">'+relComLogo(pjRelDocHtml(iv),iv.cons)+'</div><div id="relFolhas"></div>';
   ov.style.display='block'; document.body.classList.add('pjRelImp');
-  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); document.title=tit0; if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; } if(pjRelMobMap){ try{ pjRelMobMap.remove(); }catch(_){} pjRelMobMap=null; } };
+  document.getElementById('relClose').onclick=()=>{ ov.style.display='none'; document.body.classList.remove('pjRelImp'); document.title=tit0; };
   const mapaOk=Promise.all([pjRelMapa(iv),pjRelMobMapa(iv)]);
   const pb=document.getElementById('relPrint'); if(pb) pb.onclick=()=>window.print();
   try{ await pjRelRenderAnexos(iv); }catch(e){ const bx=document.getElementById('relAnexos'); if(bx) bx.innerHTML='<p class="relPend">Falha ao preparar anexos: '+((e&&e.message)||e)+'</p>'; }
   ov.querySelectorAll('[data-relprancha]').forEach(b=>b.onclick=()=>pjImprimirPrancha(pjRelPranchas[+b.dataset.relprancha]));
-  await mapaOk;   // espera os blocos do mapa carregarem (até 8 s) antes de liberar a impressão
+  await mapaOk;   // espera as imagens dos mapas (até 10 s) antes de liberar a impressão
   if(pb) pb.disabled=false;
 }
 // tamanho fixo em px (320×240): na impressão a folha é mais estreita que a tela e um mapa de largura variável sairia deslocado
@@ -6858,7 +6858,7 @@ async function pjRelPdf(iv){ if(!iv)return;
 // Mapa (300×420 px fixos, como o do cabeçalho) à esquerda com 1 bola por imóvel (verde = alguma OS executada; laranja = só
 // tentativa) e, à direita, a tabela matrícula · OS · situação da MESMA altura do mapa, em até 3 colunas; muita OS = linhas mais
 // baixas (mín. 7 px, ~170 OS); acima disso a tabela passa da altura do mapa.
-let pjRelMob=null, pjRelMobMap=null;
+let pjRelMob=null;
 const PJ_RMOB_H=420, PJ_RMOB_EX='#16a34a', PJ_RMOB_TE='#d97706';
 async function pjRelMobLoad(iv){ pjRelMob=null;
   try{ const {data,error}=await sb.rpc('app_proj_mobsocial_os',{p_kind:iv.kind,p_gid:iv.gid}); if(error) throw error; pjRelMob=data||null; }catch(_){ pjRelMob=null; } }
@@ -6875,34 +6875,45 @@ function pjRelMobHtml(num){ const os=pjRelMobOs(); if(!os.length) return '';
     +`<div style="flex:0 0 300px"><div id="relMobMapa" style="width:300px;height:${PJ_RMOB_H}px;border:1px solid #ccc"></div>`
     +`<div style="font-size:9.5px;color:#444;margin-top:4px;display:flex;gap:10px;flex-wrap:wrap">${leg(PJ_RMOB_EX,'Executada')}${leg(PJ_RMOB_TE,'Não exec. c/ visita')}</div></div>`
     +`<div style="flex:1;min-width:0;display:grid;grid-template-columns:repeat(${ncol},minmax(0,1fr));gap:0 10px;align-items:start">${cols.map(c=>`<div>${head}${c.map(cel).join('')}</div>`).join('')}</div></div>`; }
-function pjRelMobMapa(iv){ const el=document.getElementById('relMobMapa'); if(!el||typeof L==='undefined') return Promise.resolve();
-  if(pjRelMobMap){ try{ pjRelMobMap.remove(); }catch(_){} pjRelMobMap=null; }
-  const map=pjRelMobMap=L.map(el,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,fadeAnimation:false,zoomAnimation:false,inertia:false});
-  const tl=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-  const col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
-  // enquadra ANTES de desenhar (vetor num mapa sem vista quebra o renderizador SVG)
-  const buf=pjRelMob&&pjRelMob.buffer?L.geoJSON(pjRelMob.buffer,{style:{color:'#7c3aed',weight:1,dashArray:'4 3',fillOpacity:.04},interactive:false}):null;
-  if(buf) map.fitBounds(buf.getBounds(),{padding:[6,6],animate:false}); else if(iv.ll) map.setView(iv.ll,18,{animate:false}); else map.fitBounds(L.latLngBounds(iv.lls),{padding:[28,28],animate:false});
-  if(buf) buf.addTo(map);
-  if(iv.ll) L.circleMarker(iv.ll,{radius:8,color:'#fff',weight:3,fillColor:col,fillOpacity:1,interactive:false}).addTo(map);
-  else { L.polyline(iv.lls,{color:'#fff',weight:8,opacity:.95,interactive:false}).addTo(map); L.polyline(iv.lls,{color:col,weight:5,interactive:false}).addTo(map); }
-  // 1 bola por imóvel; imóveis no mesmo ponto (prédio) em leque em volta do ponto
-  const im={}; pjRelMobOs().forEach(o=>{ const x=im[o.m]||(im[o.m]={lat:o.lat,lon:o.lon,ex:false}); if(o.ex) x.ex=true; });
-  const grp={}; Object.values(im).forEach(m=>{ const k=(+m.lat).toFixed(6)+','+(+m.lon).toFixed(6); (grp[k]=grp[k]||[]).push(m); });
-  Object.values(grp).forEach(arr=>arr.forEach((m,i)=>{ const r=arr.length>1?0.00004*Math.min(1.4,.5+arr.length/6):0, a=i/arr.length*2*Math.PI;
-    L.circleMarker([+m.lat+Math.sin(a)*r,+m.lon+Math.cos(a)*r],{radius:5,color:'#fff',weight:1.5,fillColor:m.ex?PJ_RMOB_EX:PJ_RMOB_TE,fillOpacity:1,interactive:false}).addTo(map); }));
-  return new Promise(ok=>{ let feito=false; const fim=()=>{ if(!feito){ feito=true; ok(); } }; tl.once('load',fim); setTimeout(fim,8000); }); }
-let pjRelMap=null;
-function pjRelMapa(iv){ const el=document.getElementById('relMapa'); if(!el||typeof L==='undefined'){ if(el) el.remove(); return Promise.resolve(); }
-  if(pjRelMap){ try{ pjRelMap.remove(); }catch(_){} pjRelMap=null; }
-  const map=pjRelMap=L.map(el,{zoomControl:false,attributionControl:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false,fadeAnimation:false,zoomAnimation:false,inertia:false});
-  const tl=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
-  const col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
-  if(iv.ll){ L.circleMarker(iv.ll,{radius:9,color:'#fff',weight:3,fillColor:col,fillOpacity:1,interactive:false}).addTo(map); map.setView(iv.ll,17,{animate:false}); }
-  else { L.polyline(iv.lls,{color:'#fff',weight:10,opacity:.95,interactive:false}).addTo(map); L.polyline(iv.lls,{color:col,weight:6,interactive:false}).addTo(map);
-    [['I',iv.lls[0]],['F',iv.lls[iv.lls.length-1]]].forEach(([k,ll])=>L.marker(ll,{icon:pjPontaIcon(k),interactive:false,keyboard:false}).addTo(map));
-    map.fitBounds(L.latLngBounds(iv.lls),{padding:[28,28],maxZoom:18,animate:false}); }
-  return new Promise(ok=>{ let feito=false; const fim=()=>{ if(!feito){ feito=true; ok(); } }; tl.once('load',fim); setTimeout(fim,8000); }); }
+// MAPAS DO PDF = IMAGEM (2026-12-11): com o Leaflet vivo, na impressão o Chrome deslocava os blocos para fora da caixa
+// (mapa "espalhado" no PDF baixado). Agora os dois mapas viram PNG pelo relMapaCanvas (mesmo fundo OSM dos outros PDFs),
+// desenhados em 2× (nítido na impressão) e mostrados no tamanho fixo da caixa.
+const PJ_RMAP_S=2;
+const pjRelLL=ll=>({lat:+ll[0],lon:+ll[1]});
+// enquadramento de um ponto só: ± meia caixa no zoom z (relMapaCanvas com 1 ponto usaria z17 fixo em 1×)
+const pjRelCaixa=(ll,w,h,z)=>{ const d=360/(256*Math.pow(2,z)), lat=+ll[0], dl=d*Math.cos(lat*Math.PI/180);
+  return [{lat:lat-h/2*dl,lon:+ll[1]-w/2*d},{lat:lat+h/2*dl,lon:+ll[1]+w/2*d}]; };
+function pjRelLinha(ctx,xy,lls,col,w){ const P=lls.map(ll=>xy(+ll[0],+ll[1]));
+  [['#fff',w+4*PJ_RMAP_S],[col,w]].forEach(([c,lw])=>{ ctx.beginPath(); P.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y)); ctx.strokeStyle=c; ctx.lineWidth=lw; ctx.lineJoin=ctx.lineCap='round'; ctx.stroke(); }); }
+function pjRelBola(ctx,x,y,r,cor,borda){ ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fillStyle=cor; ctx.fill(); ctx.lineWidth=borda; ctx.strokeStyle='#fff'; ctx.stroke(); }
+function pjRelPonta(ctx,x,y,t){ const S=PJ_RMAP_S, r=8*S, ini=t==='I'; ctx.fillStyle=ini?'#1a7f4b':'#c62828'; ctx.strokeStyle='#fff'; ctx.lineWidth=2*S;
+  ctx.beginPath(); if(ini) ctx.arc(x,y,r,0,Math.PI*2); else ctx.rect(x-r,y-r,2*r,2*r); ctx.fill(); ctx.stroke();
+  ctx.fillStyle='#fff'; ctx.font='700 '+(9*S)+'px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(t,x,y+.5*S); ctx.textAlign='start'; ctx.textBaseline='alphabetic'; }
+async function pjRelImgMapa(el,pts,w,h,desenhar){ try{ const url=await relMapaCanvas(pts,w*PJ_RMAP_S,h*PJ_RMAP_S,desenhar,{tolerante:true,justo:true,zmax:19});
+    el.innerHTML='<img src="'+url+'" alt="Mapa" style="width:'+w+'px;height:'+h+'px;display:block">'; }
+  catch(_){ el.innerHTML='<div class="relMapPh">Não foi possível montar o mapa.</div>'; } }
+function pjRelMobMapa(iv){ const el=document.getElementById('relMobMapa'); if(!el) return Promise.resolve();
+  const S=PJ_RMAP_S, col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
+  // anéis do buffer (GeoJSON Polygon/MultiPolygon em lon/lat)
+  const g=pjRelMob&&pjRelMob.buffer, aneis=!g?[]:g.type==='Polygon'?g.coordinates:g.type==='MultiPolygon'?g.coordinates.flat():[];
+  const im={}; pjRelMobOs().forEach(o=>{ const x=im[o.m]||(im[o.m]={lat:+o.lat,lon:+o.lon,ex:false}); if(o.ex) x.ex=true; });
+  let pts=aneis.flat().map(([lon,lat])=>({lat:+lat,lon:+lon}));
+  if(!pts.length) pts=iv.ll?pjRelCaixa(iv.ll,300,PJ_RMOB_H,18):iv.lls.map(pjRelLL).concat(Object.values(im));
+  return pjRelImgMapa(el,pts,300,PJ_RMOB_H,(ctx,xy)=>{
+    aneis.forEach(r=>{ ctx.beginPath(); r.forEach(([lon,lat],i)=>{ const [x,y]=xy(+lat,+lon); i?ctx.lineTo(x,y):ctx.moveTo(x,y); }); ctx.closePath();
+      ctx.fillStyle='rgba(124,58,237,.04)'; ctx.fill(); ctx.setLineDash([4*S,3*S]); ctx.strokeStyle='#7c3aed'; ctx.lineWidth=1*S; ctx.stroke(); ctx.setLineDash([]); });
+    if(iv.ll){ const [x,y]=xy(+iv.ll[0],+iv.ll[1]); pjRelBola(ctx,x,y,8*S,col,3*S); } else pjRelLinha(ctx,xy,iv.lls,col,5*S);
+    // 1 bola por imóvel; imóveis no mesmo ponto (prédio) em leque em volta do ponto
+    const grp={}; Object.values(im).forEach(m=>{ const k=m.lat.toFixed(6)+','+m.lon.toFixed(6); (grp[k]=grp[k]||[]).push(m); });
+    Object.values(grp).forEach(arr=>arr.forEach((m,i)=>{ const r=arr.length>1?0.00004*Math.min(1.4,.5+arr.length/6):0, a=i/arr.length*2*Math.PI;
+      const [x,y]=xy(m.lat+Math.sin(a)*r,m.lon+Math.cos(a)*r); pjRelBola(ctx,x,y,5*S,m.ex?PJ_RMOB_EX:PJ_RMOB_TE,1.5*S); })); }); }
+function pjRelMapa(iv){ const el=document.getElementById('relMapa'); if(!el) return Promise.resolve();
+  const S=PJ_RMAP_S, col=(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[2];
+  const pts=iv.ll?pjRelCaixa(iv.ll,320,240,17):iv.lls.map(pjRelLL);
+  return pjRelImgMapa(el,pts,320,240,(ctx,xy)=>{
+    if(iv.ll){ const [x,y]=xy(+iv.ll[0],+iv.ll[1]); pjRelBola(ctx,x,y,9*S,col,3*S); return; }
+    pjRelLinha(ctx,xy,iv.lls,col,6*S);
+    [['I',iv.lls[0]],['F',iv.lls[iv.lls.length-1]]].forEach(([k,ll])=>{ const [x,y]=xy(+ll[0],+ll[1]); pjRelPonta(ctx,x,y,k); }); }); }
 // anexos (#relFolhas, depois do corpo, na ordem do sumário): sem folha = bloco A4 com título (.relAnexA4); com folha (A0–A4) =
 // direto as pranchas, cada página num @page nomeado do tamanho da folha, sem margem, com a TARJA de identificação no canto
 // superior esquerdo (Anexo N — etapas · folha · pág.) no lugar da antiga página A4 "pranchas no fim" (2026-12-10).
@@ -7679,7 +7690,8 @@ function relComporMapa(pts,W,H){
 // Mapa estático p/ PDF: fundo OSM em canvas enquadrando `pts` ({lat,lon}) + desenhar(ctx, xy(lat,lon)→[x,y]) por cima.
 // opt.tolerante: tile que falhar/demorar fica cinza e o mapa sai mesmo assim (senão rejeita → quem chama cai no esquema SVG).
 // opt.justo: zoom "fracionário" — usa os tiles do nível seguinte encolhidos (k<1) p/ a área encher o quadro (zoom inteiro
-// deixava a área em ~¼ da imagem). Sem opt = comportamento original (ficha do logger).
+// deixava a área em ~¼ da imagem). opt.zmax: zoom máximo (padrão 18; os mapas 2× do relatório de Projetos usam 19).
+// Sem opt = comportamento original (ficha do logger).
 function relMapaCanvas(pts,W,H,desenhar,opt){
   opt=opt||{};
   return new Promise((resolve,reject)=>{
@@ -7688,9 +7700,9 @@ function relMapaCanvas(pts,W,H,desenhar,opt){
     const lons=pts.map(p=>p.lon), lats=pts.map(p=>p.lat);
     const minLon=Math.min(...lons),maxLon=Math.max(...lons),minLat=Math.min(...lats),maxLat=Math.max(...lats);
     const pad=opt.justo?50:90, ext=z=>[Math.abs(lon2px(maxLon,z)-lon2px(minLon,z)), Math.abs(lat2px(minLat,z)-lat2px(maxLat,z))];
-    let z=17, k=1;
-    if(pts.length>1){ for(z=18;z>11;z--){ const [dx,dy]=ext(z); if(dx<W-pad&&dy<H-pad) break; } }
-    if(opt.justo && pts.length>1 && z<18){ const [dx,dy]=ext(z+1); z++; k=Math.min((W-pad)/dx,(H-pad)/dy,1); }
+    let z=17, k=1; const ZM=opt.zmax||18;
+    if(pts.length>1){ for(z=ZM;z>11;z--){ const [dx,dy]=ext(z); if(dx<W-pad&&dy<H-pad) break; } }
+    if(opt.justo && pts.length>1 && z<ZM){ const [dx,dy]=ext(z+1); z++; k=Math.min((W-pad)/dx,(H-pad)/dy,1); }
     const X=lon=>lon2px(lon,z)*k, Y=lat=>lat2px(lat,z)*k, ts=256*k;
     const cx=(X(minLon)+X(maxLon))/2, cy=(Y(minLat)+Y(maxLat))/2;
     const ox=cx-W/2, oy=cy-H/2, n=Math.pow(2,z);
