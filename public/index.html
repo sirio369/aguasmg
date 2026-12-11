@@ -501,7 +501,6 @@ body.pjcheio{overflow:hidden}
 .pjfase>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 13px;font-weight:600;font-size:14px}
 .pjfase>summary::-webkit-details-marker{display:none}
 .pjfase>summary .cnt{margin-left:auto;font-size:11.5px;color:var(--mut);font-weight:600;white-space:nowrap}
-.pjfase.atual{border-color:var(--acc)}
 .pjfase.fechada>summary{color:var(--mut)}
 .pjet{border-top:1px solid var(--line);padding:10px 13px}
 .pjet.inact{opacity:.6}
@@ -4104,15 +4103,18 @@ function pjNodeKey(iv,node){ const pth=pjNodePath(iv.arv,node)||[node.n]; return
 function pjAvKeyLog(e){ const parts=String(e.caminho||e.sub||'').split(' › '); return (e.etapa||parts[0])+(parts.length>1?' › '+parts.slice(1).join(' › '):''); }
 function pjDDMM(iso){ try{ const d=new Date(iso); return String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0'); }catch(e){ return ''; } }
 async function pjAvancosLoad(iv){ pjAvancosCur={}; if(!iv||iv.gid==null) return pjAvancosCur; try{ const {data,error}=await sb.rpc('app_proj_avancos_iv',{p_kind:iv.kind,p_gid:iv.gid}); if(!error&&Array.isArray(data)) data.forEach(e=>{ if(e.atividade==='Valas de entrada e saída'){ const mv=/^Valas de entrada e saída › ([^›]+)$/.exec(e.caminho||''); e.atividade='Valas de perfuração'; if(mv) e.caminho='Valas de perfuração › Vala 1 › '+mv[1].trim(); }  /* normaliza avanços legados de valas (nome/caminho antigos → novos) p/ casar com a árvore renomeada */ const k=pjAvKeyLog(e); (pjAvancosCur[k]=pjAvancosCur[k]||[]).push(e); }); }catch(e){} return pjAvancosCur; }
+// % arredondado que só chega a 100 quando está completo (2026-12-11: 63 de 63,21 m = 99,67% aparecia como 100% e "10 de 10"
+// com o status ainda em andamento); para fechar abaixo do projeto, Obras usa "Marcar como finalizada"
+const pjPctR=v=>v>=100?100:Math.min(99,Math.round(v));
 function pjPct(node){
   if(node.ativo===false||node.k==='reg'||node.k==='sel'||node.k==='doc')return null;   // documento é etapa do pipeline, não avanço
   if(node.k==='%')return node.p;
   if(node.k==='m'&&node.fin)return 100;   // finalizado pela obra (2026-12-10, app_proj_item_finalizar): ponto final, conta 100%
-  if(node.k==='m')return node.meta?Math.min(100,Math.round(node.exec/node.meta*100)):0;   // metro acima da meta não passa de 100% (não esconde etapa faltando)
-  if(node.f&&node.f.length){const vs=node.f.map(pjPct).filter(v=>v!=null);return vs.length?Math.round(vs.reduce((a,b)=>a+b,0)/vs.length):0;}
+  if(node.k==='m')return node.meta?pjPctR(node.exec/node.meta*100):0;   // metro acima da meta não passa de 100% (não esconde etapa faltando)
+  if(node.f&&node.f.length){const vs=node.f.map(pjPct).filter(v=>v!=null);return vs.length?pjPctR(vs.reduce((a,b)=>a+b,0)/vs.length):0;}
   return 0;
 }
-const pjIvPct=iv=>{const vs=iv.arv.map(pjPct).filter(v=>v!=null);return vs.length?Math.round(vs.reduce((a,b)=>a+b,0)/vs.length):0;};
+const pjIvPct=iv=>{const vs=iv.arv.map(pjPct).filter(v=>v!=null);return vs.length?pjPctR(vs.reduce((a,b)=>a+b,0)/vs.length):0;};
 // conta folhas mensuráveis ativas (para o resumo)
 function pjLeaves(node,acc){ acc=acc||[]; if(node.ativo===false)return acc; if(node.f&&node.f.length){node.f.forEach(c=>pjLeaves(c,acc));} else if(node.k==='%'||node.k==='m'||node.k==='doc'){acc.push(node);} return acc; }
 let pjFmed=new Set(),pjFtipo='',pjFst='',pjFator='',pjFcons='',pjFdmc='',pjFq='',pjView='mapa',pjCur=null,pjReg={};
@@ -4749,7 +4751,7 @@ function pjMedWire(d,iv){
     catch(x){ er.textContent=x.message||String(x); bt.disabled=false; } }; }
 function pjProgSecHtml(iv,ctx){ const P=pjProg&&pjProg.key===pjIvKey(iv)?pjProg:null;
   const fk=iv.id+'|'+ctx+'|prog', el=document.querySelector('[data-fk="'+fk+'"]'), p=P&&P.prog, n=PJ_PG.filter(([k])=>p&&p[k+'_ini']).length;
-  const abre=el?el.open:(pjPgEdit||(P&&!pjPgOk(p)&&P.pode));
+  const abre=el?el.open:!!pjPgEdit;
   if(!P) return `<details class="pjfase" data-fk="${fk}"><summary>📅 Programação <span class="cnt">indisponível</span></summary><p class="pjhint" style="padding:0 13px 12px">Não foi possível carregar a programação. Verifique a conexão.</p></details>`;
   const corpo=pjPgEdit&&P.pode?pjPgForm(p):`<div class="pjpg">${p&&p.pre_ini?`<div class="pjpg-l mob"><i style="background:${PJ_MOB_COR}"></i><b>Mobilização social</b><span>${pjDSem(p.mob_ini)} e ${pjDSem(p.mob_fim)} <small>· automática</small></span></div>`:''}
       ${PJ_PG.map(([k,nm,c])=>pjPgLinha(k,nm,c,p)).join('')}
@@ -5070,7 +5072,7 @@ const pjCrR=iv=>{ const x=pjCr.d&&pjCr.d.get(pjIvKey(iv)); return (x&&x.real)||{
 function pjCrProx(p,h){ const M=[['mob','Mobilização'],['pre','Pré-obra'],['exec','Execução'],['enc','Encerramento']];
   for(const [k,n] of M){ const a=p[k+'_ini'], b=p[k+'_fim']; if(!a) continue; if(h<=b) return `<small class="nx">${h>=a?n+' até '+pjDMA(b).slice(0,5):n+' '+pjDMA(a).slice(0,5)}</small>`; }
   return ''; }
-function pjCrSit(iv,h){ const p=pjCrP(iv), ex=Math.round((iv.pipe&&iv.pipe.exec_pct)||0), fim=pjPipeStatus(iv)==='concluida';
+function pjCrSit(iv,h){ const p=pjCrP(iv), ex=pjPctR((iv.pipe&&iv.pipe.exec_pct)||0), fim=pjPipeStatus(iv)==='concluida';
   if(!pjPgOk(p)) return 'sem';
   const s=[]; if(p.mob_ini&&h>=p.mob_ini&&h<=p.mob_fim) s.push('mob'); if(p.pre_ini&&h>=p.pre_ini&&h<=p.pre_fim) s.push('pre'); if(p.exec_ini&&h>=p.exec_ini&&h<=p.exec_fim) s.push('exec');
   if(!fim&&p.exec_fim&&p.exec_fim<h&&ex<100) s.push('atr'); return s; }
@@ -5092,7 +5094,7 @@ function pjCrRender(){ const b=$('#pjCrOut'); if(!b||!pjCr.d) return; const h=pj
     const sab=(6-d0.getDay()+7)%7, fs=pjCr.esc==='dia'?`background-image:repeating-linear-gradient(90deg,transparent 0 ${sab*px}px,var(--bg) ${sab*px}px ${(sab+2)*px}px,transparent ${(sab+2)*px}px ${7*px}px);background-size:${7*px}px 100%`:'';
     const barra=(a,b,c,t,cl='')=>a?`<i class="pjcr-b ${cl}" style="left:${x(a)}px;width:${Math.max(px,x(b)-x(a)+px)}px;background:${c}" title="${pjEsc(t)}: ${pjDMA(a)} a ${pjDMA(b)}"></i>`:'';
     const G=new Map(); vis.slice().sort((a,c)=>ini(a).localeCompare(ini(c))||String(a.cod).localeCompare(String(c.cod),'pt-BR',{numeric:true})).forEach(iv=>{ const g=iv.cons||'Sem consórcio'; if(!G.has(g)) G.set(g,[]); G.get(g).push(iv); });
-    const linha=iv=>{ const p=pjCrP(iv), r=pjCrR(iv), st=pjPipeStatus(iv), [sl,sc]=PJ_PST[st]||PJ_PST.configuracao, ex=Math.round((iv.pipe&&iv.pipe.exec_pct)||0), atr=has(iv,'atr');
+    const linha=iv=>{ const p=pjCrP(iv), r=pjCrR(iv), st=pjPipeStatus(iv), [sl,sc]=PJ_PST[st]||PJ_PST.configuracao, ex=pjPctR((iv.pipe&&iv.pipe.exec_pct)||0), atr=has(iv,'atr');
       const real=r.av_ini?`<i class="pjcr-real" style="left:${x(r.av_ini)}px;width:${Math.max(px,x(r.av_fim||r.av_ini)-x(r.av_ini)+px)}px" title="Avanço lançado: ${pjDMA(r.av_ini)} a ${pjDMA(r.av_fim)}"></i>`:'';
       return `<div class="pjcr-r${atr?' atr':''}" data-crid="${iv.id}" tabindex="0" role="button"><div class="pjcr-n"><b>${pjEsc(iv.cod)}</b><small class="lc">${pjEsc(iv.local)}</small>${pjCrProx(p,h)}<span><span class="pjpill ${sc}">${sl}</span>${ex?` <small>${ex}%</small>`:''}${atr?' <small class="bad">atrasada</small>':''}</span></div>
         <div class="pjcr-t" style="width:${W}px;${fs}">${p.mob_ini?barra(p.mob_ini,p.mob_fim,PJ_MOB_COR,'Mobilização social'):''}${PJ_PG.map(([k,nm,c])=>barra(p[k+'_ini'],p[k+'_fim'],c,nm)).join('')}${real}${r.concluida?`<i class="pjcr-ok" style="left:${x(r.concluida)}px" title="Concluída em ${pjDMA(r.concluida)}">✓</i>`:''}<i class="pjcr-hj" style="left:${x(h)+px/2}px"></i></div></div>`; };
@@ -5121,7 +5123,7 @@ function pjCrRender(){ const b=$('#pjCrOut'); if(!b||!pjCr.d) return; const h=pj
   const w=$('#pjCrW'); if(w){ if(sx!=null&&sc&&sc.dataset.esc===pjCr.esc) w.scrollLeft=sx; else { const hj=w.querySelector('.pjcr-hd .pjcr-hj'); if(hj) w.scrollLeft=Math.max(0,hj.offsetLeft-120); } w.dataset.esc=pjCr.esc; } }
 function pjCrXlsx(ivs){ const dt=s=>s?pjDMA(s):'';
   const aoa=[['Consórcio','Tipo','Folha/código','Intervenção','DMC','Status','% execução','Mobilização social (início)','Mobilização social (fim)','Pré-obra (início)','Pré-obra (fim)','Execução (início)','Execução (fim)','Encerramento (início)','Encerramento (fim)','1º avanço lançado','Último avanço lançado','Concluída em','Programado por','Programado em'],
-    ...ivs.map(iv=>{ const p=pjCrP(iv)||{}, r=pjCrR(iv); return [iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,iv.cod,iv.local,iv.dmc||'',(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[0],Math.round((iv.pipe&&iv.pipe.exec_pct)||0),
+    ...ivs.map(iv=>{ const p=pjCrP(iv)||{}, r=pjCrR(iv); return [iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,iv.cod,iv.local,iv.dmc||'',(PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao)[0],pjPctR((iv.pipe&&iv.pipe.exec_pct)||0),
       dt(p.mob_ini),dt(p.mob_fim),dt(p.pre_ini),dt(p.pre_fim),dt(p.exec_ini),dt(p.exec_fim),dt(p.enc_ini),dt(p.enc_fim),dt(r.av_ini),dt(r.av_fim),dt(r.concluida),p.por_nome||'',dt(p.em)]; })];
   exportarXlsx('cronograma_intervencoes_'+pjHojeIso()+'.xlsx','Cronograma',aoa); }
 // ---------- RAMAIS (2026-12, fase 2): lista por rede (projeto_ramais) e os ramais de uma rede (projeto_ramal) ----------
@@ -5902,7 +5904,7 @@ function pjEtapasHtml(iv,ctx,exec){ const P=pjPipeCur||{}, itens=P.itens||[], ev
   const secs=[1,3,4,5].map(f=>{ const fs=f===1?[1,2]:[f], ehAtual=fs.includes(faseAtual);
     if(f===4){ const ab=pjAberta(iv,4), pct=Math.round(pjIvPct(iv));
       // a árvore (Obras: lançamentos; Engenharia: escopo) mora dentro do bloco 4 — exec = html montado por pjRenderDet/pjRenderCfg
-      const fk=iv.id+'|'+ctx+'|4', el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:(faseAtual===4||(cfg?!lib:pjExecOk)), tudo=ab&&pct>=100;
+      const fk=iv.id+'|'+ctx+'|4', el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:false, tudo=ab&&pct>=100;   // 2026-12-11: toda intervenção abre com as etapas fechadas
       return `<details class="pjfase ${faseAtual===4?'atual':''} ${ab?'':'fechada'}" data-fk="${fk}" ${abre?'open':''}><summary>4 · Execução <span class="cnt ${tudo?'ok':''}">${ab?(tudo?'✓ ':'')+pct+'% concluído':'fechada'}</span><i class="pjfbar"><i style="width:${Math.max(0,Math.min(100,pct))}%"></i></i></summary><div class="pjexec">${exec||''}</div></details>`; }
     const its=itens.filter(x=>fs.includes(x.fase)); if(!its.length) return '';
     const aberta=f===1?true:pjAberta(iv,f);
@@ -5910,7 +5912,7 @@ function pjEtapasHtml(iv,ctx,exec){ const P=pjPipeCur||{}, itens=P.itens||[], ev
     const grp=its.filter(x=>!(x.natureza==='aprovacao'&&its.some(d=>d.chave===x.aprova))).map(it=>({it,ap:its.find(x=>x.natureza==='aprovacao'&&x.aprova===it.chave)||null}));
     const atv=grp.filter(g=>g.it.ativo), feitos=atv.filter(g=>(f===1&&!lib?g.it.status==='enviado':g.it.feito)&&(!g.ap||!g.ap.ativo||g.ap.feito)).length;
     const rows=grp.map(g=>pjEtapaRow(iv,g.it,g.ap,ctx,ev)).join('');
-    const fk=iv.id+'|'+ctx+'|'+f, el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:(ehAtual||cfg&&f===1);   // re-render mantém a fase como o usuário deixou
+    const fk=iv.id+'|'+ctx+'|'+f, el=document.querySelector('[data-fk="'+fk+'"]'), abre=el?el.open:false;   // re-render mantém a fase como o usuário deixou; ao abrir a intervenção, tudo fechado (2026-12-11)
     const tudo=atv.length&&feitos===atv.length, pct=atv.length?Math.round(feitos/atv.length*100):0;
     return `<details class="pjfase ${ehAtual?'atual':''} ${aberta?'':'fechada'}" data-fk="${fk}" ${abre?'open':''}><summary>${f===1?'1 e 2 · Projeto e aprovação':f+' · '+PJ_FASE_N[f]} <span class="cnt ${tudo?'ok':''}">${tudo?'✓ ':''}${feitos} de ${atv.length} concluído${atv.length===1?'':'s'}${aberta?'':' · fechada'}</span><i class="pjfbar"><i style="width:${pct}%"></i></i></summary>${rows}</details>`;
   });
@@ -6336,7 +6338,7 @@ function pjCampoHtml(n){
   const w=n.n==='Recomposição de pavimento'?pjXEnsaio(n):'';
   return `<div class="pjx ${fim?'dn':''}"><div class="pjxr" data-leaf="${rid}">${pjXIc(p)}<div class="pjxn"><b>${pjEsc(n.n)}</b><small>${pjXSit(n)}${n.sub?' · '+n.sub:''}${w?` · <span class="pjxw">${w}</span>`:''}</small></div><button type="button" class="pjxb ${pjExecOk&&!fim?'':'m'}" data-go="${rid}" aria-expanded="false">${pjExecOk?(fim?'Mais opções':'Lançar'):'Ver'}</button></div>${pjXPainel(n,rid)}</div>`; }
 let pjDetVolta='projeto_campo';   // tela do "‹ Voltar" do projeto_det (pavqual quando aberto pelo Ensaio de reaterro)
-async function pjOpen(id,volta){ pjCur=id; pjDetVolta=volta||'projeto_campo'; { const b=$('#pjDetBack'); if(b){ b.textContent=volta==='pavqual'?'‹ Ensaio de reaterro':(volta==='projeto_pend'?'‹ Pendências':volta==='projeto_plano_v'?(plt.tab==='crono'?'‹ Cronograma':'‹ Tarefas'):volta==='projeto_crono'?'‹ Cronograma':volta==='mobsoc'?'‹ Mobilização social':(volta==='projeto_resumo'?'‹ Resumo':(volta==='projeto_ramais'?'‹ Ramais':'‹ Intervenções'))); b.onclick=()=>irPara(pjDetVolta); } } irPara('projeto_det'); const el=$('#pjDet'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjAvancosLoad(iv),pjDocsLoad(iv),pjPipeLoad(iv),pjReatLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderDet(); }
+async function pjOpen(id,volta){ pjCur=id; document.querySelectorAll('details.pjfase[open]').forEach(d=>d.open=false); pjDetVolta=volta||'projeto_campo'; { const b=$('#pjDetBack'); if(b){ b.textContent=volta==='pavqual'?'‹ Ensaio de reaterro':(volta==='projeto_pend'?'‹ Pendências':volta==='projeto_plano_v'?(plt.tab==='crono'?'‹ Cronograma':'‹ Tarefas'):volta==='projeto_crono'?'‹ Cronograma':volta==='mobsoc'?'‹ Mobilização social':(volta==='projeto_resumo'?'‹ Resumo':(volta==='projeto_ramais'?'‹ Ramais':'‹ Intervenções'))); b.onclick=()=>irPara(pjDetVolta); } } irPara('projeto_det'); const el=$('#pjDet'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjAvancosLoad(iv),pjDocsLoad(iv),pjPipeLoad(iv),pjReatLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderDet(); }
 function pjSnapOpen(d){ const s=new Set(); d.querySelectorAll('.pjdetpanel:not([hidden]),.pjlaunch.on').forEach(pnl=>{ const n=pjReg[pnl.id.slice(0,-1)]; if(n)s.add(n); }); return s; }
 // abre/fecha um bloco da árvore (campo e configuração) e o painel de uma etapa (campo: um por vez)
 function pjDetSet(d,rid,on){ const pnl=document.getElementById(rid+'D'); if(!pnl) return; pnl.hidden=!on; const row=d.querySelector('[data-det="'+rid+'"]'); if(!row) return;
