@@ -4273,6 +4273,9 @@ usuário é `bi_leitura.lwttadkctfznidzvmury`). As permissões ficam em **grupos
 `SELECT` nas 10 views `bi_sst_*` (era login até 2026-11-05). **BI novo:** criar `bi_<area>_leitura` (nologin) com `SELECT` só
 nas views curadas dele e `grant bi_<area>_leitura to bi_leitura` — nunca dar `SELECT` em tabela crua nem em `perfil`.
 
+**Área (2026-12-11):** as views `bi_sst_*` entregam a área em MAIÚSCULAS e sem espaços nas pontas
+(`docs/migracao_sst_area_grafia.sql`, já aplicada). Se `migracao_sst_indicadores.sql` for reaplicada, rodar de novo.
+
 **Fonte do BI publicado = API HTTPS (2026-11-05, `docs/migracao_bi_api.sql`).** O serviço do Power BI recusa o certificado do
 Postgres do Supabase (CA própria) — DirectQuery/5432 exigiria gateway. O `QSMS.pbip` passou a ler em **Import** pela API:
 `GET {SbUrl}rest/v1/rpc/bi_dados?p_view=bi_sst_x&apikey={anon}&p_chave={chave}` (M: `Json.Document(Web.Contents(SbUrl,
