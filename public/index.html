@@ -6953,22 +6953,39 @@ function pjImprimirPrancha(imgs){ if(!imgs||!imgs.length) return; const w=window
   w.document.close(); setTimeout(()=>{ try{ w.focus(); w.print(); }catch(_){} },500); }
 // renderiza os anexos (PDFs das etapas de documento do pipeline) como páginas de imagem depois do corpo do relatório (#relFolhas),
 // na ordem do sumário → sai mesclado num único PDF no "Salvar PDF". #relAnexos (no corpo) só mostra o progresso.
+// LIBERAÇÃO DE TRÂNSITO (etapa alvara) no PDF consolidado (2026-12-11): o arquivo da TransCon traz 1 página por rua × período
+// ("Fica autorizado(a) Copasa, a interditar a Rua X, entre …") e o MESMO PDF é anexado em várias intervenções. Aqui só entram
+// as páginas cuja rua interditada é uma das ruas da intervenção (iv.end.ruas, pelos eixos de logradouro). Nome comparado sem
+// acento/pontuação, sem o tipo da via (Rua/Av./Travessa…), sem de/da/dos, número por extenso → algarismo, sem "s" final
+// (Oiti × Oitis) e letra dobrada = simples (Buganvile × Buganville). Nenhuma página casou, PDF sem texto (escaneado) ou fora desse formato (Transbetim: 1 AIV p/ todas as ruas)
+// → o arquivo entra inteiro, como antes.
+const PJ_RUA_TIPO=new Set(['rua','r','avenida','av','travessa','tv','trav','praca','pca','alameda','al','passagem','beco','rodovia','rod','estrada','est','largo','viela','via']);
+const PJ_RUA_STOP=new Set(['de','da','do','das','dos','e']);
+const PJ_RUA_NUM={um:'1',dois:'2',tres:'3',quatro:'4',cinco:'5',seis:'6',sete:'7',oito:'8',nove:'9',dez:'10',onze:'11',doze:'12'};
+const pjRuaKey=s=>{ let t=String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>PJ_RUA_NUM[w]||w);
+  while(t.length>1&&PJ_RUA_TIPO.has(t[0])) t=t.slice(1);
+  return t.filter(w=>!PJ_RUA_STOP.has(w)).map(w=>(w.length>3?w.replace(/s$/,''):w).replace(/([a-z])\1+/g,'$1')).join(' '); };   // letra dobrada = simples (Buganvile × Buganville)
+async function pjRelAlvaraPags(pdf,iv){ const todas=Array.from({length:pdf.numPages},(_,i)=>i+1), ks=new Set(pjEndRuas(iv).map(pjRuaKey).filter(Boolean));
+  if(!ks.size) return todas; const hit=[];
+  for(const pg of todas){ try{ const tc=await (await pdf.getPage(pg)).getTextContent(), tx=tc.items.map(i=>i.str+(i.hasEOL?' ':'')).join('').replace(/\s+/g,' ');
+      const m=/interditar a (.+?),\s*entre/i.exec(tx); if(m&&ks.has(pjRuaKey(m[1]))) hit.push(pg); }catch(_){} }
+  return hit.length?hit:todas; }
 async function pjRelRenderAnexos(iv){
   const box=document.getElementById('relAnexos'); if(!box) return;
-  const docs=pjRelAnexos().anex.map(a=>({dc:{n:a.n+' — '+a.nomes.join(' · ')},doc:a.doc}));
+  const docs=pjRelAnexos().anex.map(a=>({dc:{n:a.n+' — '+a.nomes.join(' · ')},doc:a.doc,alv:a.chs.length===1&&a.chs[0]==='alvara'}));
   if(!docs.length){ box.innerHTML=''; return; }
   box.innerHTML='<p class="relPend" id="relAnexProg">⏳ Renderizando anexos (0/'+docs.length+')… aguarde antes de salvar o PDF.</p>';
   const prog=document.getElementById('relAnexProg'), fbox=document.getElementById('relFolhas');
   let lib=null; try{ lib=await pjLoadPdfJs(); }catch(e){ lib=null; }
   let done=0;
-  for(const {dc,doc} of docs){
+  for(const {dc,doc,alv} of docs){
     let seg='<div class="relSec"><span class="relNum">📎</span> Anexo '+dc.n+'</div>', direto=false;   // sem o nome do arquivo (2026-12-10)
     const url=fotoURL(doc.path), isPdf=/\.pdf(\?|$)/i.test(doc.path||'');
     try{
       if(isPdf && lib && fbox && PJ_FOLHA_MM[doc.folha]){
         // prancha com folha: ~150 dpi (teto ~16 MP por página, limite de canvas do celular), página na orientação do próprio PDF
         const pdf=await lib.getDocument(url).promise, imgs=[], [fa,fb]=PJ_FOLHA_MM[doc.folha];
-        for(let pg=1; pg<=pdf.numPages; pg++){
+        for(const pg of (alv?await pjRelAlvaraPags(pdf,iv):Array.from({length:pdf.numPages},(_,i)=>i+1))){
           const page=await pdf.getPage(pg), v1=page.getViewport({scale:1}), sc=Math.min(150/72,Math.sqrt(16e6/((v1.width*v1.height)||1))), vp=page.getViewport({scale:sc}), land=v1.width>v1.height;
           const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
@@ -6980,12 +6997,12 @@ async function pjRelRenderAnexos(iv){
         fbox.insertAdjacentHTML('beforeend','<div class="relFolhaCab">📐 Anexo '+dc.n+' · folha '+doc.folha+' · '+imgs.length+' pág.<button type="button" data-relprancha="'+ix+'">Imprimir prancha</button></div>'
           +imgs.map(i=>'<div class="relFolha" style="page:'+i.nm+';width:'+i.W+'mm;height:'+(i.H-0.5)+'mm;--ar:'+i.W+'/'+i.H+'"><img src="'+i.src+'" alt="">'+pjTarjaHtml(i.tj,i.f)+'</div>').join(''));
       } else if(isPdf && lib){
-        const pdf=await lib.getDocument(url).promise;
-        for(let pg=1; pg<=pdf.numPages; pg++){
+        const pdf=await lib.getDocument(url).promise, pags=alv?await pjRelAlvaraPags(pdf,iv):Array.from({length:pdf.numPages},(_,i)=>i+1);
+        for(const [ix,pg] of pags.entries()){
           const page=await pdf.getPage(pg), v1=page.getViewport({scale:1}), scale=Math.min(2,1600/(v1.width||1600)), vp=page.getViewport({scale});
           const cv=document.createElement('canvas'); cv.width=Math.round(vp.width); cv.height=Math.round(vp.height);
           await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-          seg+='<div style="margin-top:'+(pg>1?10:0)+'px"><img src="'+cv.toDataURL('image/jpeg',0.82)+'" style="width:100%;display:block;border:1px solid #ccc"></div>';
+          seg+='<div style="margin-top:'+(ix?10:0)+'px"><img src="'+cv.toDataURL('image/jpeg',0.82)+'" style="width:100%;display:block;border:1px solid #ccc"></div>';
           cv.width=cv.height=0;
         }
       } else if(!isPdf){
