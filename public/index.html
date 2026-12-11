@@ -5845,9 +5845,9 @@ function pjRsRender(){
 // mostra a situação, a pendência, a data da liberação, a medição e a metragem. O período vale para a data da liberação
 // (as não liberadas não têm data e aparecem sempre). "Por medição" só quando já há medição.
 // na ordem do fluxo (barra e botões); a tabela vai pela coluna Intervenção
-const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['medida','Medida','#0e639c']];
+const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['mpend','Medida com pendência','#7c3aed'],['medida','Medida sem pendência','#0e639c']];   // medida separada por pendência (2026-12-11)
 let pjRsMedSit='', pjRsMedOrd={k:'iv',d:1};   // ordenação da tabela (clique no título: 1º clique = maior→menor, 2º inverte)
-const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s; };
+const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s==='medida'?(pjMedPend(iv)?'mpend':'medida'):s; };
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
   const base=PJ_IVS.filter(iv=>pjRsIvOk(iv)&&pjPipeStatus(iv)!=='configuracao');
@@ -5864,7 +5864,7 @@ function pjRsMedRender(out){
   const ivK=iv=>String(iv.local||'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim(), nat=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
   // ordenação por qualquer coluna (2026-12-11): vazio sempre no fim; empate = ordem da coluna Intervenção
   const pIv=(a,b)=>nat(ivK(a),ivK(b))||nat(a.ref,b.ref)||nat(a.cod,b.cod), M4=iv=>pjMedMetr4(iv)||{};
-  const SITN={nao:0,pend:1,ok:2,medida:3};
+  const SITN={nao:0,pend:1,ok:2,mpend:3,medida:4};
   const KEY={iv:null,sit:iv=>SITN[pjMedSit4(iv)],os:iv=>String((iv.pipe||{}).os||'').split(/[,;\s]+/).filter(Boolean)[0]||null,
     pend:iv=>{ const m=pjMedDe(iv)||{}; return m.pend?(m.pend_obs||'(não descrita)'):null; },
     lib:iv=>{ const m=pjMedDe(iv)||{}; return m.liberado?m.data:null; },med:iv=>(pjMedDe(iv)||{}).medicao||null,
@@ -5882,14 +5882,14 @@ function pjRsMedRender(out){
   const sitTag=k=>{ const x=PJ_MSIT.find(y=>y[0]===k); return `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap"><i style="width:9px;height:9px;border-radius:50%;background:${x[2]}"></i>${x[1]}</span>`; };
   const trs=lst.map(iv=>{ const m=pjMedDe(iv)||{}, t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, k=pjMedSit4(iv), mt=pjMedEhRede(iv)?pjMedMetr(iv):null;
     return `<tr data-rsiv="${iv.id}"><td><b>${iv.local}</b><div class="pjmono">${iv.cod}${iv.ref&&iv.ref!==iv.cod?' · '+iv.ref:''}</div><div class="tp">${t.n}${iv.cons?' · '+iv.cons:''}</div></td>
-      <td>${sitTag(k)}${k==='medida'&&m.pend?'<div class="tp" style="color:#b45309">com pendência</div>':''}</td>
+      <td>${sitTag(k)}</td>
       <td>${osDe(iv).map(o=>`<div class="pjmono">${pjEsc(o)}</div><div>${sgxS(o).replace('class="sgx"','class="sgx" style="margin-left:0"')}</div>`).join('')||'<span style="color:var(--mut)">—</span>'}</td>
       <td>${m.pend?(m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'):'—'}</td>
       <td class="c">${m.liberado?pjDMA(m.data):'—'}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
       ${(M=>!M?'<td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td>':`<td class="c">${fmM(M.proj)}</td><td class="c">${fmM(M.pux)}</td><td class="c">${fmM(M.ab)}</td>
       <td class="c">${M.fin!=null?`<b>${fm(M.fin)} m</b><div class="tp">${M.org==='As built'?'as built':M.org.split(' ')[0].toLowerCase()}</div>`:'<span style="color:var(--mut)">sem as built</span>'}</td>`)(pjMedMetr4(iv))}</tr>`; }).join('');
   // por medição: só quando já existe medição
-  const medidas=por.medida, grupos={}; medidas.forEach(iv=>{ const k=pjMedDe(iv).medicao; (grupos[k]=grupos[k]||[]).push(iv); });
+  const medidas=por.mpend.concat(por.medida), grupos={}; medidas.forEach(iv=>{ const k=pjMedDe(iv).medicao; (grupos[k]=grupos[k]||[]).push(iv); });
   const porMed=Object.keys(grupos).map(Number).sort((a,b)=>a-b).map(k=>{ const a=grupos[k], h=metr(a.filter(x=>x.tipo==='rede_hdd')), v=metr(a.filter(x=>x.tipo==='rede_vca'));
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td></tr>`; }).join('');
   out.innerHTML=barra+leg
@@ -5911,7 +5911,7 @@ function pjRsMedRender(out){
 // do app, situação colorida, OS SIGOS com a situação no SIGOS, metragem numérica e linha de total; uma OS por linha da intervenção.
 async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
   const NAVY='FF1F3864', TEAL='FF0E7490', ZEBRA='FFF7F9FC', BRANCO='FFFFFFFF';
-  const SIT={nao:['FFF1F5F9','FF475569'],pend:['FFFEF3C7','FF92400E'],ok:['FFDCFCE7','FF15803D'],medida:['FFDBEAFE','FF1D4ED8']};
+  const SIT={nao:['FFF1F5F9','FF475569'],pend:['FFFEF3C7','FF92400E'],ok:['FFDCFCE7','FF15803D'],mpend:['FFEDE9FE','FF6D28D9'],medida:['FFDBEAFE','FF1D4ED8']};
   const fill=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}}), fonte=o=>Object.assign({name:'Calibri',size:10},o||{});
   const dt=s=>{ if(!s) return null; const [y,m,d]=String(s).slice(0,10).split('-').map(Number); return new Date(Date.UTC(y,m-1,d)); };
   const sgTxt=i=>!i?'':i.sit==='executada'?'Executada'+(i.ex?' em '+sgxDt(i.ex):''):i.sit==='encerrada_sem_execucao'?'Encerrada sem execução'+(i.st?' ('+i.st+')':''):i.sit==='pendente'?(i.st||'Pendente'):i.sit==='nao_encontrada'?'Não aparece nos relatórios SIGOS':i.sit==='invalida'?'Número fora do padrão SIGOS':'';
@@ -5935,7 +5935,7 @@ async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
   let r=6, zb=false; const tot=[0,0,0,0], r2=v=>v==null?null:Math.round(v*100)/100;
   lst.forEach(iv=>{ zb=!zb; const m=pjMedDe(iv)||{}, k=pjMedSit4(iv), M=pjMedMetr4(iv), oss=osDe(iv); if(M) [M.proj,M.pux,M.ab,M.fin].forEach((v,q)=>{ if(v!=null) tot[q]+=v; });
     (oss.length?oss:['']).forEach((o,oi)=>{ const row=ws.getRow(r++);
-      row.values=[iv.local,iv.cod,iv.ref&&iv.ref!==iv.cod?iv.ref:'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,(PJ_MSIT.find(x=>x[0]===k)||[])[1]+(k==='medida'&&m.pend?' (com pendência)':''),
+      row.values=[iv.local,iv.cod,iv.ref&&iv.ref!==iv.cod?iv.ref:'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,(PJ_MSIT.find(x=>x[0]===k)||[])[1],
         o,o?sgTxt(sg[o]):'',m.pend?(m.pend_obs||'não descrita'):'',m.liberado?dt(m.data):null,m.medicao?'Medição '+m.medicao:'',m.medicao?pjMedMes(m.medicao):'',
         ...(oi||!M?[null,null,null,null,'']:[r2(M.proj),r2(M.pux),r2(M.ab),r2(M.fin),M.org])];
       for(let c=1;c<=NC;c++){ const x=row.getCell(c); x.font=fonte(); x.border={bottom:{style:'hair',color:{argb:'FFCBD5E1'}}}; x.alignment={vertical:'middle',wrapText:c===1||c===9};
