@@ -4700,9 +4700,9 @@ function pjPgLinha(k,nm,cor,p){ const a=p&&p[k+'_ini'], b=p&&p[k+'_fim'];
   return `<div class="pjpg-l"><i style="background:${cor}"></i><b>${nm}</b><span>${a?`${pjDSem(a)} → ${pjDSem(b)} <small>· ${pjNDias(a,b)} dia${pjNDias(a,b)>1?'s':''}</small>`:'<small>não programada</small>'}</span></div>`; }
 // ---------- LIBERADO PARA MEDIÇÃO (2026-12-10, docs/migracao_proj_medicao.sql) ----------
 // depois do 5 · Encerramento, em todo tipo de intervenção: o responsável de obras marca o que de fato está liberado para
-// medição (com a data) e em qual medição do contrato entrou (Medição 1 = jul/2026, uma por mês). Estado em iv.pipe.medicao
+// medição (com a data) e em qual medição entrou (Medição 1 = dez/2026, uma por mês — 2026-12-14). Estado em iv.pipe.medicao
 // = {liberado,data,medicao,por,em} (app_proj_pipeline_resumo / app_proj_pipeline). Metragem (as built) só nas redes HDD/VCA.
-const PJ_MED_INI=[2026,6];   // ano e mês (0 = jan) da Medição 1
+const PJ_MED_INI=[2026,11];  // ano e mês (0 = jan) da Medição 1 (dez/2026, decisão de 2026-12-14)
 const pjMedMes=n=>{ const d=new Date(PJ_MED_INI[0],PJ_MED_INI[1]+n-1,1); return d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')+'/'+String(d.getFullYear()).slice(2); };
 const pjMedTxt=n=>n?'Medição '+n+' ('+pjMedMes(n)+')':'';
 const pjMedAtual=()=>{ const n=new Date(); return Math.max(1,(n.getFullYear()-PJ_MED_INI[0])*12+n.getMonth()-PJ_MED_INI[1]+1); };
@@ -4737,19 +4737,27 @@ const pjMedAb=iv=>pjMedEhRede(iv)?pjMetrNum(((iv.pipe||{}).asbuilt_m)):null;
 // sem as built, a obra escolhe a metragem final: puxamento ('pux') ou projeto ('proj') — 2026-12-11 (medicao.metr; usa_pux = legado)
 const pjMedProjM=iv=>iv.ext!=null&&iv.ext!==''?+iv.ext:null;
 const pjMedOrig=iv=>{ const m=pjMedDe(iv)||{}; return m.metr||(m.usa_pux?'pux':''); };
-const pjMedFonte=iv=>{ if(!pjMedEhRede(iv)) return null; if(pjMedAb(iv)!=null) return 'ab'; const o=pjMedOrig(iv);
+// metragem de hoje (ao vivo): as built > puxamento/projeto conforme a origem escolhida
+const pjMedFonteViva=iv=>{ if(!pjMedEhRede(iv)) return null; if(pjMedAb(iv)!=null) return 'ab'; const o=pjMedOrig(iv);
   return o==='pux'&&pjMedPuxM(iv)!=null?'pux':o==='proj'&&pjMedProjM(iv)!=null?'proj':null; };
+const pjMedMetrViva=iv=>{ const f=pjMedFonteViva(iv); return f==='ab'?pjMedAb(iv):f==='pux'?pjMedPuxM(iv):f==='proj'?pjMedProjM(iv):null; };
+// metragem CONGELADA (2026-12-14, docs/migracao_proj_medicao_congelada.sql): ao informar o nº da medição o servidor grava
+// metr_med/metr_med_org e, enquanto a rede continuar medida, puxamento/as built/projeto alterados depois não mudam a medição
+const pjMedCong=iv=>{ const m=pjMedDe(iv); return pjMedEhRede(iv)&&m&&m.medicao&&m.metr_med!=null?m:null; };
+const pjMedFonte=iv=>{ const c=pjMedCong(iv); return c?c.metr_med_org:pjMedFonteViva(iv); };
 // opções do seletor "metragem final" (card 6 · Medição e Resumo › Medição)
 const pjMedOrigOpts=(iv,cur,curto)=>[['',curto?'Aguardar as built':'Aguardar o as built (sem metragem final)'],
   ['pux',curto?'Puxamento ('+pjMetrFmt(pjMedPuxM(iv)||0)+' m)':'Usar a metragem do '+pjMedPuxNome(iv).toLowerCase()+' ('+pjMetrFmt(pjMedPuxM(iv)||0)+' m) como metragem final'],
   ['proj',curto?'Projeto ('+pjMetrFmt(pjMedProjM(iv)||0)+' m)':'Usar a metragem do projeto ('+pjMetrFmt(pjMedProjM(iv)||0)+' m) como metragem final']]
   .map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${t}</option>`).join('');
-const pjMedMetr=iv=>{ const f=pjMedFonte(iv); return f==='ab'?pjMedAb(iv):f==='pux'?pjMedPuxM(iv):f==='proj'?pjMedProjM(iv):null; };
+const pjMedMetr=iv=>{ const c=pjMedCong(iv); return c?+c.metr_med:pjMedMetrViva(iv); };
+// congelada e a metragem de hoje é outra → valor de hoje (só aviso; a medição não muda)
+const pjMedDifHoje=iv=>{ if(!pjMedCong(iv)) return null; const v=pjMedMetrViva(iv); return v==null||Math.abs(v-pjMedMetr(iv))>=0.005?v:null; };
 // as 4 metragens de uma rede (Resumo › Medição e Excel, 2026-12-11): projeto = geometria importada (extensao_m), puxamento/assentamento
 // lançado pelas equipes, as built (oficial) e a final que vai para a medição + de onde veio (as built; puxamento só c/ a opção da obra)
 const pjMedMetr4=iv=>{ if(!pjMedEhRede(iv)) return null; const f=pjMedFonte(iv), pj=iv.ext!=null&&iv.ext!==''?+iv.ext:null;
   return {proj:pj,pux:pjMedPuxM(iv),ab:pjMedAb(iv),fin:pjMedMetr(iv),org:f==='ab'?'As built':f==='pux'?pjMedPuxNome(iv):f==='proj'?'Projeto':'Sem as built'}; };
-const pjMedMetrTxt=iv=>{ const f=pjMedFonte(iv); return f==='ab'?pjMetrFmt(pjMedAb(iv))+' m':f==='pux'?pjMetrFmt(pjMedPuxM(iv))+' m ('+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+')':f==='proj'?pjMetrFmt(pjMedProjM(iv))+' m (projeto)':'sem as built'; };
+const pjMedMetrTxt=iv=>{ const f=pjMedFonte(iv), v=pjMedMetr(iv); return f==='ab'?pjMetrFmt(v)+' m':f==='pux'?pjMetrFmt(v)+' m ('+pjMedPuxNome(iv).split(' ')[0].toLowerCase()+')':f==='proj'?pjMetrFmt(v)+' m (projeto)':'sem as built'; };
 let pjMedEdit=null;   // id da intervenção com o formulário aberto
 function pjMedSecHtml(iv,ctx){ const m=pjMedDe(iv)||{}, pode=pjPodeObras(), ed=pode&&pjMedEdit===iv.id;
   const fk=iv.id+'|'+ctx+'|med', el=document.querySelector('[data-fk="'+fk+'"]'), abre=ed||(el?el.open:false);
@@ -4761,13 +4769,14 @@ function pjMedSecHtml(iv,ctx){ const m=pjMedDe(iv)||{}, pode=pjPodeObras(), ed=p
       <label>Medida na medição<select id="pjMedN"><option value="">Ainda não medida</option>${Array.from({length:max},(_,i)=>max-i).map(n=>`<option value="${n}"${n===m.medicao?' selected':''}>${pjMedTxt(n)}</option>`).join('')}</select></label></div>
       <div class="pjmedr"><label>Pendências<select id="pjMedPend"><option value="0"${m.pend?'':' selected'}>Sem pendência</option><option value="1"${m.pend?' selected':''}>Com pendência</option></select></label>
       <label id="pjMedObsL">Qual pendência?<input id="pjMedObs" maxlength="300" value="${pjEsc(m.pend_obs||'')}" placeholder="Ex.: recomposição da calçada"></label></div>
-      ${pjMedEhRede(iv)&&pjMedAb(iv)==null?`<div class="pjmedr"><label style="flex:1 1 100%">Metragem final (sem as built)<select id="pjMedOrig">${pjMedOrigOpts(iv,pjMedOrig(iv))}</select></label></div>`:''}
+      ${pjMedEhRede(iv)&&pjMedAb(iv)==null&&!pjMedCong(iv)?`<div class="pjmedr"><label style="flex:1 1 100%">Metragem final (sem as built)<select id="pjMedOrig">${pjMedOrigOpts(iv,pjMedOrig(iv))}</select></label></div>`:''}
       <p class="pjpg-err" id="pjMedErr" role="alert"></p>
       <div class="pjpg-bt"><button class="btn" data-medsave>Salvar</button><button class="btn ghost" data-medcancel>Cancelar</button></div></div>`; }
   else corpo=`<div class="pjpg">${m.liberado?`<div class="pjpg-l"><b>Liberada para medição</b><span>${pjDMA(m.data)}</span></div>
       <div class="pjpg-l"><b>Medição</b><span>${m.medicao?pjMedTxt(m.medicao):'ainda não medida'}</span></div>`:'<p class="pjhint" style="margin:0">Ainda não liberada para medição.</p>'}
       ${m.liberado?`<div class="pjpg-l"><b>Pendências</b><span${m.pend?' style="color:var(--warn);font-weight:600"':''}>${m.pend?'Com pendência'+(m.pend_obs?' · '+pjEsc(m.pend_obs):''):'Sem pendência'}</span></div>`:''}
-      ${pjMedEhRede(iv)?`<div class="pjpg-l"><b>${pjMedFonte(iv)==='ab'||!pjMedFonte(iv)?'Metragem do as built':'Metragem final'}</b><span>${pjMedMetrTxt(iv)}</span></div>`:''}
+      ${pjMedEhRede(iv)?`<div class="pjpg-l"><b>${pjMedCong(iv)?'Metragem medida':pjMedFonte(iv)==='ab'||!pjMedFonte(iv)?'Metragem do as built':'Metragem final'}</b><span>${pjMedMetrTxt(iv)}</span></div>`:''}
+      ${pjMedCong(iv)?`<p class="pjhint" style="margin:4px 0 0">Congelada em ${pjDMA(pjMedCong(iv).metr_med_em)}; só muda se tirar o nº da medição.${(d=>d!=null?' Hoje daria '+pjMetrFmt(d)+' m.':pjMedMetrViva(iv)==null?' Hoje está sem metragem final.':'')(pjMedDifHoje(iv))}</p>`:''}
       ${m.em&&m.por?`<p class="pjhint" style="margin:6px 0 0">Marcado por ${pjEsc(m.por)} em ${pjDMA(m.em)}.</p>`:''}
       ${pode?`<button class="btn ghost pjmini" data-mededit style="margin-top:9px">${m.liberado?'Alterar':'Marcar liberação'}</button>`:(m.liberado?'':'<p class="pjhint" style="margin:6px 0 0">Quem marca: responsáveis de obras.</p>')}</div>`;
   return `<details class="pjfase" data-fk="${fk}" ${abre?'open':''}><summary>6 · Medição <span class="cnt ${m.liberado?'ok':''}">${m.liberado&&m.pend?'com pendência · ':''}${cnt}</span><i class="pjfbar"><i style="width:${m.liberado?(m.medicao?100:50):0}%"></i></i></summary>${corpo}</details>`; }
@@ -5897,7 +5906,7 @@ function pjRsMedRender(out){
       <td>${m.pend?(m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'):'—'}</td>
       <td class="c">${m.liberado?pjDMA(m.data):'—'}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
       ${(M=>!M?'<td class="c">—</td><td class="c">—</td><td class="c">—</td><td class="c">—</td>':`<td class="c">${fmM(M.proj)}</td><td class="c">${fmM(M.pux)}</td><td class="c">${fmM(M.ab)}</td>
-      <td class="c">${M.fin!=null?`<b>${fm(M.fin)} m</b><div class="tp">${M.org==='As built'?'as built':M.org.split(' ')[0].toLowerCase()}</div>`:'<span style="color:var(--mut)">sem as built</span>'}${M.ab==null&&pjPodeObras()?`<select class="pjrsorig" data-morig="${iv.id}" title="Metragem final (sem as built)">${pjMedOrigOpts(iv,pjMedOrig(iv),1)}</select>`:''}</td>`)(pjMedMetr4(iv))}</tr>`; }).join('');
+      <td class="c">${M.fin!=null?`<b>${fm(M.fin)} m</b><div class="tp">${M.org==='As built'?'as built':M.org.split(' ')[0].toLowerCase()}${pjMedCong(iv)?' · congelada':''}</div>`:'<span style="color:var(--mut)">sem as built</span>'}${M.ab==null&&!pjMedCong(iv)&&pjPodeObras()?`<select class="pjrsorig" data-morig="${iv.id}" title="Metragem final (sem as built)">${pjMedOrigOpts(iv,pjMedOrig(iv),1)}</select>`:''}</td>`)(pjMedMetr4(iv))}</tr>`; }).join('');
   // por medição: só quando já existe medição
   const medidas=por.mpend.concat(por.medida), grupos={}; medidas.forEach(iv=>{ const k=pjMedDe(iv).medicao; (grupos[k]=grupos[k]||[]).push(iv); });
   const porMed=Object.keys(grupos).map(Number).sort((a,b)=>a-b).map(k=>{ const a=grupos[k], h=metr(a.filter(x=>x.tipo==='rede_hdd')), v=metr(a.filter(x=>x.tipo==='rede_vca'));
@@ -5953,7 +5962,7 @@ async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
     (oss.length?oss:['']).forEach((o,oi)=>{ const row=ws.getRow(r++);
       row.values=[iv.local,iv.cod,iv.ref&&iv.ref!==iv.cod?iv.ref:'',iv.cons||'',(PJ_TIPOS[iv.tipo]||{}).n||iv.tipo,pjEndRuas(iv).join(' · '),pjEndBairros(iv).join(', '),(PJ_MSIT.find(x=>x[0]===k)||[])[1],
         o,o?sgTxt(sg[o]):'',m.pend?(m.pend_obs||'não descrita'):'',m.liberado?dt(m.data):null,m.medicao?'Medição '+m.medicao:'',m.medicao?pjMedMes(m.medicao):'',
-        ...(oi||!M?[null,null,null,null,'']:[r2(M.proj),r2(M.pux),r2(M.ab),r2(M.fin),M.org])];
+        ...(oi||!M?[null,null,null,null,'']:[r2(M.proj),r2(M.pux),r2(M.ab),r2(M.fin),M.org+(pjMedCong(iv)?' (congelada)':'')])];
       for(let c=1;c<=NC;c++){ const x=row.getCell(c); x.font=fonte(); x.border={bottom:{style:'hair',color:{argb:'FFCBD5E1'}}}; x.alignment={vertical:'middle',wrapText:c===1||c===6||c===11};
         if(zb) x.fill=fill(ZEBRA); }
       const st=row.getCell(8); st.fill=fill(SIT[k][0]); st.font=fonte({bold:true,color:{argb:SIT[k][1]}}); st.alignment={horizontal:'center',vertical:'middle'};
