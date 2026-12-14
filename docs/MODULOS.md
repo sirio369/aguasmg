@@ -4832,7 +4832,7 @@ pela API HTTPS, no mesmo esquema do BI QSMS (`docs/migracao_bi_api.sql`):
 
 **Para quê:** a fiscalização da COPASA ver o que foi executado — tabela por **dia × ZA**, **uma linha por atividade**
 (qtd do dia + **acumulado desde 01/09/2026**), cada execução com detalhe, fotos e mapa, e **obras em andamento com linha
-permanente** (% no dia, Δ, acumulado da obra). **O Consolidador é o novo RDO** (decisão do usuário 12/11/2026): o card
+permanente** (só o avanço do dia em p.p. e metros; sem acumulado da obra desde 14/12/2026, sw v620). **O Consolidador é o novo RDO** (decisão do usuário 12/11/2026): o card
 📋 RDO saiu do Auxiliar e no lugar entrou **📋 Consolidador** (desde sw v372 na categoria **📋 Gestão Geral**, a primeira do hub, junto com 🗺️ OS Pendentes) (a tela `rdo` antiga, que já era só consulta, ficou no código sem
 card). No Consolidador cada linha é **validada** (não existe "ocultar" — só validar) e depois o **dia**; o dia validado vai
 para **Execução Física** (`fiscv`), que lê **só** o snapshot validado (só leitura). Desde a v370 ela fica no **4º bloco da
@@ -4910,7 +4910,14 @@ Física. ⚠️ O bloqueio dos outros módulos é de **tela**: RPCs que só exig
 decisão do usuário 12/11/2026; se alguma frente não tiver linha, cai para média simples e a linha avisa), a extensão total e o Δ do dia, quantas frentes têm avanço e quantas estão validadas, e **✔ todas** (valida as
 frentes pendentes da AL, uma a uma — a validação continua por frente). AL com uma frente só também ganha a linha da AL (padrão igual p/ todas — pedido do usuário). Excel
 (aba Obras) ganha as colunas **AL** e **Extensão (m)**.
-**Extensão feita (2026-11-13, sw v381, `docs/migracao_fisc_obra_extensao.sql`):** cada frente e a linha da AL mostram
+**Obras só com o dia (2026-12-14, sw v620, só front):** a pedido do usuário, o bloco de obras em andamento do Consolidador e
+da Execução Física mostra **só o avanço do dia selecionado**: coluna "No dia" = **+p.p. no dia** (obra; tipo/AL = ponderado
+pela extensão) e "Rede instalada: +Z m no dia" (Puxamento/Assentamento, `fscEhMetroRede`). Saíram o % total da obra, a barra,
+"Extensão feita X de Y" e, no ▾, a árvore "Acumulado até o dia", os **anexos** e "Todos os avanços até o dia" — o ▾ fica só
+com "Avanços lançados neste dia" (e, no Consolidador, o "O que mudou"). O banco não mudou: `fisc_dia_dados`/snapshot seguem com
+`pct`/`pct_ant`/`ext` e `app_fisc_proj_detalhe` segue existindo, mas a tela não a chama mais. Os parágrafos de Extensão feita e
+Detalhe acumulado abaixo ficam como histórico.
+**Extensão feita (2026-11-13, sw v381, `docs/migracao_fisc_obra_extensao.sql`; fora da tela desde sw v620):** cada frente e a linha da AL mostram
 "Extensão feita: X m de Y m · +Z m no dia". X/Y = metros de **rede instalada** no fim do dia — `fisc_proj_ext(kind, gid, dia)`
 (reconstrução igual à do %; só **Puxamento/pullback** no HDD e **Assentamento de tubulação** na VCA, a regra do Resumo de
 Projetos `pjRsEhMetroRede`), devolvido como `ext` em cada obra por `fisc_dia_dados` (fora do hash: dias validados não
@@ -4933,7 +4940,7 @@ cinza "sem avanço", sem ✔, fora do "✔ todas" (tipo/AL), do "Validar todas a
 "Validar o dia" (`app_fisc_dia_validar`); no calendário (`app_fisc_mes`) não entra em n/pend → dia só com obra sem avanço fica
 **vazio** ("Nada a validar"). Entra no snapshot do dia validado (a Fiscalização vê o %); Excel = situação "sem avanço"
 (`app_fisc_periodo`). Hashes não mudam: dias já validados seguem validados; avanço lançado depois com data do dia volta a exigir validação.
-**Detalhe acumulado da obra** (▾ da obra): `app_fisc_proj_detalhe(kind, gid, dia)` devolve a **árvore como estava no fim
+**Detalhe acumulado da obra** (▾ da obra; **fora da tela desde sw v620**, RPC sem uso): `app_fisc_proj_detalhe(kind, gid, dia)` devolve a **árvore como estava no fim
 do dia** achatada (`fisc_arv_linhas`: nível, nome, % / exec÷meta, e os campos `reg`/`sel` como informação), **só os
 anexos já feitos até o dia** (`anexos`: `intervencao_documento` com data ≤ fim do dia + links informados nas etapas, com
 nome/fase da `etapa_modelo`; o que falta NÃO aparece — pedido do usuário; documento substituído depois aparece só a versão
@@ -5004,7 +5011,7 @@ laranja não executada): no detalhe os grupos e as execuções ficam sem cor (pe
 origem"** (`fscOrigemHtml`: OS + serviço + situação; **não mostra como a origem foi achada** — pedido do usuário 13/11/2026, sw v379;
 o `fonte` segue no banco só p/ auditoria) e resumo "origem: Ramal predial N · Correção de vazamento N · sem origem N" na
 linha; Excel (aba Execuções) + colunas Status SIGOS / OS de origem / Serviço de origem (sem a fonte). Chaves de `extra` começando com `_` não são listadas no "chave: valor". Avanços de obra **sem "equipe"** (sw v381): a coluna `intervencao_avanco.equipe` é só o responsável do cadastro da intervenção (ex.: INOVA), não quem executou — sai da tela do Consolidador/Execução Física. bloco **Obras em andamento** (% no dia, barra, avanços do
-dia, acumulado recolhível, anexos) (o botão "Excel do mês" foi removido em 13/11, sw v396; o texto explicativo do topo sai no Consolidador, sw v398, e também na Execução Física e no Relatório consolidado · Fiscalização (`fiscv_rel`), sw v470 — o Excel é o Relatório consolidado, §21.6.1). Desempenho: dia ~1,5 s, mês ~1,4 s por ZA.
+dia; sem acumulado nem anexos desde sw v620) (o botão "Excel do mês" foi removido em 13/11, sw v396; o texto explicativo do topo sai no Consolidador, sw v398, e também na Execução Física e no Relatório consolidado · Fiscalização (`fiscv_rel`), sw v470 — o Excel é o Relatório consolidado, §21.6.1). Desempenho: dia ~1,5 s, mês ~1,4 s por ZA.
 
 **Avanço de obra corrigido (2026-12-09, sw v577, `docs/migracao_proj_avanco_editar.sql`):** cada avanço em `fisc_projetos`/
 `app_fisc_proj_detalhe` leva `editado` {n, em, por, motivo, antes:{valor,dia,hora}} (`fisc_avanco_editado`) e o hash da linha da obra
@@ -5052,7 +5059,8 @@ baixar — `excelJsLib()`; o SheetJS do app não formata célula).
   "Como ler", sem coluna "Situação do dia" no avanço; bases sem Gestor, Serviço de origem (recomposição), Fotos e Situação
   (Obras também sem Situação).
 - **13/11, sw v395:** ficha do Resumo só com consórcio, período e "gerado em"; quadro de obras só com obra, tipo, AL,
-  **% atual da obra** e rede instalada no período (saíram % no início, avanço p.p. e dias c/ avanço).
+  **% atual da obra** e rede instalada no período (saíram % no início, avanço p.p. e dias c/ avanço). **14/12, sw v620:** saiu
+  também o % atual da obra — o quadro fica obra, tipo, AL e rede instalada no período (a aba Obras, base por dia, não mudou).
 - **Versão Fiscalização (13/11, sw v395, `docs/migracao_fiscv_relatorio.sql`):** botão 📊 Relatório consolidado no bloco
   🏛️ Fiscalização (tela `fiscv_rel` → `fisc_rel` em modo `fisc`, `frlModo`). Só filtro de data e consórcio; só dias
   validados (`app_fiscv_periodo` = snapshot, o mesmo da Execução Física); resumo por agrupamento e avanço diário fixos;
