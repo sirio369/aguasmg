@@ -3002,6 +3002,21 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     `pjEndRuas`/`pjEndBairros`; várias ruas separadas por " · ").
   - **Chips de situação com seleção múltipla** (2026-12-11, sw v616): `pjRsMedSit` virou lista; cada chip liga/desliga,
     "Todas" limpa; tabela, totais, barra e Excel (filtros no cabeçalho) seguem a seleção.
+  - **Metragem congelada na medição (2026-12-14, sw v619, `docs/migracao_proj_medicao_congelada.sql`):** até aqui a metragem
+    final era calculada ao vivo (as built > puxamento/projeto), então qualquer lançamento mudava o total já medido (ex.: 14.886,86 →
+    14.651,99 em 11/12 por exclusão de puxamento e as built novos). Agora, ao informar o nº da medição numa rede, o servidor grava
+    `intervencao_medicao.metr_med` + `metr_med_org` ('ab'|'pux'|'proj') + `metr_med_em` (também no `_evento`), calculados por
+    `proj_medicao_metr_atual` (mesma regra do front; puxamento = `arv` nó `av_pullback`/`av_assentamento`). Enquanto continuar
+    medida (trocar pendência, origem ou o nº) **não muda**; tirar o nº da medição/liberação apaga — única forma de reabrir. Rede sem
+    metragem final não pode ser medida. Front: `pjMedCong`/`pjMedMetr` usam o congelado; `pjMedFonteViva`/`pjMedMetrViva` = valor de
+    hoje (card mostra "Metragem medida", data e "Hoje daria X m" se divergir; Resumo › Medição marca "congelada" e esconde o seletor
+    de origem; Excel "(congelada)"). Assinatura do `app_proj_medicao_set` não mudou. **Medição 1 (dez/2026)** carregada em 14/12 com
+    as 85 redes liberadas e a metragem do estado de 11/12 ~19h (14.886,86 m: Betim 6.925,80, Contagem 7.961,06).
+  - **Diferenças após a medição no Resumo › Medição (2026-12-14, sw v619):** `pjMedMudou(iv)` compara a metragem congelada com a
+    de hoje (`pjMedMetrViva`) e dá diferença + motivo pela origem (as built lançado · puxamento/projeto alterado · origem trocada ·
+    sem metragem final hoje). Chip vermelho **Mudou após a medição** (nº de redes + diferença total) ao lado das situações filtra a
+    tabela (`pjRsMedDif`); linha destacada, coluna **Após a medição** (diferença, "hoje X m", motivo; ordenável; total no cabeçalho);
+    "Por medição" com Total medido · Hoje daria · Diferença; Excel com Hoje daria (m), Diferença após a medição (m) e O que mudou.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
@@ -3025,7 +3040,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     a seção 3 (3.1, 3.2…). A tela "Relatório" do app (não o PDF) continua com progresso e avanços.
   - **Liberado para medição (2026-12-10, sw v591, `docs/migracao_proj_medicao.sql`):** seção nova depois do 5 · Encerramento,
     em **todo** tipo de intervenção. O responsável de obras (`proj_obras_pode`) marca "Liberado para medição" + **data da
-    liberação** (obrigatória, não futura) e, depois, **em qual medição** do contrato entrou (Medição 1 = jul/2026, uma por mês;
+    liberação** (obrigatória, não futura) e, depois, **em qual medição** do contrato entrou (Medição 1 = **dez/2026** desde 2026-12-14 — antes jul/2026 —, uma por mês;
     `PJ_MED_INI`). Tabela `intervencao_medicao` (estado atual, 1 por intervenção) + `intervencao_medicao_evento` (histórico),
     RPC `app_proj_medicao_set(p_kind,p_gid,p_liberado,p_data,p_medicao)`; `app_proj_pipeline_resumo`/`app_proj_pipeline`
     devolvem `medicao` {liberado,data,medicao,por,em} e a lista devolve `asbuilt_m`. Lista/mapa (Obras e Engenharia) ganharam o
