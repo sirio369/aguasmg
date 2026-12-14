@@ -5060,7 +5060,8 @@ baixar — `excelJsLib()`; o SheetJS do app não formata célula).
   (Obras também sem Situação).
 - **13/11, sw v395:** ficha do Resumo só com consórcio, período e "gerado em"; quadro de obras só com obra, tipo, AL,
   **% atual da obra** e rede instalada no período (saíram % no início, avanço p.p. e dias c/ avanço). **14/12, sw v620:** saiu
-  também o % atual da obra — o quadro fica obra, tipo, AL e rede instalada no período (a aba Obras, base por dia, não mudou).
+  também o % atual da obra — o quadro fica obra, tipo, AL e rede instalada no período **14/12, sw v621:** a aba **Obras** (base por dia)
+  também ficou só com o dia — saíram "% dia anterior" e "% no fim do dia"; ficam "Avanço no dia (p.p.)" e "Rede instalada no dia (m)".
 - **Versão Fiscalização (13/11, sw v395, `docs/migracao_fiscv_relatorio.sql`):** botão 📊 Relatório consolidado no bloco
   🏛️ Fiscalização (tela `fiscv_rel` → `fisc_rel` em modo `fisc`, `frlModo`). Só filtro de data e consórcio; só dias
   validados (`app_fiscv_periodo` = snapshot, o mesmo da Execução Física); resumo por agrupamento e avanço diário fixos;
