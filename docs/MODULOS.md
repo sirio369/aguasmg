@@ -3012,6 +3012,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     hoje (card mostra "Metragem medida", data e "Hoje daria X m" se divergir; Resumo › Medição marca "congelada" e esconde o seletor
     de origem; Excel "(congelada)"). Assinatura do `app_proj_medicao_set` não mudou. **Medição 1 (dez/2026)** carregada em 14/12 com
     as 85 redes liberadas e a metragem do estado de 11/12 ~19h (14.886,86 m: Betim 6.925,80, Contagem 7.961,06).
+  - **Diferenças após a medição no Resumo › Medição (2026-12-14, sw v619):** `pjMedMudou(iv)` compara a metragem congelada com a
+    de hoje (`pjMedMetrViva`) e dá diferença + motivo pela origem (as built lançado · puxamento/projeto alterado · origem trocada ·
+    sem metragem final hoje). Chip vermelho **Mudou após a medição** (nº de redes + diferença total) ao lado das situações filtra a
+    tabela (`pjRsMedDif`); linha destacada, coluna **Após a medição** (diferença, "hoje X m", motivo; ordenável; total no cabeçalho);
+    "Por medição" com Total medido · Hoje daria · Diferença; Excel com Hoje daria (m), Diferença após a medição (m) e O que mudou.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
