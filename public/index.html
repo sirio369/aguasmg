@@ -16484,7 +16484,7 @@ async function supVPainel(rpcNome){
 // OS SIGOS como atributo; vazamento localizado sem correção executada nunca aparece. RPCs `app_fisc_*`.
 const FSC_MIN='2026-09-01';
 const FSC_ST={vazio:['—','var(--line)'],pendente:['pendente','#f59e0b'],pronto:['pronto','#2563eb'],validado:['validado','#16a34a'],desatualizado:['mudou','#dc2626']};
-let fscS={modo:'cons',zas:['ZA1004','ZA0200'],mes:null,dia:null,meses:{},dias:{},abertos:new Set(),mapas:{},detObra:{},arvAb:{},podeValidar:false};
+let fscS={modo:'cons',zas:['ZA1004','ZA0200'],mes:null,dia:null,meses:{},dias:{},abertos:new Set(),mapas:{},podeValidar:false};
 // 'cons' = Consolidador (interno: valida linha e dia) · 'fisc' = Fiscalização COPASA (só os dias validados, snapshot, só leitura)
 const FSC_RPC={cons:{mes:'app_fisc_mes',dia:'app_fisc_dia',per:'app_fisc_periodo'},fisc:{mes:'app_fiscv_mes',dia:'app_fiscv_dia',per:'app_fiscv_periodo'}};
 const fscCons=()=>fscS.modo==='cons';
@@ -16576,20 +16576,6 @@ function fscCss(){
 #fisc .fscinp input{flex:1;min-width:0;font-size:13px;margin:0}
 #fisc .fscinp button{width:auto;margin:0;padding:6px 10px;font-size:13px}
 #fisc .fscsec{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;color:var(--mut);margin:12px 0 4px}
-#fisc .fscan{padding:5px 0;border-bottom:1px dotted var(--line);font-size:13px;overflow-wrap:anywhere}
-#fisc .fscarv2{border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:13px}
-#fisc .fscfo,#fisc .fscgr>summary{display:flex;align-items:center;gap:8px;padding:6px 8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
-#fisc .fscarv2>:first-child,#fisc .fscarv2>:first-child>summary{border-top:0}
-#fisc .fscfo>div:first-child{flex:1}
-#fisc .fscgr>summary{cursor:pointer;list-style:none;background:rgba(14,116,144,.05)}
-#fisc .fscgr>summary::-webkit-details-marker{display:none}
-#fisc .fscgr>summary>b{flex:1}
-#fisc .fscseta{display:inline-block;width:14px;color:var(--acc);transition:transform .15s}
-#fisc .fscgr[open]>summary>.fscseta{transform:rotate(90deg)}
-#fisc .fscfi{padding-left:16px}
-#fisc .fscpc{flex:none;width:110px;text-align:right}
-#fisc .fscarvbt{display:flex;gap:4px}
-#fisc .fscarvbt button{font-size:11px;text-transform:none;letter-spacing:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:3px 8px;cursor:pointer}
 @media (max-width:640px){#fisc .fsctab .hm{display:none}#fisc .fsctab td,#fisc .fsctab th{padding:6px 5px}#fisc .fsctab .ac{white-space:normal;width:64px}#fisc .fsctab .ac button{margin:2px;padding:3px 5px}#fisc .fsctab td b{word-break:break-word}}`;
   document.head.appendChild(st);
 }
@@ -16604,12 +16590,6 @@ function fscInit(){
   const pv=$('#fscPrev'), nx=$('#fscNext');
   if(pv&&!pv.dataset.ready){ pv.dataset.ready='1'; pv.onclick=()=>{ fscS.mes=rdoAddMes(fscS.mes,-1); fscS.dia=null; fscCarregarMes(); }; }
   if(nx&&!nx.dataset.ready){ nx.dataset.ready='1'; nx.onclick=()=>{ fscS.mes=rdoAddMes(fscS.mes,1); fscS.dia=null; fscCarregarMes(); }; }
-  const dbox=$('#fscDia');
-  if(dbox&&!dbox.dataset.arv){ dbox.dataset.arv='1';
-    dbox.addEventListener('toggle',e=>{ const g=e.target; if(g&&g.dataset&&g.dataset.fscgr) fscS.arvAb[g.dataset.fscgr]=g.open; },true);
-    dbox.addEventListener('click',e=>{ const b=e.target.closest('[data-fscarvtodos]'); if(!b) return; e.stopPropagation();
-      const box=b.closest('[data-fscdet]'), ab=!!b.dataset.ab; if(!box) return;
-      box.querySelectorAll('details.fscgr').forEach(g=>{ g.open=ab; fscS.arvAb[g.dataset.fscgr]=ab; }); },true); }
   fscCarregarMes();
 }
 function fscRenderZas(){
@@ -16890,8 +16870,9 @@ const fscId=k=>k.replace(/[^a-zA-Z0-9]/g,'_');
 function fscTabObras(z,D,pode,travado){
   const ps=D.projetos||[];
   if(!ps.length) return '';
-  const cs=fscCons(), nc=cs?5:4;
-  let h='<h4 style="margin:14px 0 6px">🏗️ Obras em andamento</h4><table class="fsctab"><thead><tr><th>Obra</th><th class="n">% no dia</th><th class="hm">Avanço</th>'+(cs?'<th>Situação</th>':'')+'<th></th></tr></thead><tbody>';
+  // só o avanço do dia selecionado: sem % total da obra, barra nem extensão acumulada (pedido do usuário, 14/12/2026)
+  const cs=fscCons(), nc=cs?4:3;
+  let h='<h4 style="margin:14px 0 6px">🏗️ Obras em andamento</h4><table class="fsctab"><thead><tr><th>Obra</th><th class="n">No dia</th>'+(cs?'<th>Situação</th>':'')+'<th></th></tr></thead><tbody>';
   // agregador em 2 níveis: TIPO de intervenção (HDD, VCA…) › AL (frentes da mesma AL, ex.: CON-08-AL-13-F01…F10) › frente.
   // Linha do tipo junta todos os resultados (todas as ALs e obras soltas daquele tipo); tudo resumido por padrão.
   const porCod=(a,b)=>String(a.codigo||'').localeCompare(String(b.codigo||''),'pt-BR',{numeric:true});
@@ -16915,8 +16896,8 @@ function fscTabObras(z,D,pode,travado){
     });
   });
   return h+'</tbody></table>';
-  // linha agregada (tipo ou AL): % ponderado pela extensão de cada obra (comprimento da linha da intervenção; se faltar a linha de
-  // alguma, média simples), extensão feita somada, n validadas e "✔ todas" das obras abaixo dela
+  // linha agregada (tipo ou AL): avanço do dia em p.p. ponderado pela extensão de cada obra (comprimento da linha da intervenção;
+  // se faltar a linha de alguma, média simples), metros de rede instalados no dia, n validadas e "✔ todas" das obras abaixo dela
   function linhaGrupo(gk,gab,sel,rot,desc,gps,tit,titAbre,nivel){
     const n=gps.length, exts=gps.map(fscExt), temExt=exts.every(x=>x>0), ext=temExt?exts.reduce((a,x)=>a+x,0):0, w=i=>temExt?exts[i]/ext:1/n;
     const med=gps.reduce((a,p,i)=>a+(p.pct||0)*w(i),0), ant=gps.reduce((a,p,i)=>a+(p.pct_ant||0)*w(i),0), dl=med-ant;
@@ -16927,8 +16908,8 @@ function fscTabObras(z,D,pode,travado){
     const bGr=pode&&!travado&&nVal<nr?'<button type="button" data-fscgrval="'+vEsc(z+'|'+sel)+'" title="'+vEsc(tit)+'">todas</button>':'';
     const sub=desc.concat([temExt?fscNum(Math.round(ext))+' m':null, comAv?comAv+' com avanço no dia':null]).filter(Boolean).join(' · ');
     return '<tr class="'+(nivel?'fscalrow fscfilha':'fsctiporow')+(nr&&nVal===nr?' val':(nMud?' mud':''))+'"><td><b>'+(gab?'▾ ':'▸ ')+rot+'</b><div class="sub" style="margin:2px 0 0">'+sub+'</div>'+fscExtFeitaHtml(gps)+'</td>'
-      +'<td class="n"><b>'+fscNum(med,1)+'%</b><div class="sub" style="margin:2px 0 0">'+(comAv?'+'+fscNum(dl,1)+' p.p. no dia':'sem avanço no dia')+' · '+(temExt?'ponderado pela extensão':'média simples')+'</div></td>'
-      +'<td class="hm"><div class="fscpb"><i style="width:'+Math.min(100,Math.max(0,med))+'%"></i></div></td>'+(cs?'<td>'+pill+'</td>':'')
+      +'<td class="n">'+(comAv?'<b>+'+fscNum(dl,1)+' p.p.</b><div class="sub" style="margin:2px 0 0">no dia · '+(temExt?'ponderado pela extensão':'média simples')+'</div>':'<div class="sub" style="margin:0">sem avanço no dia</div>')+'</td>'
+      +(cs?'<td>'+pill+'</td>':'')
       +'<td class="ac">'+bGr+'<button type="button" data-fscabre="'+vEsc(gk)+'" title="'+titAbre+'">'+(gab?'▴':'▾')+'</button></td></tr>';
   }
   function linhaObra(p,nivel){
@@ -16937,19 +16918,17 @@ function fscTabObras(z,D,pode,travado){
     const k=z+'|'+p.chave, ab=fscS.abertos.has(k), sa=fscSemAvanco(p), st=sa?{cls:'',pill:FSC_PILL_SEMAV}:fscStatusLinha(p), dl=(p.pct||0)-(p.pct_ant||0);
     const bVal=pode&&!travado&&!sa?(p.val&&p.val.ok?'<button type="button" data-fscval="'+vEsc(k)+'" data-st="" title="Desfazer">↺</button>':'<button type="button" data-fscval="'+vEsc(k)+'" data-st="validada" title="Validar linha">✔</button>')
       :'';
-    const sit=p.concluida?'concluída (100%)':((p.avancos||[]).length?'+'+fscNum(dl,1)+' p.p. no dia':'sem avanço no dia');
+    const temAv=(p.avancos||[]).length||p.concluida;
     h+='<tr class="'+st.cls+(nivel===2?' fscneta':(filha?' fscfilha':''))+'"><td><b>'+vEsc(p.codigo||'—')+'</b><div class="sub" style="margin:2px 0 0">'+vEsc([p.tipo,p.local,fscExt(p)?fscNum(Math.round(fscExt(p)))+' m':null,p.inicio?'desde '+fmtData(p.inicio):null].filter(Boolean).join(' · '))+'</div>'+fscExtFeitaHtml([p])+(cs&&!sa?fscMudouLinhaHtml(p):'')+'</td>'
-      +'<td class="n"><b>'+fscNum(p.pct,1)+'%</b><div class="sub" style="margin:2px 0 0">'+vEsc(sit)+'</div></td>'
-      +'<td class="hm"><div class="fscpb"><i style="width:'+Math.min(100,Math.max(0,p.pct||0))+'%"></i></div></td>'+(cs?'<td>'+st.pill+'</td>':'')
+      +'<td class="n">'+(temAv?'<b>+'+fscNum(dl,1)+' p.p.</b><div class="sub" style="margin:2px 0 0">'+(p.concluida?'concluída no dia':'no dia')+'</div>':'<div class="sub" style="margin:0">sem avanço no dia</div>')+'</td>'
+      +(cs?'<td>'+st.pill+'</td>':'')
       +'<td class="ac">'+bVal+(p.geo?'<button type="button" data-fscmapa="'+vEsc(k)+'" title="Mapa">🗺️</button>':'')+'<button type="button" data-fscabre="'+vEsc(k)+'" title="Detalhe">'+(ab?'▴':'▾')+'</button></td></tr>';
     h+='<tr class="'+(fscS.mapas[k]?'':'hidden')+'"><td colspan="'+nc+'" class="det"><div class="fscmapa" id="fscmap_'+fscId(k)+'"></div></td></tr>';
     if(ab){
-      const dk=p.kind+':'+p.gid+':'+fscS.dia, dt=fscS.detObra[dk];
-      h+='<tr><td colspan="'+nc+'" class="det">'+(cs&&!sa?fscMudouHtml(p):'')+'<div class="fscsec" style="margin-top:2px">🗓️ Avanços lançados neste dia</div>'
+      // só o avanço do dia (sem árvore acumulada, anexos nem avanços anteriores — pedido do usuário, 14/12/2026)
+      h+='<tr><td colspan="'+nc+'" class="det">'+(cs&&!sa?fscMudouHtml(p):'')+'<div class="fscsec" style="margin-top:2px">Avanços lançados neste dia</div>'
         +((p.avancos||[]).length?(p.avancos||[]).map(fscAvHtml).join('')
-          :'<p class="sub">Nenhum avanço lançado neste dia.</p>')
-        +'<div data-fscdet="'+vEsc(dk)+'">'+(dt?fscObraDetHtml(dt,dk):'<p class="sub">Carregando o acumulado…</p>')+'</div></td></tr>';
-      if(!dt) fscCarregarDetObra(p.kind,p.gid,fscS.dia);
+          :'<p class="sub">Nenhum avanço lançado neste dia.</p>')+'</td></tr>';
     }
     return h;
   }
@@ -16964,14 +16943,12 @@ function fscExt(p){
   const seg=c=>{ let t=0; for(let i=1;i<(c||[]).length;i++){ const [x1,y1]=c[i-1],[x2,y2]=c[i], r=Math.PI/180, a=Math.sin((y2-y1)*r/2)**2+Math.cos(y1*r)*Math.cos(y2*r)*Math.sin((x2-x1)*r/2)**2; t+=12742000*Math.asin(Math.sqrt(a)); } return t; };
   return g.type==='LineString'?seg(g.coordinates):(g.type==='MultiLineString'?(g.coordinates||[]).reduce((a,c)=>a+seg(c),0):0);
 }
-// extensão feita = metros de REDE INSTALADA no fim do dia (p.ext do banco: Puxamento/pullback no HDD, Assentamento na VCA —
-// mesma regra do Resumo de Projetos, pjRsEhMetroRede); +no dia = avanços do dia nesses itens. Várias obras (AL) = soma.
+// metros de REDE INSTALADA no dia = avanços do dia em Puxamento/pullback (HDD) e Assentamento (VCA) — mesma regra do Resumo de
+// Projetos, pjRsEhMetroRede. Várias obras (AL/tipo) = soma. O acumulado (p.ext) não aparece mais (14/12/2026).
 const fscEhMetroRede=a=>a&&a.un==='m'&&/puxamento|assentamento de tubula/i.test(a.item||'');
 function fscExtFeitaHtml(ps){
-  const c=ps.filter(p=>p.ext&&p.ext.meta!=null); if(!c.length) return '';
-  const ex=c.reduce((a,p)=>a+Number(p.ext.exec||0),0), mt=c.reduce((a,p)=>a+Number(p.ext.meta||0),0);
-  const dia=c.reduce((a,p)=>a+(p.avancos||[]).filter(fscEhMetroRede).reduce((s,x)=>s+Number(x.valor||0),0),0);
-  return '<div class="sub" style="margin:2px 0 0">Extensão feita: <b>'+fscNum(ex,1)+' m</b> de '+fscNum(mt,1)+' m'+(dia?' · +'+fscNum(dia,1)+' m no dia':'')+'</div>';
+  const dia=ps.reduce((a,p)=>a+(p.avancos||[]).filter(fscEhMetroRede).reduce((s,x)=>s+Number(x.valor||0),0),0);
+  return dia?'<div class="sub" style="margin:2px 0 0">Rede instalada: <b>+'+fscNum(dia,1)+' m no dia</b></div>':'';
 }
 function fscAl(p){ const m=String((p.codigo||'')+' '+(p.local||'')).match(/(?:^|[^A-Z])AL[\s_-]*0*(\d+)/i); return m?'AL '+m[1]:null; }
 // avanço corrigido depois de lançado (app_proj_avanco_editar): quem, quando, motivo e o valor/dia originais
@@ -16980,57 +16957,6 @@ const fscAvEd=a=>{ const e=a&&a.editado; if(!e) return ''; const an=e.antes||{};
     +(an.valor!=null?' · lançado antes como +'+fscNum(an.valor)+(a.un==='%'?'%':' '+vEsc(a.un||''))+(an.dia?' em '+vEsc(fmtData(an.dia))+(an.hora?' '+vEsc(an.hora):''):''):'')+'</div>'; };
 const fscAvHtml=a=>'<div class="fscex"><div class="t">'+vEsc(a.item||'')+' · +'+fscNum(a.valor)+(a.un==='%'?'%':' '+(a.un||''))+'</div>'
   +'<div class="m">'+vEsc([a.dia?fmtData(a.dia):null,a.hora,a.por].filter(Boolean).join(' · '))+'</div>'+(a.obs?'<div>'+vEsc(a.obs)+'</div>':'')+fscAvEd(a)+fscFotos(a.fotos)+'</div>';
-const FSC_FASE={1:'1 · Projeto',2:'2 · Aprovação',3:'3 · Pré-obra',4:'4 · Execução',5:'5 · Encerramento'};
-// árvore da obra recolhível: cada grupo (ex.: Valas de perfuração › Vala 1) abre/resume no próprio botão; 1º nível aberto, subníveis resumidos
-function fscArvHtml(arv,dk){
-  let i=0;
-  const pb=v=>'<div class="fscpb"><i style="width:'+Math.min(100,Math.max(0,v||0))+'%"></i></div>';
-  const linha=n=>{
-    if(n.k==='reg'||n.k==='sel') return '<div class="fscfo"><span class="sub" style="margin:0">'+vEsc(n.nome)+': </span>'+vEsc(n.v)+'</div>';
-    const val=n.k==='m'?fscNum(n.exec)+' / '+fscNum(n.meta)+' '+vEsc(n.un):'';
-    return '<div class="fscfo"><div>'+vEsc(n.nome)+(val?'<div class="sub" style="margin:0">'+val+'</div>':'')+'</div><div class="fscpc"><b>'+fscNum(n.pct,1)+'%</b>'+pb(n.pct)+'</div></div>';
-  };
-  const nivel=(min,cam)=>{
-    let h='';
-    while(i<arv.length&&arv[i].nivel>=min){
-      const n=arv[i++];
-      if(n.k!=='g'){ h+=linha(n); continue; }
-      const ck=dk+'|'+cam+'›'+n.nome, ab=ck in fscS.arvAb?fscS.arvAb[ck]:n.nivel===0;
-      const filhos=nivel(n.nivel+1,cam+'›'+n.nome);
-      h+='<details class="fscgr" data-fscgr="'+vEsc(ck)+'"'+(ab?' open':'')+'><summary><span class="fscseta">▸</span><b>'+vEsc(n.nome)+'</b><div class="fscpc"><b>'+fscNum(n.pct,1)+'%</b>'+pb(n.pct)+'</div></summary><div class="fscfi">'+(filhos||'<p class="sub">Sem itens.</p>')+'</div></details>';
-    }
-    return h;
-  };
-  return '<div class="fscarv2">'+nivel(0,'')+'</div>';
-}
-// detalhe acumulado da obra NA DATA: árvore como estava no fim do dia, só os anexos já feitos, todos os avanços até o dia
-function fscObraDetHtml(d,dk){
-  if(d.erro) return '<p class="sub">Não foi possível carregar o acumulado.</p>';
-  const arv=d.arvore||[], temGr=arv.some(n=>n.k==='g'&&n.nivel>0);
-  let h='<div class="fscsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>📊 Acumulado até o dia'+(d.pct!=null?' — '+fscNum(d.pct,1)+'%':'')+'</span>'
-    +(temGr?'<span class="fscarvbt"><button type="button" data-fscarvtodos="'+vEsc(dk)+'" data-ab="1">abrir tudo</button><button type="button" data-fscarvtodos="'+vEsc(dk)+'" data-ab="">resumir tudo</button></span>':'')+'</div>';
-  h+=arv.length?fscArvHtml(arv,dk):'<p class="sub">Árvore de avanço ainda não configurada.</p>';
-  const an=d.anexos||[];
-  if(an.length){
-    h+='<div class="fscsec">📎 Anexos ('+an.length+')</div>';
-    let fase=null;
-    an.forEach(e=>{ if(e.fase!==fase){ fase=e.fase; h+='<div class="sub" style="margin:8px 0 2px;font-weight:700">'+vEsc(FSC_FASE[fase]||(fase?'Fase '+fase:'Outros'))+'</div>'; }
-      const lk=e.path?'<a href="'+vEsc(SBASE+e.path)+'" target="_blank" rel="noopener">📄 '+vEsc(e.arquivo||'documento')+'</a>'+(e.folha?' <span class="sub" style="margin:0">('+vEsc(e.folha)+')</span>':'')
-        :(e.link?'<a href="'+vEsc(e.link)+'" target="_blank" rel="noopener">🔗 abrir link</a>':'');
-      h+='<div class="fscan"><div><b>'+vEsc(e.nome||'Documento')+'</b>'+(lk?'<div>'+lk+'</div>':'')
-        +(e.em?'<div class="sub" style="margin:0">'+vEsc([new Date(e.em).toLocaleDateString('pt-BR'),e.por].filter(Boolean).join(' · '))+'</div>':'')+'</div></div>'; });
-  }
-  const av=d.avancos||[], fotos=av.flatMap(a=>a.fotos||[]);
-  h+='<details><summary class="fscsec" style="cursor:pointer">🧾 Todos os avanços até o dia ('+av.length+(fotos.length?' · '+fotos.length+' foto'+(fotos.length===1?'':'s'):'')+')</summary>'
-    +(av.length?av.map(fscAvHtml).join(''):'<p class="sub">Nenhum avanço lançado até este dia.</p>')+'</details>';
-  return h;
-}
-async function fscCarregarDetObra(kind,gid,dia){
-  const key=kind+':'+gid+':'+dia; if(key in fscS.detObra) return; fscS.detObra[key]=null;
-  const {data,error}=await sb.rpc('app_fisc_proj_detalhe',{p_kind:kind,p_gid:gid,p_dia:dia});
-  fscS.detObra[key]=error?{erro:1}:(data||{});
-  const el=document.querySelector('[data-fscdet="'+key+'"]'); if(el) el.innerHTML=fscObraDetHtml(fscS.detObra[key],key);
-}
 function fscSecao(z){
   if(!fscCons()) return fscSecaoFisc(z);
   const D=fscS.dias[z]||{}, pode=!!D.pode_validar, V=D.validado, travado=!!V;
@@ -17470,14 +17396,15 @@ async function frlMontarXlsx(ExcelJS,M){
   });
   if(!M.quadro.length){ R.getCell(r,1).value='Nenhuma execução com os filtros escolhidos.'; R.getCell(r,1).font=fonte({italic:true,color:{argb:CINZA}}); r++; }
   if(M.obras.length){
-    r++; secao(R,r,'Obras em andamento no período',5); r++;
-    const ho=R.getRow(r); ho.values=['Obra','Tipo','AL','% atual da obra','Rede instalada no período (m)']; cab(ho,1,5); ho.height=32; r++;
+    r++; secao(R,r,'Obras em andamento no período',4); r++;
+    // sem o % atual da obra (acumulado) — só o que foi feito no período (pedido do usuário, 14/12/2026)
+    const ho=R.getRow(r); ho.values=['Obra','Tipo','AL','Rede instalada no período (m)']; cab(ho,1,4); ho.height=32; r++;
     const po={}; M.obras.forEach(o=>{ const k=o.za+'|'+o.codigo, P=po[k]=po[k]||{codigo:o.codigo,za:o.za,tipo:o.tipo,al:o.al,ini:o.pct_ant,fim:o.pct,m:0,d:new Set()}; P.fim=o.pct; P.m+=o.qtd; P.d.add(o.dia); });
     Object.values(po).sort((a,b)=>a.tipo.localeCompare(b.tipo)||String(a.codigo).localeCompare(String(b.codigo),'pt-BR',{numeric:true})).forEach((P,ix)=>{ const row=R.getRow(r);
-      row.values=[P.codigo+(frlS.zas.length>1?' ('+P.za+')':''),P.tipo,P.al,P.fim/100,P.m];
-      corpo(row,1,5,ix%2===1); row.getCell(1).alignment={vertical:'middle',indent:1};
-      row.getCell(4).numFmt='0.0%'; row.getCell(4).font=fonte({bold:true}); row.getCell(5).numFmt=nf(P.m);
-      [2,3,4].forEach(i=>row.getCell(i).alignment={horizontal:'center',vertical:'middle'}); r++; });
+      row.values=[P.codigo+(frlS.zas.length>1?' ('+P.za+')':''),P.tipo,P.al,P.m];
+      corpo(row,1,4,ix%2===1); row.getCell(1).alignment={vertical:'middle',indent:1};
+      row.getCell(4).numFmt=nf(P.m); row.getCell(4).font=fonte({bold:true});
+      [2,3].forEach(i=>row.getCell(i).alignment={horizontal:'center',vertical:'middle'}); r++; });
   }
 
   // ================= Avanço (segregado por agrupamento) =================
