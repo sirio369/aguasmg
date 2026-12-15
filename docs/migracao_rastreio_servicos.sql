@@ -1,7 +1,8 @@
 -- Piloto · Serviços programados (2026-12-15, sw v623): tudo o que está programado, SIGOS e AcquaHub, num só JSON
 -- para a tela piloto_prog (mapa com os serviços + a posição das pessoas do app_rastreio_mapa). Mesmo acesso do rastreio.
--- APLICADA em produção em 2026-12-15 (migrações rastreio_servicos_programados + _fix_km + _sem_vinculo_pessoa). Serviço e pessoa NÃO são
+-- APLICADA em produção em 2026-12-15 (migrações rastreio_servicos_programados + _fix_km + _sem_vinculo_pessoa + _familia). Serviço e pessoa NÃO são
 -- ligados (decisão de 15/12): a 1ª versão casava o responsável da OS SIGOS com o perfil pelo nome (rastreio_nome_norm, dropada).
+-- 'fam' do SIGOS = família do código (sigos_cod_info, a mesma de OS Pendentes/Vitrine/RDO); a tela abre o SIGOS por família.
 create or replace function public.app_rastreio_servicos()
  returns jsonb language plpgsql stable security definer set search_path to 'public' as $$
 declare v_hoje date := (now() at time zone 'America/Sao_Paulo')::date;
@@ -13,7 +14,7 @@ begin
     -- SIGOS: carteira aberta programada (PR) + recebida/pendente/agendamento vencido (a tela escolhe). Ponto = ligação da matrícula > endereço geocodificado.
     'sigos', coalesce((
       select jsonb_agg(jsonb_build_object(
-        'numero', a.numero, 'st', substring(a.status from '\(([A-Z]+)\)'), 'status', a.status, 'cod', a.cod_servico, 'servico', a.desc_servico,
+        'numero', a.numero, 'st', substring(a.status from '\(([A-Z]+)\)'), 'status', a.status, 'cod', a.cod_servico, 'fam', coalesce((public.sigos_cod_info(a.cod_servico)).familia, 'Sem cadastro'), 'servico', a.desc_servico,
         'equipe', a.equipe, 'consorcio', a.consorcio,
         'endereco', a.endereco, 'matricula', nullif(a.matricula,0), 'abertura', a.abertura, 'limite', a.limite, 'enc_previsto', a.enc_previsto,
         'lat', round(st_y(st_transform(g.g,4326))::numeric,6), 'lon', round(st_x(st_transform(g.g,4326))::numeric,6), 'local', g.f))
