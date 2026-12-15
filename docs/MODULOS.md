@@ -3002,6 +3002,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     `pjEndRuas`/`pjEndBairros`; várias ruas separadas por " · ").
   - **Chips de situação com seleção múltipla** (2026-12-11, sw v616): `pjRsMedSit` virou lista; cada chip liga/desliga,
     "Todas" limpa; tabela, totais, barra e Excel (filtros no cabeçalho) seguem a seleção.
+  - **Filtro de medição** (2026-12-15, sw v629): seletor só na aba Medição, depois do tipo — Todas as medições / Medição N
+    (as que existem nas intervenções) / Sem medição (`pjRsMedNum`); filtra a base antes das situações (chips, barra, tabela,
+    totais, Por medição e Excel, que leva o filtro no cabeçalho).
   - **Metragem congelada na medição (2026-12-14, sw v619, `docs/migracao_proj_medicao_congelada.sql`):** até aqui a metragem
     final era calculada ao vivo (as built > puxamento/projeto), então qualquer lançamento mudava o total já medido (ex.: 14.886,86 →
     14.651,99 em 11/12 por exclusão de puxamento e as built novos). Agora, ao informar o nº da medição numa rede, o servidor grava
