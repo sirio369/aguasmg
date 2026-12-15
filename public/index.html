@@ -25375,33 +25375,34 @@ function rtAvisarNovos(){
 // Pontos seguidos a menos de 50 m (do centro) viram um só ("Parado das 14:30 às 14:45"). Setas espaçadas pela distância do percurso
 // (~12 por trajeto, no mínimo a cada 150 m), giradas pelo ângulo do trecho na tela (Mercator conserva ângulos em qualquer zoom).
 function rtHm(h){ const m=/^(\d\d):(\d\d)/.exec(h||''); return m?(+m[1])*60+(+m[2]):null; }
-function rtTrajCamada(a,cor,foco,popKeep){
-  const pts=rtTrajDe(a).filter(p=>p&&p[0]!=null&&p[1]!=null); if(pts.length<2) return null;
-  const ll=pts.map(p=>L.latLng(p[0],p[1])), g=L.layerGroup().addTo(rtMap);
+// M/ptsIn: outro mapa e outros pontos (tela Serviços programados, janela 07–20 h); sem eles = Monitoramento
+function rtTrajCamada(a,cor,foco,popKeep,M,ptsIn){ M=M||rtMap; const outro=M!==rtMap;
+  const pts=(ptsIn||rtTrajDe(a)).filter(p=>p&&p[0]!=null&&p[1]!=null); if(pts.length<2) return null;
+  const ll=pts.map(p=>L.latLng(p[0],p[1])), g=L.layerGroup().addTo(M);
   L.polyline(ll,{color:cor,weight:foco?4:3,opacity:foco?.9:.6,interactive:false}).addTo(g);
   // setas
-  const cum=[0]; for(let i=1;i<ll.length;i++) cum.push(cum[i-1]+rtMap.distance(ll[i-1],ll[i]));
+  const cum=[0]; for(let i=1;i<ll.length;i++) cum.push(cum[i-1]+M.distance(ll[i-1],ll[i]));
   const tot=cum[cum.length-1];
   if(tot>40){ const passo=Math.max(150,tot/12); let k=1;
     for(let d=passo/2; d<tot; d+=passo){ while(k<ll.length-1&&cum[k]<d) k++;
       const seg=cum[k]-cum[k-1]; if(seg<=0) continue; const t=(d-cum[k-1])/seg;
       const pos=L.latLng(ll[k-1].lat+(ll[k].lat-ll[k-1].lat)*t, ll[k-1].lng+(ll[k].lng-ll[k-1].lng)*t);
-      const p0=rtMap.project(ll[k-1],18), p1=rtMap.project(ll[k],18), ang=Math.atan2(p1.y-p0.y,p1.x-p0.x)*180/Math.PI;
+      const p0=M.project(ll[k-1],18), p1=M.project(ll[k],18), ang=Math.atan2(p1.y-p0.y,p1.x-p0.x)*180/Math.PI;
       L.marker(pos,{interactive:false,keyboard:false,zIndexOffset:-100,icon:L.divIcon({className:'rtarw',iconSize:[20,20],iconAnchor:[10,10],
         html:`<svg width="20" height="20" viewBox="-10 -10 20 20" style="transform:rotate(${ang.toFixed(1)}deg)"><path d="M-6,-7 L8,0 L-6,7 L-2.5,0 Z" fill="${cor}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`})}).addTo(g); } }
   // pontos (paradas agrupadas)
   // paradas: ponto a menos de 50 m do centro do grupo atual entra nele (o GPS parado oscila 20–40 m)
   const grp=[]; pts.forEach((p,i)=>{ const u=grp[grp.length-1];
-    if(u&&rtMap.distance(L.latLng(u.la/u.n,u.lo/u.n),ll[i])<50){ u.i1=i; u.n++; u.la+=ll[i].lat; u.lo+=ll[i].lng; } else grp.push({i0:i,i1:i,n:1,la:ll[i].lat,lo:ll[i].lng}); });
+    if(u&&M.distance(L.latLng(u.la/u.n,u.lo/u.n),ll[i])<50){ u.i1=i; u.n++; u.la+=ll[i].lat; u.lo+=ll[i].lng; } else grp.push({i0:i,i1:i,n:1,la:ll[i].lat,lo:ll[i].lng}); });
   grp.forEach((gp,n)=>{ const h0=pts[gp.i0][2]||'—', h1=pts[gp.i1][2]||'—', ini=n===0, fim=n===grp.length-1, key=a.id+':'+gp.i0;
     const m0=rtHm(h0), m1=rtHm(h1), dur=m0!=null&&m1!=null?m1-m0:0;
     const txt=gp.i0===gp.i1||h0===h1?h0:h0+'–'+h1;
     const quando=gp.i0===gp.i1||h0===h1?`Passou às <b>${rtEsc(h0)}</b>`:`Parado das <b>${rtEsc(h0)}</b> às <b>${rtEsc(h1)}</b>${dur>0?' ('+(dur>=60?Math.floor(dur/60)+'h'+String(dur%60).padStart(2,'0'):dur+' min')+')':''}`;
     const mk=L.circleMarker(gp.n>1?L.latLng(gp.la/gp.n,gp.lo/gp.n):ll[gp.i0],{radius:ini?(foco?7:5.5):(gp.i0===gp.i1?(foco?3.5:3):(foco?5.5:4.5)),color:'#fff',weight:1.5,fillColor:ini?'#15181d':cor,fillOpacity:1}).addTo(g);
     mk.bindTooltip(rtEsc(txt),{direction:'top',offset:[0,-5]});
-    mk.bindPopup(`<div style="min-width:170px"><b>${rtEsc(a.nome)}</b>${ini?' <span class="chip" style="background:#15181d1a">'+(rtJanela()?'início da faixa':'início do dia')+'</span>':''}${fim&&!ini?' <span class="chip" style="background:'+cor+'22;color:'+cor+'">último ponto</span>':''}<br>${quando}<br>
+    mk.bindPopup(`<div style="min-width:170px"><b>${rtEsc(a.nome)}</b>${ini?' <span class="chip" style="background:#15181d1a">'+(outro?'primeiro ponto desde 07:00':rtJanela()?'início da faixa':'início do dia')+'</span>':''}${fim&&!ini?' <span class="chip" style="background:'+cor+'22;color:'+cor+'">último ponto</span>':''}<br>${quando}<br>
       <a href="https://www.google.com/maps/search/?api=1&query=${pts[gp.i0][0]},${pts[gp.i0][1]}" target="_blank" rel="noopener">Ver no Google Maps</a></div>`);
-    mk.on('popupopen',()=>{ rtPopKey=key; }); mk.on('popupclose',()=>{ if(rtPopKey===key) rtPopKey=null; });
+    if(!outro){ mk.on('popupopen',()=>{ rtPopKey=key; }); mk.on('popupclose',()=>{ if(rtPopKey===key) rtPopKey=null; }); }
     if(popKeep===key) setTimeout(()=>mk.openPopup(),0);
   });
   return g;
@@ -25415,8 +25416,17 @@ function rtFoco(id){ const a=(rtDados.aparelhos||[]).find(x=>x.id===id); if(!a||
 // app_rastreio_mapa) por cima. Serviço e pessoa NÃO são ligados (decisão de 15/12): só a localização de um e de outro.
 // Sem filtro de período (15/12): sempre toda a programação existente. SIGOS aberto por família do código (sigos_cod_info, a mesma
 // de OS Pendentes/Vitrine/RDO; cor = OA_FAM_COR) e filtrado pela situação no SIGOS (Programada por padrão).
+// Pessoas: janela fixa 07:00–20:00 de hoje e trajeto ao clicar (v626, ver SP_J0/SP_J1).
 // (estado em var: irPara pode rodar antes desta parte do módulo ser avaliada)
-var sp={d:null,pes:null,map:null,ly:null,t1:null,t2:null,ativo:false,fit:false,f:null,mk:{}};
+var sp={d:null,pes:null,map:null,ly:null,t1:null,t2:null,ativo:false,fit:false,f:null,mk:{},traj:new Set(),tg:[],fitT:null};
+// Rastreio nesta tela (15/12): janela fixa de hoje, 07:00 até agora (no máximo 20:00 = 13 h). Só entra no mapa quem tem posição
+// na janela; o pino fica na última posição dentro dela. Clicar na pessoa (lista ou pino) liga/desliga o trajeto dela (rtTrajCamada).
+const SP_J0=7*60, SP_J1=20*60;
+const spTrajJ=a=>(a.traj||[]).filter(p=>{ const m=rtHm(p[2]); return m!=null&&m>=SP_J0&&m<=SP_J1; });
+function spPosJ(a){ const u=a.ult;
+  if(u&&u.ts){ const d=new Date(u.ts), m=d.getHours()*60+d.getMinutes(); if(d.toDateString()===new Date().toDateString()&&m>=SP_J0&&m<=SP_J1) return {lat:u.lat,lon:u.lon,h:rtHm(d.toTimeString())}; }
+  const t=spTrajJ(a), p=t[t.length-1]; return p?{lat:p[0],lon:p[1],h:rtHm(p[2])}:null; }
+function spTrajTog(id){ if(sp.traj.has(id)) sp.traj.delete(id); else { sp.traj.add(id); sp.fitT=id; } spDesenhar(); }
 const SP_COR={sigos:'#e65100',pesq:'#7b1fa2',vrp:'#00838f',proj:'#6d4c41'};
 const SP_ROT={sigos:'SIGOS',pesq:'Pesquisa programada',vrp:'VRP programada',proj:'Projeto programado'};
 const SP_ST={PR:'Programada',RE:'Recebida',PE:'Pendente',AV:'Agendamento vencido'};
@@ -25432,7 +25442,7 @@ async function spInit(){
   const F=sp.f; $('#spBusca').value=F.q; $('#spCons').value=F.cons;
   let bt=null; $('#spBusca').oninput=e=>{ clearTimeout(bt); bt=setTimeout(()=>{ F.q=e.target.value; sp.fit=false; spDesenhar(); },250); };
   $('#spCons').onchange=e=>{ F.cons=e.target.value; sp.fit=false; spDesenhar(); };
-  $('#spLimpa').onclick=()=>{ sp.f=spF0(); $('#spBusca').value=''; $('#spCons').value=''; sp.fit=false; spDesenhar(); };
+  $('#spLimpa').onclick=()=>{ sp.f=spF0(); sp.traj.clear(); $('#spBusca').value=''; $('#spCons').value=''; sp.fit=false; spDesenhar(); };
   $('#spFit').onclick=()=>{ sp.fit=false; spDesenhar(); };
   if(typeof L!=='undefined' && !sp.map){
     sp.map=L.map('spMap',{preferCanvas:true,maxZoom:20}).setView([-19.94,-44.12],12);
@@ -25447,7 +25457,8 @@ async function spInit(){
 async function spServicos(){ try{ const {data,error}=await sb.rpc('app_rastreio_servicos'); if(error) throw error; sp.d=data; sp.idx=null; }
   catch(e){ $('#spPes').innerHTML='<div class="banner bad">Não foi possível carregar os serviços: '+rtEsc(e.message||e)+'</div>'; } }
 async function spPessoas(){ try{ const {data,error}=await sb.rpc('app_rastreio_mapa',{}); if(error) throw error; sp.pes=(data&&data.aparelhos||[]).filter(rtVinc);
-  $('#spUpd').innerHTML='<i></i>ao vivo · '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }catch(e){ sp.pes=sp.pes||[]; } }
+  const ag=new Date(), hm=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0'), mn=ag.getHours()*60+ag.getMinutes();
+  $('#spUpd').innerHTML='<i></i>ao vivo · '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · rastreio '+(mn<SP_J0?'a partir das 07:00':'07:00–'+hm(Math.min(mn,SP_J1))); }catch(e){ sp.pes=sp.pes||[]; } }
 // Serviços num formato só: {t, lat, lon, geo, cons, st, txt (busca), d (registro original)}
 function spLista(){ if(sp.idx) return sp.idx; const D=sp.d||{}, out=[];
   (D.sigos||[]).forEach(o=>out.push({t:'sigos',lat:o.lat,lon:o.lon,cons:o.consorcio,st:o.st,txt:[o.numero,o.servico,o.cod,o.fam,o.endereco,o.matricula,o.equipe].join(' '),d:o}));
@@ -25480,7 +25491,7 @@ function spDesenhar(){
   const fams=[...new Set(sig.map(sv=>sv.d.fam||'Sem cadastro'))].sort((a,b)=>(a==='Sem cadastro')-(b==='Sem cadastro')||a.localeCompare(b));
   const kmP=all.filter(sv=>sv.t==='pesq'&&spConsOk(sv)).reduce((a,sv)=>a+(+sv.d.km||0),0);
   const ck=(k,lab,cor,cnt)=>`<label class="msck"><input type="checkbox" data-cam="${k}" ${F.cam.has(k)?'checked':''}><i style="background:${cor}"></i><span class="nm">${lab}</span><span>${cnt}</span></label>`;
-  const pesV=(sp.pes||[]).filter(a=>a.ult&&(!F.cons||a.za===F.cons));
+  const pesV=(sp.pes||[]).filter(a=>(!F.cons||a.za===F.cons)&&spPosJ(a));
   $('#spSt').innerHTML=Object.keys(SP_ST).map(st=>`<label class="msck"><input type="checkbox" data-st="${st}" ${F.st.has(st)?'checked':''}><span class="nm">${SP_ST[st]}</span><span>${sig.filter(sv=>sv.st===st).length}</span></label>`).join('');
   $('#spCam').innerHTML=`<div class="spgr">SIGOS</div>`
     +(fams.map(f=>`<label class="msck"><input type="checkbox" data-fam="${rtEsc(f)}" ${F.cam.has('sigos')&&!F.famOff.has(f)?'checked':''}><i style="background:${OA_FAM_COR(f)}"></i><span class="nm">${rtEsc(f)}</span><span>${sigSt.filter(sv=>sv.d.fam===f).length}</span></label>`).join('')||'<p class="sub">Nenhuma OS aberta.</p>')
@@ -25495,13 +25506,15 @@ function spDesenhar(){
   const q=F.q&&spNorm(F.q), ord={bad:0,warn:1,ok:2,off:3};
   const lp=pesV.filter(a=>!q||spNorm([a.nome,a.area,a.apropriacao].join(' ')).includes(q)).sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
   $('#spPN').textContent=lp.length||'';
-  $('#spPes').innerHTML=lp.map(a=>{ const s=rtSt(a);
-    return `<div class="rti" data-id="${rtEsc(a.id)}"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
+  [...sp.traj].forEach(id=>{ if(!pesV.some(a=>a.id===id)) sp.traj.delete(id); });
+  const corT=new Map([...sp.traj].map((id,i)=>[id,RT_TRAJ_COR[i%RT_TRAJ_COR.length]]));
+  $('#spPes').innerHTML=lp.map(a=>{ const s=rtSt(a), ct=corT.get(a.id);
+    return `<div class="rti ${ct?'act':''}" data-id="${rtEsc(a.id)}" title="${ct?'Esconder':'Ver'} o trajeto desde 07:00"${ct?` style="box-shadow:inset 3px 0 0 ${ct}"`:''}><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
       <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em></div><small>${[rtGestTxt(a),rtAreaTxt(a)].join(' · ')}</small></div></div>`; }).join('')
-    ||'<p class="sub">Nenhuma pessoa com posição nesses filtros.</p>';
-  $('#spPes').querySelectorAll('.rti').forEach(el=>el.onclick=()=>{ const m=sp.mk[el.dataset.id]; if(!m||!sp.map) return; sp.map.setView(m.getLatLng(),Math.max(sp.map.getZoom(),16)); m.openPopup(); });
+    ||`<p class="sub">${new Date().getHours()<7?'O rastreio desta tela começa às 07:00.':'Nenhuma pessoa com posição desde 07:00 nesses filtros.'}</p>`;
+  $('#spPes').querySelectorAll('.rti').forEach(el=>el.onclick=()=>spTrajTog(el.dataset.id));
   if(!sp.map) return;
-  Object.values(sp.ly).forEach(l=>l.clearLayers()); sp.mk={};
+  Object.values(sp.ly).forEach(l=>l.clearLayers()); sp.mk={}; sp.tg.forEach(g=>g.remove()); sp.tg=[];
   const bnd=[];
   vis.forEach(sv=>{ const c=spCorSv(sv); let ly;
     if(sv.t==='pesq') ly=L.geoJSON(sv.d.geo,{style:{color:c,weight:3,opacity:.85}});
@@ -25514,11 +25527,15 @@ function spDesenhar(){
     if(sv.lat!=null) bnd.push([sv.lat,sv.lon]); else try{ const b=L.geoJSON(sv.geo).getBounds(); bnd.push(b.getSouthWest(),b.getNorthEast()); }catch(_){}
   });
   // pessoas por cima (mesmo pino do Monitoramento)
-  if(F.cam.has('pes')) pesV.forEach(a=>{ const s=rtSt(a);
-    const m=L.marker([a.ult.lat,a.ult.lon],{zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]}">${rtEsc(rtSigla(a.nome))}</div>`})});
-    m.bindTooltip(rtTip(a),{direction:'top',offset:[0,-16]});
-    m.bindPopup(`<div class="sppop"><div class="h"><b>${rtEsc(a.nome)}</b></div><small>${rtAreaTxt(a)}</small><small>Gestor: ${rtGestTxt(a)}</small><small>Posição ${rtIdade(a)} · ${RT_ROT[s]}</small></div>`);
-    m.addTo(sp.ly.pes); sp.mk[a.id]=m; bnd.push([a.ult.lat,a.ult.lon]); });
+  if(F.cam.has('pes')) pesV.forEach(a=>{ const s=rtSt(a), p=spPosJ(a), ct=corT.get(a.id);
+    const m=L.marker([p.lat,p.lon],{zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]};${ct?'border-color:'+ct+';outline:2px solid '+ct+';':''}">${rtEsc(rtSigla(a.nome))}</div>`})});
+    m.bindTooltip(rtTip(a)+`<div class="rttip">${ct?'Clique para esconder o trajeto':'Clique para ver o trajeto desde 07:00'}</div>`,{direction:'top',offset:[0,-16]});
+    m.on('click',()=>spTrajTog(a.id));
+    m.addTo(sp.ly.pes); sp.mk[a.id]=m; bnd.push([p.lat,p.lon]);
+    if(ct){ const t=spTrajJ(a); if(t.length>1){ const g=rtTrajCamada(a,ct,true,null,sp.map,t); if(g) sp.tg.push(g); } } });
+  if(sp.fitT&&F.cam.has('pes')){ const a=pesV.find(x=>x.id===sp.fitT); sp.fitT=null;
+    if(a){ const p=spPosJ(a), b=[[p.lat,p.lon]].concat(spTrajJ(a).map(x=>[x[0],x[1]])); sp.fit=true; if(b.length>1) sp.map.fitBounds(b,{padding:[30,30],maxZoom:17}); else sp.map.setView(b[0],16); } }
+  sp.fitT=null;
   if(!sp.fit&&bnd.length){ sp.fit=true; sp.map.fitBounds(bnd,{padding:[30,30],maxZoom:16}); }
 }
 // --- Gerenciar aparelhos (tela piloto_ger, larga; v555, redesenhada na v562 para ficar mais leve):
