@@ -811,10 +811,8 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       .rtmon .rtsel span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rtmon .rtsel button{border:0;background:none;color:inherit;cursor:pointer;font-size:13px;padding:0 4px}
       /* Serviços programados (v623) */
       .sppop{font-size:13px;line-height:1.45;min-width:230px;max-width:320px} .sppop .h{display:flex;align-items:center;gap:6px;margin-bottom:3px} .sppop .h i{width:10px;height:10px;border-radius:50%;flex:none}
-      .sppop small{display:block;color:#5b6472;font-size:12px} .sppop .rs{margin-top:6px;padding-top:6px;border-top:1px solid #e3e6eb}
-      .sppop ul{margin:4px 0 0;padding-left:16px} .sppop li{margin:2px 0}
+      .sppop small{display:block;color:#5b6472;font-size:12px}
       .rtmon .spsub{margin:0 0 2px 24px} .rtmon .spsub .msck{font-size:12.5px}
-      .rtmon .rti small.sv{color:var(--ink)}
       .spvrp{width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
       .rttip{font-size:12.5px;line-height:1.4} .rttip b{font-size:13.5px}
       @media(min-width:1000px){
@@ -993,7 +991,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     <div class="rtgeo">
       <aside class="rtside">
         <div class="msfil rtfil">
-          <div class="rtbq"><input type="search" id="spBusca" placeholder="Buscar pessoa, OS, endereço, serviço…" autocomplete="off"/><button class="rtlimpa" id="spLimpa" type="button" title="Limpar filtros" aria-label="Limpar filtros"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/><path d="M3 3l18 18"/></svg></button></div>
+          <div class="rtbq"><input type="search" id="spBusca" placeholder="Buscar OS, endereço, serviço, pessoa…" autocomplete="off"/><button class="rtlimpa" id="spLimpa" type="button" title="Limpar filtros" aria-label="Limpar filtros"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/><path d="M3 3l18 18"/></svg></button></div>
           <div class="msbox rtfbox"><div class="mshd">Filtros</div>
             <select id="spCons" aria-label="Consórcio"><option value="">Todos os consórcios</option><option value="ZA1004">ZA1004 · Contagem</option><option value="ZA0200">ZA0200 · Betim</option></select>
             <select id="spPer" aria-label="Período da programação"><option value="0">Programado para hoje</option><option value="7" selected>Hoje e próximos 7 dias</option><option value="30">Hoje e próximos 30 dias</option><option value="-1">Toda a programação</option></select>
@@ -25410,20 +25408,18 @@ function rtTrajCamada(a,cor,foco,popKeep){
 function rtFoco(id){ const a=(rtDados.aparelhos||[]).find(x=>x.id===id); if(!a||!a.ult||!rtMap) return; rtSel=id; rtEnquadrou=false; rtDesenhar();
   if(rtMk[id]) rtMk[id].openPopup(); if(window.innerWidth<1000) $('#rtMap').scrollIntoView({behavior:'smooth',block:'center'}); }
 
-// --- Serviços programados × pessoas (tela piloto_prog, 2026-12-15, sw v623; docs/migracao_rastreio_servicos.sql):
+// --- Serviços programados (tela piloto_prog, 2026-12-15, sw v623; docs/migracao_rastreio_servicos.sql):
 // num mapa só, tudo o que está programado — SIGOS (carteira aberta: Programada por padrão; Recebida/Pendente/Agendamento vencido
-// opcionais) e AcquaHub (pesquisa programada, OS de VRP programadas, projetos com programação) — e a posição atual das pessoas
-// (app_rastreio_mapa). Responsável: SIGOS pelo nome do "responsável" da OS = nome do perfil; pesquisa = colaborador; VRP = atribuído;
-// projeto não tem pessoa. Clicar numa pessoa destaca os serviços dela, liga o pino aos pontos com a distância e enquadra.
+// opcionais) e AcquaHub (pesquisa programada, OS de VRP programadas, projetos com programação) — com as pessoas (posição atual,
+// app_rastreio_mapa) por cima. Serviço e pessoa NÃO são ligados (decisão de 15/12): só a localização de um e de outro.
 // O período vale para VRP (data programada; atrasada entra) e projetos (janela mobilização → encerramento; atrasado entra).
 // (estado em var: irPara pode rodar antes desta parte do módulo ser avaliada)
-var sp={d:null,pes:null,map:null,ly:null,t1:null,t2:null,ativo:false,sel:null,fit:false,f:null};
+var sp={d:null,pes:null,map:null,ly:null,t1:null,t2:null,ativo:false,fit:false,f:null,mk:{}};
 const SP_COR={sigos:'#e65100',pesq:'#7b1fa2',vrp:'#00838f',proj:'#6d4c41'};
-const SP_ROT={sigos:'SIGOS',pesq:'Pesquisa programada',vrp:'VRPs programadas',proj:'Projetos programados'};
+const SP_ROT={sigos:'SIGOS',pesq:'Pesquisa programada',vrp:'VRP programada',proj:'Projeto programado'};
 const SP_ST={PR:'Programada',RE:'Recebida',PE:'Pendente',AV:'Agendamento vencido'};
 const spF0=()=>({q:'',cons:'',per:'7',cam:new Set(['sigos','pesq','vrp','proj','pes']),st:new Set(['PR'])});
 const spDM=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'—';
-const spKm=m=>m<1000?Math.round(m)+' m':(m/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' km';
 const spNorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
 const spHoje=()=>(sp.d&&sp.d.hoje)||new Date().toISOString().slice(0,10);
 const spAdd=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return x.toISOString().slice(0,10); };
@@ -25435,13 +25431,12 @@ async function spInit(){
   let bt=null; $('#spBusca').oninput=e=>{ clearTimeout(bt); bt=setTimeout(()=>{ F.q=e.target.value; sp.fit=false; spDesenhar(); },250); };
   $('#spCons').onchange=e=>{ F.cons=e.target.value; sp.fit=false; spDesenhar(); };
   $('#spPer').onchange=e=>{ F.per=e.target.value; sp.fit=false; spDesenhar(); };
-  $('#spLimpa').onclick=()=>{ sp.f=spF0(); sp.sel=null; $('#spBusca').value=''; $('#spCons').value=''; $('#spPer').value='7'; sp.fit=false; spDesenhar(); };
-  $('#spFit').onclick=()=>{ sp.sel=null; sp.fit=false; spDesenhar(); };
+  $('#spLimpa').onclick=()=>{ sp.f=spF0(); $('#spBusca').value=''; $('#spCons').value=''; $('#spPer').value='7'; sp.fit=false; spDesenhar(); };
+  $('#spFit').onclick=()=>{ sp.fit=false; spDesenhar(); };
   if(typeof L!=='undefined' && !sp.map){
     sp.map=L.map('spMap',{preferCanvas:true,maxZoom:20}).setView([-19.94,-44.12],12);
     mapAddCamadaBase(sp.map); mapAddLimiteZA(sp.map);
-    sp.ly={pesq:L.layerGroup().addTo(sp.map),proj:L.layerGroup().addTo(sp.map),sigos:L.layerGroup().addTo(sp.map),vrp:L.layerGroup().addTo(sp.map),lig:L.layerGroup().addTo(sp.map),pes:L.layerGroup().addTo(sp.map)};
-    sp.map.on('popupopen',e=>{ const el=e.popup.getElement(); if(!el) return; el.querySelectorAll('[data-sppes]').forEach(x=>x.onclick=ev=>{ ev.preventDefault(); spSel(x.dataset.sppes); }); });
+    sp.ly={pesq:L.layerGroup().addTo(sp.map),proj:L.layerGroup().addTo(sp.map),sigos:L.layerGroup().addTo(sp.map),vrp:L.layerGroup().addTo(sp.map),pes:L.layerGroup().addTo(sp.map)};
   }
   setTimeout(()=>{ if(sp.map) sp.map.invalidateSize(); },80);
   await Promise.all([spServicos(),spPessoas()]); spDesenhar();
@@ -25450,18 +25445,15 @@ async function spInit(){
 }
 async function spServicos(){ try{ const {data,error}=await sb.rpc('app_rastreio_servicos'); if(error) throw error; sp.d=data; sp.idx=null; }
   catch(e){ $('#spPes').innerHTML='<div class="banner bad">Não foi possível carregar os serviços: '+rtEsc(e.message||e)+'</div>'; } }
-async function spPessoas(){ try{ const {data,error}=await sb.rpc('app_rastreio_mapa',{}); if(error) throw error; sp.pes=(data&&data.aparelhos||[]).filter(rtVinc); sp.idx=null;
+async function spPessoas(){ try{ const {data,error}=await sb.rpc('app_rastreio_mapa',{}); if(error) throw error; sp.pes=(data&&data.aparelhos||[]).filter(rtVinc);
   $('#spUpd').innerHTML='<i></i>ao vivo · '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }catch(e){ sp.pes=sp.pes||[]; } }
-// Serviços num formato só: {t, k, lat, lon, geo, pk (chave da pessoa), cons, txt (busca), d (registro original)}
+// Serviços num formato só: {t, lat, lon, geo, cons, st, txt (busca), d (registro original)}
 function spLista(){ if(sp.idx) return sp.idx; const D=sp.d||{}, out=[];
-  // pessoas conhecidas: perfil_id; responsável do SIGOS sem perfil vira 'n:<NOME>'
-  (D.sigos||[]).forEach(o=>out.push({t:'sigos',k:'s'+o.numero,lat:o.lat,lon:o.lon,pk:o.perfil_id||(o.responsavel?'n:'+spNorm(o.responsavel):null),cons:o.consorcio,st:o.st,
-    txt:[o.numero,o.servico,o.cod,o.endereco,o.matricula,o.responsavel,o.equipe].join(' '),d:o}));
-  (D.pesquisa||[]).forEach(o=>out.push({t:'pesq',k:'p'+o.perfil_id,geo:o.geo,pk:o.perfil_id,cons:o.consorcio,txt:[o.pessoa,'pesquisa'].join(' '),d:o}));
-  (D.vrp||[]).forEach(o=>out.push({t:'vrp',k:'v'+o.os,lat:o.lat,lon:o.lon,pk:o.perfil_id,cons:o.consorcio,txt:[o.os,o.os_sigos,o.vrp,o.num_vrp,o.pessoa,'vrp'].join(' '),d:o}));
-  (D.projetos||[]).forEach(o=>out.push({t:'proj',k:'j'+o.kind+o.gid,lat:o.lat,lon:o.lon,geo:o.geo,pk:null,cons:o.consorcio,txt:[o.id,o.projeto,o.tipo,o.dmc].join(' '),d:o}));
+  (D.sigos||[]).forEach(o=>out.push({t:'sigos',lat:o.lat,lon:o.lon,cons:o.consorcio,st:o.st,txt:[o.numero,o.servico,o.cod,o.endereco,o.matricula,o.equipe].join(' '),d:o}));
+  (D.pesquisa||[]).forEach(o=>out.push({t:'pesq',geo:o.geo,cons:o.consorcio,txt:'pesquisa',d:o}));
+  (D.vrp||[]).forEach(o=>out.push({t:'vrp',lat:o.lat,lon:o.lon,cons:o.consorcio,txt:[o.os,o.os_sigos,o.vrp,o.num_vrp,'vrp'].join(' '),d:o}));
+  (D.projetos||[]).forEach(o=>out.push({t:'proj',lat:o.lat,lon:o.lon,geo:o.geo,cons:o.consorcio,txt:[o.id,o.projeto,o.tipo,o.dmc].join(' '),d:o}));
   return sp.idx=out; }
-// fase do projeto num dia + janela (início/fim) da programação
 function spProjJan(p){ const g=p.prog||{}; return {ini:g.mob_ini||g.pre_ini||g.exec_ini||g.enc_ini, fim:g.enc_fim||g.exec_fim||g.pre_fim}; }
 function spProjFase(p,h){ const g=p.prog||{}, em=(a,b)=>a&&h>=a&&h<=(b||a), j=spProjJan(p);
   if(em(g.mob_ini,g.mob_fim)) return 'Mobilização social'; if(em(g.exec_ini,g.exec_fim)) return 'Execução'; if(em(g.pre_ini,g.pre_fim)) return 'Pré-obra'; if(em(g.enc_ini,g.enc_fim)) return 'Encerramento';
@@ -25470,95 +25462,62 @@ function spNoPeriodo(sv){ const F=sp.f, h=spHoje(); if(F.per==='-1') return true
   if(sv.t==='vrp') return !sv.d.para||sv.d.para<=ate;
   if(sv.t==='proj'){ const j=spProjJan(sv.d); return !j.ini||j.ini<=ate; }
   return true; }
+const spConsOk=sv=>!sp.f.cons||!sv.cons||sv.cons===sp.f.cons;
 function spPassa(sv){ const F=sp.f; if(!F.cam.has(sv.t)) return false; if(sv.t==='sigos'&&!F.st.has(sv.st)) return false;
-  if(F.cons&&sv.cons&&sv.cons!==F.cons) return false; if(!spNoPeriodo(sv)) return false;
-  if(F.q){ const q=spNorm(F.q), pe=spPesDe(sv.pk); if(!spNorm(sv.txt+' '+(pe?pe.nome:'')).includes(q)) return false; }
-  return true; }
-function spPesDe(pk){ if(!pk) return null; const a=(sp.pes||[]).find(x=>x.perfil_id===pk); if(a) return {id:pk,nome:a.nome,ap:a};
-  if(String(pk).startsWith('n:')){ const o=((sp.d||{}).sigos||[]).find(x=>x.responsavel&&'n:'+spNorm(x.responsavel)===pk); return {id:pk,nome:o?o.responsavel:pk.slice(2),ap:null}; }
-  const nm=(((sp.d||{}).pesquisa||[]).find(x=>x.perfil_id===pk)||((sp.d||{}).vrp||[]).find(x=>x.perfil_id===pk)||((sp.d||{}).sigos||[]).find(x=>x.perfil_id===pk)||{});
-  return {id:pk,nome:nm.pessoa||nm.responsavel||'?',ap:null}; }
-function spLL(sv){ if(sv.lat!=null) return L.latLng(sv.lat,sv.lon); try{ const c=L.geoJSON(sv.geo).getBounds().getCenter(); return c; }catch(_){ return null; } }
-function spDistTxt(sv,pe){ if(!pe||!pe.ap||!pe.ap.ult) return pe&&pe.ap?'sem posição agora':'sem celular no rastreio';
-  const p=L.latLng(pe.ap.ult.lat,pe.ap.ult.lon); let d;
-  if(sv.lat!=null) d=p.distanceTo([sv.lat,sv.lon]); else { d=Infinity; L.geoJSON(sv.geo).eachLayer(l=>(l.getLatLngs?l.getLatLngs().flat(2):[]).forEach(x=>{ const m=p.distanceTo(x); if(m<d) d=m; })); }
-  return 'a '+spKm(d)+' · posição '+rtIdade(pe.ap); }
-function spPop(sv){ const o=sv.d, pe=spPesDe(sv.pk), c=SP_COR[sv.t], h=spHoje();
-  const resp=pe?`<div class="rs"><b>${rtEsc(pe.nome)}</b> <small>${spDistTxt(sv,pe)}</small>${pe.ap?`<a href="#" data-sppes="${rtEsc(pe.id)}">Ver os serviços desta pessoa</a>`:''}</div>`
-    :`<div class="rs"><small>${sv.t==='proj'?'Projeto sem pessoa programada no AcquaHub':'Sem responsável identificado'}</small></div>`;
+  if(!spConsOk(sv)||!spNoPeriodo(sv)) return false; if(F.q&&!spNorm(sv.txt).includes(spNorm(F.q))) return false; return true; }
+function spPop(sv){ const o=sv.d, c=SP_COR[sv.t], h=spHoje();
   if(sv.t==='sigos') return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>SIGOS · OS ${rtEsc(o.numero)}</b></div>${rtEsc(o.servico||'')}<small>${rtEsc(o.cod||'')} · ${rtEsc(SP_ST[o.st]||o.status||'')}</small>
     <small>${rtEsc(o.endereco||'')}${o.matricula?' · matrícula '+rtEsc(o.matricula):''} (ponto pela ${rtEsc(o.local||'')})</small>
-    <small>Aberta ${spDM(o.abertura)}${o.limite?' · limite '+spDM(o.limite):''}${o.equipe?' · equipe '+rtEsc(o.equipe):''}</small>
-    ${o.responsavel&&!(pe&&pe.ap)?`<small>Responsável no SIGOS: ${rtEsc(o.responsavel)}</small>`:''}${resp}</div>`;
-  if(sv.t==='pesq') return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>Pesquisa programada</b></div>${o.n} trechos · ${String(o.km).replace('.',',')} km pendentes<small>Programada desde ${spDM(o.desde)}</small>${resp}</div>`;
-  if(sv.t==='vrp') return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>VRP ${rtEsc(o.vrp||'')}</b></div>${rtEsc(o.os)} · ${rtEsc(o.origem||'')}<small>${rtEsc(o.num_vrp||'')}${o.os_sigos?' · OS SIGOS '+rtEsc(o.os_sigos):''}</small><small>Programada para ${spDM(o.para)}${o.para&&o.para<h?' (atrasada)':''}</small>${resp}</div>`;
+    <small>Aberta ${spDM(o.abertura)}${o.limite?' · limite '+spDM(o.limite):''}${o.equipe?' · equipe '+rtEsc(o.equipe):''}</small></div>`;
+  if(sv.t==='pesq') return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>Pesquisa programada</b></div>${o.n} trechos · ${String(o.km).replace('.',',')} km pendentes<small>Programada desde ${spDM(o.desde)}</small></div>`;
+  if(sv.t==='vrp') return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>VRP ${rtEsc(o.vrp||'')}</b></div>${rtEsc(o.os)} · ${rtEsc(o.origem||'')}<small>${rtEsc(o.num_vrp||'')}${o.os_sigos?' · OS SIGOS '+rtEsc(o.os_sigos):''}</small><small>Programada para ${spDM(o.para)}${o.para&&o.para<h?' (atrasada)':''}</small></div>`;
   const g=o.prog||{};
   return `<div class="sppop"><div class="h"><i style="background:${c}"></i><b>Projeto ${rtEsc(o.id||'')}</b></div>${rtEsc(o.projeto||'')} · ${rtEsc(o.tipo||'')} · ${rtEsc(o.dmc||'')}
     <small><b>${rtEsc(spProjFase(o,h))}</b>${o.exec_pct!=null?' · execução '+Math.round(o.exec_pct)+'%':''}</small>
-    <small>Mobilização ${spDM(g.mob_ini)} · Pré-obra ${spDM(g.pre_ini)}–${spDM(g.pre_fim)} · Execução ${spDM(g.exec_ini)}–${spDM(g.exec_fim)} · Encerramento ${spDM(g.enc_ini)}–${spDM(g.enc_fim)}</small>${resp}</div>`; }
-function spSel(pk){ sp.sel=sp.sel===pk?null:pk; sp.fit=false; sp.map&&sp.map.closePopup(); spDesenhar(); }
+    <small>Mobilização ${spDM(g.mob_ini)} · Pré-obra ${spDM(g.pre_ini)}–${spDM(g.pre_fim)} · Execução ${spDM(g.exec_ini)}–${spDM(g.exec_fim)} · Encerramento ${spDM(g.enc_ini)}–${spDM(g.enc_fim)}</small></div>`; }
 function spDesenhar(){
   if(!sp.d||!sp.ativo) return; const F=sp.f, all=spLista(), vis=all.filter(spPassa);
   // caixas "No mapa": contagem do que passa nos outros filtros
-  const n=t=>all.filter(sv=>sv.t===t&&(t!=='sigos'||F.st.has(sv.st))&&(!F.cons||!sv.cons||sv.cons===F.cons)&&spNoPeriodo(sv)).length;
-  const nSt=st=>all.filter(sv=>sv.t==='sigos'&&sv.st===st&&(!F.cons||!sv.cons||sv.cons===F.cons)).length;
-  const kmP=all.filter(sv=>sv.t==='pesq'&&(!F.cons||sv.cons===F.cons)).reduce((a,sv)=>a+(+sv.d.km||0),0);
+  const n=t=>all.filter(sv=>sv.t===t&&(t!=='sigos'||F.st.has(sv.st))&&spConsOk(sv)&&spNoPeriodo(sv)).length;
+  const nSt=st=>all.filter(sv=>sv.t==='sigos'&&sv.st===st&&spConsOk(sv)).length;
+  const kmP=all.filter(sv=>sv.t==='pesq'&&spConsOk(sv)).reduce((a,sv)=>a+(+sv.d.km||0),0);
   const ck=(k,lab,cor,cnt)=>`<label class="msck"><input type="checkbox" data-cam="${k}" ${F.cam.has(k)?'checked':''}><i style="background:${cor}"></i><span class="nm">${lab}</span><span>${cnt}</span></label>`;
-  const pesC=(sp.pes||[]).filter(a=>a.ult&&(!F.cons||a.za===F.cons)).length;
+  const pesV=(sp.pes||[]).filter(a=>a.ult&&(!F.cons||a.za===F.cons));
   $('#spCam').innerHTML=ck('sigos','SIGOS',SP_COR.sigos,n('sigos'))
     +`<div class="spsub">${Object.keys(SP_ST).map(st=>`<label class="msck"><input type="checkbox" data-st="${st}" ${F.st.has(st)?'checked':''}><span class="nm">${SP_ST[st]}</span><span>${nSt(st)}</span></label>`).join('')}</div>`
     +ck('pesq','Pesquisa programada',SP_COR.pesq,kmP?kmP.toLocaleString('pt-BR',{maximumFractionDigits:1})+' km':0)
     +ck('vrp','VRPs programadas',SP_COR.vrp,n('vrp'))+ck('proj','Projetos programados',SP_COR.proj,n('proj'))
-    +ck('pes','Pessoas (posição atual)','#15181d',pesC);
+    +ck('pes','Pessoas (posição atual)','#15181d',pesV.length);
   $('#spCam').querySelectorAll('input[data-cam]').forEach(b=>b.onchange=()=>{ b.checked?F.cam.add(b.dataset.cam):F.cam.delete(b.dataset.cam); sp.fit=false; spDesenhar(); });
   $('#spCam').querySelectorAll('input[data-st]').forEach(b=>b.onchange=()=>{ b.checked?F.st.add(b.dataset.st):F.st.delete(b.dataset.st); sp.fit=false; spDesenhar(); });
-  // pessoas: com posição (consórcio do filtro) ou com algum serviço visível; mais serviços primeiro
-  const porP=new Map(); vis.forEach(sv=>{ if(!sv.pk) return; if(!porP.has(sv.pk)) porP.set(sv.pk,[]); porP.get(sv.pk).push(sv); });
-  const pess=new Map(); (sp.pes||[]).filter(a=>a.ult&&(!F.cons||a.za===F.cons)).forEach(a=>pess.set(a.perfil_id,spPesDe(a.perfil_id)));
-  porP.forEach((v,k)=>{ if(!pess.has(k)) pess.set(k,spPesDe(k)); });
-  const q=F.q&&spNorm(F.q);
-  let lp=[...pess.values()].filter(pe=>!q||porP.has(pe.id)||spNorm(pe.nome).includes(q));
-  if(sp.sel&&!pess.has(sp.sel)) sp.sel=null;
-  lp.sort((a,b)=>(porP.get(b.id)||[]).length-(porP.get(a.id)||[]).length||String(a.nome).localeCompare(String(b.nome)));
+  // lista de pessoas (posição atual), igual ao Monitoramento; clicar centraliza no pino
+  const q=F.q&&spNorm(F.q), ord={bad:0,warn:1,ok:2,off:3};
+  const lp=pesV.filter(a=>!q||spNorm([a.nome,a.area,a.apropriacao].join(' ')).includes(q)).sort((a,b)=>String(a.nome).localeCompare(String(b.nome)));
   $('#spPN').textContent=lp.length||'';
-  const resumo=v=>{ const c={sigos:0,pesq:0,vrp:0}; let km=0; (v||[]).forEach(sv=>{ c[sv.t]++; if(sv.t==='pesq') km+=+sv.d.km||0; });
-    return [c.sigos?c.sigos+' SIGOS':'',c.pesq?'pesquisa '+km.toLocaleString('pt-BR',{maximumFractionDigits:1})+' km':'',c.vrp?c.vrp+' VRP':''].filter(Boolean).join(' · ')||'nenhum serviço no filtro'; };
-  $('#spPes').innerHTML=(sp.sel?`<div class="rtsel"><span>Serviços de ${rtEsc((pess.get(sp.sel)||{}).nome||'')}</span><button type="button" id="spSelX" title="Ver todas as pessoas" aria-label="Ver todas as pessoas">✕</button></div>`:'')
-    +(lp.map(pe=>{ const a=pe.ap, s=a&&a.ult?rtSt(a):null, cor=s?RT_COR[s]:'#b8bec7';
-      return `<div class="rti ${sp.sel===pe.id?'act':''}" data-pk="${rtEsc(pe.id)}"><span class="rtdot" style="background:${cor}"></span><div class="t">
-        <div class="l1"><b>${rtEsc(pe.nome)}</b><em style="color:${cor}">${a&&a.ult?rtIdade(a):a?'sem posição':'sem celular'}</em></div><small class="sv">${resumo(porP.get(pe.id))}</small></div></div>`; }).join('')
-    ||'<p class="sub">Nenhuma pessoa nesses filtros.</p>')
-    +((()=>{ const sem=vis.filter(sv=>!sv.pk&&sv.t!=='proj').length; return sem?`<p class="sub">${sem} serviço(s) sem responsável identificado.</p>`:''; })());
-  $('#spPes').querySelectorAll('.rti').forEach(el=>el.onclick=()=>spSel(el.dataset.pk));
-  const sx=$('#spSelX'); if(sx) sx.onclick=()=>spSel(sp.sel);
+  $('#spPes').innerHTML=lp.map(a=>{ const s=rtSt(a);
+    return `<div class="rti" data-id="${rtEsc(a.id)}"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
+      <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em></div><small>${[rtGestTxt(a),rtAreaTxt(a)].join(' · ')}</small></div></div>`; }).join('')
+    ||'<p class="sub">Nenhuma pessoa com posição nesses filtros.</p>';
+  $('#spPes').querySelectorAll('.rti').forEach(el=>el.onclick=()=>{ const m=sp.mk[el.dataset.id]; if(!m||!sp.map) return; sp.map.setView(m.getLatLng(),Math.max(sp.map.getZoom(),16)); m.openPopup(); });
   if(!sp.map) return;
-  Object.values(sp.ly).forEach(l=>l.clearLayers());
-  const foco=sp.sel, op=sv=>!foco||sv.pk===foco?1:.18, bnd=[];
-  vis.forEach(sv=>{ const c=SP_COR[sv.t], o=op(sv), tip=`<b>${rtEsc(SP_ROT[sv.t])}</b>${(()=>{ const pe=spPesDe(sv.pk); return pe?'<br>'+rtEsc(pe.nome):''; })()}`;
-    let ly;
-    if(sv.t==='pesq'){ ly=L.geoJSON(sv.d.geo,{style:{color:c,weight:foco===sv.pk?4:3,opacity:.85*o}}); }
-    else if(sv.t==='proj'&&sv.geo){ ly=L.layerGroup([L.geoJSON(sv.geo,{style:{color:c,weight:5,opacity:.85*o}}),L.circleMarker([sv.lat,sv.lon],{radius:5,color:'#fff',weight:1.5,fillColor:c,fillOpacity:o,opacity:o})]); }
-    else if(sv.t==='vrp'){ ly=L.marker([sv.lat,sv.lon],{opacity:o,icon:L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],html:`<div class="spvrp" style="background:${c}"></div>`})}); }
-    else ly=L.circleMarker([sv.lat,sv.lon],{radius:sv.t==='proj'?7:6,color:'#fff',weight:1.5,fillColor:c,fillOpacity:.9*o,opacity:o});
-    ly.bindPopup(()=>spPop(sv),{maxWidth:340}); if(ly.bindTooltip) ly.bindTooltip(tip,{direction:'top',sticky:sv.t==='pesq'||sv.t==='proj'});
+  Object.values(sp.ly).forEach(l=>l.clearLayers()); sp.mk={};
+  const bnd=[];
+  vis.forEach(sv=>{ const c=SP_COR[sv.t]; let ly;
+    if(sv.t==='pesq') ly=L.geoJSON(sv.d.geo,{style:{color:c,weight:3,opacity:.85}});
+    else if(sv.t==='proj'&&sv.geo) ly=L.layerGroup([L.geoJSON(sv.geo,{style:{color:c,weight:5,opacity:.85}}),L.circleMarker([sv.lat,sv.lon],{radius:5,color:'#fff',weight:1.5,fillColor:c,fillOpacity:1})]);
+    else if(sv.t==='vrp') ly=L.marker([sv.lat,sv.lon],{icon:L.divIcon({className:'',iconSize:[14,14],iconAnchor:[7,7],html:`<div class="spvrp" style="background:${c}"></div>`})});
+    else ly=L.circleMarker([sv.lat,sv.lon],{radius:sv.t==='proj'?7:6,color:'#fff',weight:1.5,fillColor:c,fillOpacity:.9});
+    ly.bindPopup(()=>spPop(sv),{maxWidth:340});
+    if(ly.bindTooltip) ly.bindTooltip(`<b>${rtEsc(SP_ROT[sv.t])}</b>${sv.t==='sigos'?'<br>'+rtEsc(sv.d.servico||''):sv.t==='proj'?'<br>'+rtEsc(sv.d.id||''):''}`,{direction:'top',sticky:sv.t==='pesq'||sv.t==='proj'});
     ly.addTo(sp.ly[sv.t]);
-    if(!foco||sv.pk===foco){ if(sv.lat!=null) bnd.push([sv.lat,sv.lon]); else try{ const b=L.geoJSON(sv.geo).getBounds(); bnd.push(b.getSouthWest(),b.getNorthEast()); }catch(_){} }
+    if(sv.lat!=null) bnd.push([sv.lat,sv.lon]); else try{ const b=L.geoJSON(sv.geo).getBounds(); bnd.push(b.getSouthWest(),b.getNorthEast()); }catch(_){}
   });
-  // pessoa em foco: linha tracejada do pino até cada serviço pontual dela, com a distância
-  const pf=foco&&pess.get(foco);
-  if(pf&&pf.ap&&pf.ap.ult){ const p0=L.latLng(pf.ap.ult.lat,pf.ap.ult.lon);
-    (porP.get(foco)||[]).forEach(sv=>{ const ll=sv.lat!=null?L.latLng(sv.lat,sv.lon):spLL(sv); if(!ll) return;
-      L.polyline([p0,ll],{color:SP_COR[sv.t],weight:2,dashArray:'6 6',opacity:.9,interactive:false}).addTo(sp.ly.lig)
-        .bindTooltip(spKm(p0.distanceTo(ll)),{permanent:(porP.get(foco)||[]).length<=6,direction:'center',className:'pqlbl'}); }); }
-  if(F.cam.has('pes')) (sp.pes||[]).filter(a=>a.ult&&(!F.cons||a.za===F.cons)).forEach(a=>{ const s=rtSt(a), on=!foco||a.perfil_id===foco;
-    const m=L.marker([a.ult.lat,a.ult.lon],{zIndexOffset:1000,opacity:on?1:.35,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],
-      html:`<div class="rtpin" style="background:${RT_COR[s]};${foco===a.perfil_id?'outline:3px solid var(--acc);':''}">${rtEsc(rtSigla(a.nome))}</div>`})});
-    const v=porP.get(a.perfil_id)||[];
-    m.bindTooltip(rtTip(a)+`<div class="rttip">${resumo(v)}</div>`,{direction:'top',offset:[0,-16]});
-    m.bindPopup(()=>`<div class="sppop"><div class="h"><b>${rtEsc(a.nome)}</b></div><small>${rtAreaTxt(a)} · posição ${rtIdade(a)}</small>
-      ${v.length?'<ul>'+v.slice(0,15).map(sv=>`<li>${rtEsc(sv.t==='sigos'?'SIGOS '+sv.d.numero+' · '+(sv.d.servico||''):sv.t==='pesq'?'Pesquisa · '+String(sv.d.km).replace('.',',')+' km':'VRP '+(sv.d.vrp||''))} <small style="display:inline">(${spDistTxt(sv,{ap:a}).replace(/ · posição.*/,'')})</small></li>`).join('')+(v.length>15?`<li>… e mais ${v.length-15}</li>`:'')+'</ul>':'<small>Nenhum serviço programado no filtro</small>'}
-      <a href="#" data-sppes="${rtEsc(a.perfil_id)}">${foco===a.perfil_id?'Ver todas as pessoas':'Destacar os serviços desta pessoa'}</a></div>`);
-    m.addTo(sp.ly.pes); if(!foco||on) bnd.push([a.ult.lat,a.ult.lon]); });
+  // pessoas por cima (mesmo pino do Monitoramento)
+  if(F.cam.has('pes')) pesV.forEach(a=>{ const s=rtSt(a);
+    const m=L.marker([a.ult.lat,a.ult.lon],{zIndexOffset:1000,icon:L.divIcon({className:'',iconSize:[30,30],iconAnchor:[15,15],html:`<div class="rtpin" style="background:${RT_COR[s]}">${rtEsc(rtSigla(a.nome))}</div>`})});
+    m.bindTooltip(rtTip(a),{direction:'top',offset:[0,-16]});
+    m.bindPopup(`<div class="sppop"><div class="h"><b>${rtEsc(a.nome)}</b></div><small>${rtAreaTxt(a)}</small><small>Gestor: ${rtGestTxt(a)}</small><small>Posição ${rtIdade(a)} · ${RT_ROT[s]}</small></div>`);
+    m.addTo(sp.ly.pes); sp.mk[a.id]=m; bnd.push([a.ult.lat,a.ult.lon]); });
   if(!sp.fit&&bnd.length){ sp.fit=true; sp.map.fitBounds(bnd,{padding:[30,30],maxZoom:16}); }
 }
 // --- Gerenciar aparelhos (tela piloto_ger, larga; v555, redesenhada na v562 para ficar mais leve):
