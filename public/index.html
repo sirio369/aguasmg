@@ -819,6 +819,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       #piloto_mon .rttb{flex:0 0 auto;width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--mut);cursor:pointer;padding:0}
       #piloto_mon .rttb:hover{color:var(--acc);border-color:var(--acc)}
       #piloto_mon .rttb.on{--tc:var(--acc);background:var(--tc);border-color:var(--tc);color:#fff}
+      #piloto_mon .rti.nopos .t{opacity:.7} #piloto_mon .rti.nopos input{opacity:.35;cursor:default}
       #piloto_mon .rti.act{background:color-mix(in srgb,var(--acc) 12%,var(--card));border-color:var(--acc)}
       #piloto_mon .rti .rtdot{margin-top:0;width:10px;height:10px}
       #piloto_mon .rti .l1{display:flex;align-items:baseline;gap:6px;min-width:0}
@@ -25280,29 +25281,35 @@ function rtTip(a){ return `<div class="rttip"><b>${rtEsc(a.nome)}</b><br>${rtAre
 function rtDesenhar(){
   if(!rtDados) return;
   const aps=rtDados.aparelhos||[], vis=aps.filter(rtVis), filt=rtFiltrosAtivos();
+  // Sem posição nas últimas 48 h (a posição mais velha é apagada): entram na lista e na contagem como Desligado, sem pino,
+  // com "sem posição desde" o último contato (visto_em); clicar abre o Histórico do aparelho (v622). Fora da lista com faixa de horário.
+  const semPosL=rtJanela()?[]:aps.filter(a=>rtVinc(a)&&!a.ult&&rtFiltra(a));
   // situação do sinal (caixas de seleção, várias ao mesmo tempo) e pessoas desmarcadas na lista
-  const cont={ok:0,warn:0,bad:0,off:0}; vis.forEach(a=>cont[rtSt(a)]++);
+  const cont={ok:0,warn:0,bad:0,off:0}; vis.concat(semPosL).forEach(a=>cont[rtSt(a)]++);
   const RT_DICA={ok:'até 10 min',warn:'10 a 15 min',bad:'mais de 15 min',off:'mais de 12 h'};
   $('#rtKpi').innerHTML=['ok','warn','bad','off'].map(s=>`<label class="msck" title="${RT_ROT[s]}: última posição há ${RT_DICA[s]}"><input type="checkbox" data-s="${s}" ${rtStOff.has(s)?'':'checked'}><i style="background:${RT_COR[s]}"></i><span class="nm">${RT_ROT[s]}</span><span>${cont[s]}</span></label>`).join('');
   $('#rtKpi').querySelectorAll('input').forEach(b=>b.onchange=()=>{ b.checked?rtStOff.delete(b.dataset.s):rtStOff.add(b.dataset.s); rtEnquadrou=false; rtDesenhar(); });
   const ord={bad:0,warn:1,ok:2,off:3};
-  const lst=vis.filter(a=>!rtStOff.has(rtSt(a))).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||String(a.nome).localeCompare(String(b.nome)));
+  const lst=vis.concat(semPosL).filter(a=>!rtStOff.has(rtSt(a))).sort((a,b)=>ord[rtSt(a)]-ord[rtSt(b)]||(!a.ult-!b.ult)||(!a.ult&&!b.ult?String(b.visto_em||'').localeCompare(String(a.visto_em||'')):0)||String(a.nome).localeCompare(String(b.nome)));
   // pessoa em foco (toque na lista ou no pino): só ela no mapa, com o trajeto do dia
   if(rtSel&&!lst.some(a=>a.id===rtSel&&!rtOff.has(a.id))) rtSel=null;
-  const marc=lst.filter(a=>!rtOff.has(a.id)), foco=rtSel?marc.filter(a=>a.id===rtSel):null, corT=rtTrajCores(foco||marc);
-  const semPos=aps.filter(a=>rtVinc(a)&&!a.ult&&rtFiltra(a)).length, novos=aps.filter(a=>!rtVinc(a)).length;
-  $('#rtLCount').textContent=lst.length?(marc.length<lst.length?marc.length+' de '+lst.length:lst.length):'';
+  const marc=lst.filter(a=>a.ult&&!rtOff.has(a.id)), foco=rtSel?marc.filter(a=>a.id===rtSel):null, corT=rtTrajCores(foco||marc);
+  const novos=aps.filter(a=>!rtVinc(a)).length;
+  const nPos=lst.filter(a=>a.ult).length;
+  $('#rtLCount').textContent=lst.length?(marc.length<nPos?marc.length+' de '+lst.length:lst.length):'';
   $('#rtLista').innerHTML=(foco?`<div class="rtsel"><span>Só ${rtEsc(foco[0].nome)} no mapa</span><button type="button" id="rtSelX" title="Voltar a ver todas as pessoas" aria-label="Voltar a ver todas as pessoas">✕</button></div>`:'')
     +(lst.map(a=>{ const s=rtSt(a), u=a.ult, on=!rtOff.has(a.id);
+    if(!u) return `<div class="rti nopos" data-id="${rtEsc(a.id)}" title="Sem posição nas últimas 48 h — clique para abrir o histórico do aparelho"><input type="checkbox" disabled aria-label="${rtEsc(a.nome)} sem posição para o mapa"><span class="rtdot" style="background:${RT_COR.off}"></span><div class="t">
+      <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR.off}">${a.visto_em?'sem posição desde '+rtHora(a.visto_em):'nunca mandou posição'}</em></div><small>${[rtGestTxt(a),rtAreaTxt(a)].join(' · ')}</small></div></div>`;
     // 2 linhas: caixa de seleção + nome + idade da posição + bateria · gestor · área · movimento. Detalhes completos no popup do pino.
     const bat=u.bateria!=null?`<i class="${u.bateria<=15?'low':''}">${Math.round(u.bateria)}%</i>`:'';
     const det=[rtGestTxt(a),rtAreaTxt(a),u.vel_kmh!=null&&u.vel_kmh>=3?'em deslocamento':'parada'].join(' · ');
     return `<div class="rti ${rtSel===a.id?'act':''} ${on?'':'off'}" data-id="${rtEsc(a.id)}" title="${det.replace(/"/g,'&quot;')}"><input type="checkbox" ${on?'checked':''} aria-label="Mostrar ${rtEsc(a.nome)} no mapa"><span class="rtdot" style="background:${RT_COR[s]}"></span><div class="t">
       <div class="l1"><b>${rtEsc(a.nome)}</b><em style="color:${RT_COR[s]}">${rtIdade(a)}</em>${bat}</div><small>${det}</small></div>${(a.traj||[]).length>1?`<button type="button" class="rttb ${rtTrajIds.has(a.id)?'on':''}" ${corT.has(a.id)?`style="--tc:${corT.get(a.id)}"`:''} title="${rtTrajIds.has(a.id)?'Esconder':'Mostrar'} o trajeto de hoje de ${rtEsc(a.nome)}" aria-pressed="${rtTrajIds.has(a.id)}" aria-label="Trajeto de ${rtEsc(a.nome)}">${RT_ICO_TRAJ}</button>`:''}</div>`; }).join('')
-    ||'<p class="sub">Nenhuma pessoa com aparelho vinculado e posição'+(rtStOff.size||filt?' nesses filtros':'')+'.</p>')
-    +(semPos?`<p class="sub">${semPos} pessoa(s) com aparelho vinculado ainda sem posição.</p>`:'')
+    ||'<p class="sub">Nenhuma pessoa com aparelho vinculado'+(rtStOff.size||filt?' nesses filtros':'')+'.</p>')
     +(novos?`<div class="banner" style="background:var(--warn-bg);color:var(--warn);cursor:pointer" id="rtNovosAv">${novos} aparelho(s) enviando posição sem pessoa vinculada — vincular em Gerenciar</div>`:'');
-  $('#rtLista').querySelectorAll('.rti').forEach(el=>{ const id=el.dataset.id, ck=el.querySelector('input');
+  $('#rtLista').querySelectorAll('.rti.nopos').forEach(el=>el.onclick=()=>{ rpApSel=el.dataset.id; irPara('piloto_hist'); });
+  $('#rtLista').querySelectorAll('.rti:not(.nopos)').forEach(el=>{ const id=el.dataset.id, ck=el.querySelector('input');
     ck.onclick=ev=>ev.stopPropagation();
     const tb=el.querySelector('.rttb'); if(tb) tb.onclick=ev=>{ ev.stopPropagation(); if(rtTrajIds.has(id)) rtTrajIds.delete(id); else { rtTrajIds.add(id); rtOff.delete(id); rtSel=null; rtEnquadrarTraj=true; } rtDesenhar(); };
     ck.onchange=()=>{ ck.checked?rtOff.delete(id):rtOff.add(id); if(!ck.checked&&rtSel===id) rtSel=null; rtDesenhar(); };
