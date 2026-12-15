@@ -10552,7 +10552,7 @@ function ocRegistrar(){
 
 // ---------- MÓDULO PESQUISA COM RASTREADOR (🚧 Em desenvolvimento, gate dev_acesso) ----------
 // Tela própria, separada da Pesquisa de trechos retos. "Iniciar trajeto" abre um trajeto no servidor (pesquisa_rota);
-// enquanto ele está aberto o rastreador (app AcquaHub Rastreio vinculado à pessoa) manda posição a cada 10 s e o
+// enquanto ele está aberto o rastreador (app AcquaHub Suporte vinculado à pessoa) manda posição a cada 2 s (app 1.6+; 10 s no 1.3–1.5) e o
 // "Finalizar" gera os trechos em pesquisa_trecho, que consomem a programação como o traçado manual (MODULOS §4.3.10).
 let prtMap=null, prtProgL=null, prtHojeL=null, prtRotaL=null, prtYou=null;
 let prtRastr=null, prtRota=null, prtPts=[], prtHoje=null, prtTemProg=true, prtCarregou=false;
@@ -10673,12 +10673,13 @@ function prtSync(){
   if(!prtCarregou){ ap.className='banner warn'; ap.textContent=navigator.onLine?'Verificando o rastreador…':'Sem internet: não dá para conferir o rastreador agora'; }
   else if(!prtRastr){ ap.className='banner bad'; ap.textContent='📱 Seu celular não tem o rastreador AcquaHub vinculado — peça ao gestor (Piloto › Gerenciar).'; }
   else {
-    const v=String(prtRastr.app_versao||''), velho=!(parseFloat(v)>=1.3);
+    // app 1.6+ = pulso de 2 s no trajeto; 1.3–1.5 = 10 s; mais antigo = o tempo normal do aparelho
+    const v=String(prtRastr.app_versao||''), fv=parseFloat(v), velho=!(fv>=1.6), pulsoT=fv>=1.3?'10 s':rtIntTxt(prtRastr.intervalo_normal);
     const visto=prtRastr.visto_em?Math.round((Date.now()-new Date(prtRastr.visto_em))/60000):null;
     ap.className='banner '+((velho||(visto!=null&&visto>15))?'warn':'ok');
     ap.innerHTML='📱 Rastreador '+rtEsc(prtRastr.aparelho)+' · app '+rtEsc(v)
       +(visto!=null?' · '+(visto<1?'visto agora':'visto há '+(visto<60?visto+' min':Math.round(visto/60)+' h')):'')
-      +(velho?'<br>App desatualizado: o trajeto sai com pulso de '+rtIntTxt(prtRastr.intervalo_normal)+' em vez de 10 s.':'')
+      +(velho?'<br>App desatualizado: o trajeto sai com pulso de '+pulsoT+' em vez de 2 s.':'')
       +(visto!=null&&visto>15?'<br>O rastreador não manda posição há um tempo — confira internet e localização do celular.':'');
   }
   ini.disabled=!prtRastr||!!prtRota||!prtTemProg;
@@ -10708,7 +10709,7 @@ async function prtIniciar(){
     if(error) throw error;
     prtRota={id:data.id,inicio:data.inicio};
     prtPts=g?[[g.lat,g.lon,Math.floor(Date.now()/1000)]]:[];
-    toast(data.ja_aberto?'Você já tinha um trajeto em andamento — continuando':'▶ Trajeto iniciado · rastreador a cada 10 s');
+    toast(data.ja_aberto?'Você já tinha um trajeto em andamento — continuando':'▶ Trajeto iniciado · rastreador a cada '+(parseFloat(prtRastr&&prtRastr.app_versao)>=1.6?'2 s':'10 s'));
   }catch(e){
     if(String(e&&e.message||e).indexOf('sem_rastreador')>=0){ prtRastr=null; toast('Seu celular não tem o rastreador vinculado'); }
     else toast('Não deu para iniciar: '+(e&&e.message||e));
@@ -25778,7 +25779,7 @@ const RP_EV={
   chip_ausente:['📵','Chip ausente','rede','bad'], chip_inserido:['📱','Chip reconhecido','rede','ok'],
   gps_sem_sinal:['🛰️','GPS sem sinal','sinal','warn'], gps_sinal_voltou:['🛰️','GPS voltou','sinal','ok'],
   intervalo_alterado:['⏱️','Tempo entre pulsos alterado','gestao',''], aparelho_apagado:['🗑️','Aparelho apagado do AcquaHub','gestao','bad'],
-  pesquisa_iniciada:['🎧','Pesquisa de vazamento: trajeto iniciado (pulso de 10 s)','gestao','ok'], pesquisa_finalizada:['🎧','Pesquisa de vazamento: trajeto finalizado','gestao','']
+  pesquisa_iniciada:['🎧','Pesquisa de vazamento: trajeto iniciado (pulso curto)','gestao','ok'], pesquisa_finalizada:['🎧','Pesquisa de vazamento: trajeto finalizado','gestao','']
 };
 const rpDia=ts=>new Date(ts).toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 const rpHm=ts=>new Date(ts).toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'});
