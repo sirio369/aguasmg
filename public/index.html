@@ -813,6 +813,9 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       .sppop{font-size:13px;line-height:1.45;min-width:230px;max-width:320px} .sppop .h{display:flex;align-items:center;gap:6px;margin-bottom:3px} .sppop .h i{width:10px;height:10px;border-radius:50%;flex:none}
       .sppop small{display:block;color:#5b6472;font-size:12px}
       .rtmon .spgr{font-size:11.5px;font-weight:600;color:#5b6472;margin:8px 0 2px} .rtmon .spgr:first-child{margin-top:0}
+      .rtmon #spCam .spgr{font-weight:500;font-size:11px;color:#7a8290;margin:6px 0 1px 2px;text-transform:none}
+      .rtmon select.spcons{width:100%;padding:6px 10px} .rtmon .spfp{display:flex;flex-direction:column;gap:6px;margin:0 0 6px} .rtmon .spfp select{padding:6px 10px;width:100%}
+      .rtmon .spmos{display:flex;align-items:center;gap:5px;white-space:nowrap;margin-left:auto;font-size:12px;font-weight:400;text-transform:none;letter-spacing:0;color:#5b6472;cursor:pointer}
       .spvrp{width:14px;height:14px;transform:rotate(45deg);border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
       .rttip{font-size:12.5px;line-height:1.4} .rttip b{font-size:13.5px}
       @media(min-width:1000px){
@@ -992,13 +995,15 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <aside class="rtside">
         <div class="msfil rtfil">
           <div class="rtbq"><input type="search" id="spBusca" placeholder="Buscar OS, endereço, serviço, pessoa…" autocomplete="off"/><button class="rtlimpa" id="spLimpa" type="button" title="Limpar filtros" aria-label="Limpar filtros"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/><path d="M3 3l18 18"/></svg></button></div>
-          <div class="msbox rtfbox"><div class="mshd">Filtros</div>
-            <select id="spCons" aria-label="Consórcio"><option value="">Todos os consórcios</option><option value="ZA1004">ZA1004 · Contagem</option><option value="ZA0200">ZA0200 · Betim</option></select>
+          <select id="spCons" class="spcons" aria-label="Consórcio"><option value="">Todos os consórcios</option><option value="ZA1004">ZA1004 · Contagem</option><option value="ZA0200">ZA0200 · Betim</option></select>
+          <div class="msbox"><div class="mshd">Serviços</div>
             <div class="spgr">Situação no SIGOS</div><div class="rtkg" id="spSt"></div>
+            <div class="spgr">Categoria</div><div id="spCam"></div>
           </div>
-          <div class="msbox"><div class="mshd">No mapa</div><div id="spCam"></div></div>
         </div>
-        <div class="msbox rtpes"><div class="mshd rtph"><span>Pessoas <b id="spPN"></b></span></div><div class="rtl" id="spPes"><p class="sub">Carregando…</p></div></div>
+        <div class="msbox rtpes"><div class="mshd rtph"><span>Pessoas <b id="spPN"></b></span><label class="spmos"><input type="checkbox" id="spPesOn" checked>Mostrar no mapa</label></div>
+          <div class="rtfbox spfp"><select id="spGest" aria-label="Gestor"><option value="">Todos os gestores</option></select><select id="spArea" aria-label="Área"><option value="">Todas as áreas</option></select></div>
+          <div class="rtl" id="spPes"><p class="sub">Carregando…</p></div></div>
       </aside>
       <div class="rtmapw">
         <div id="spMap"></div>
@@ -25430,7 +25435,9 @@ function spTrajTog(id){ if(sp.traj.has(id)) sp.traj.delete(id); else { sp.traj.a
 const SP_COR={sigos:'#e65100',pesq:'#7b1fa2',vrp:'#00838f',proj:'#6d4c41'};
 const SP_ROT={sigos:'SIGOS',pesq:'Pesquisa programada',vrp:'VRP programada',proj:'Projeto programado'};
 const SP_ST={PR:'Programada',RE:'Recebida',PE:'Pendente',AV:'Agendamento vencido'};
-const spF0=()=>({q:'',cons:'',cam:new Set(['sigos','pesq','vrp','proj','pes']),st:new Set(['PR']),famOff:new Set()});
+const spF0=()=>({q:'',cons:'',ges:'',area:'',cam:new Set(['sigos','pesq','vrp','proj','pes']),st:new Set(['PR']),famOff:new Set()});
+// filtro das pessoas: gestor (1º ou 2º aprovador) e área (= apropriação, como no Monitoramento)
+const spPesOk=a=>{ const F=sp.f; if(F.cons&&a.za!==F.cons) return false; if(F.ges&&(F.ges==='__sem'?(a.gestor_id||a.gestor2_id):(a.gestor_id!==F.ges&&a.gestor2_id!==F.ges))) return false; if(F.area&&a.apropriacao!==F.area) return false; return true; };
 const spCorSv=sv=>sv.t==='sigos'?OA_FAM_COR(sv.d.fam):SP_COR[sv.t];
 const spDM=d=>d?String(d).slice(8,10)+'/'+String(d).slice(5,7):'—';
 const spNorm=t=>String(t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
@@ -25442,7 +25449,10 @@ async function spInit(){
   const F=sp.f; $('#spBusca').value=F.q; $('#spCons').value=F.cons;
   let bt=null; $('#spBusca').oninput=e=>{ clearTimeout(bt); bt=setTimeout(()=>{ F.q=e.target.value; sp.fit=false; spDesenhar(); },250); };
   $('#spCons').onchange=e=>{ F.cons=e.target.value; sp.fit=false; spDesenhar(); };
-  $('#spLimpa').onclick=()=>{ sp.f=spF0(); sp.traj.clear(); $('#spBusca').value=''; $('#spCons').value=''; sp.fit=false; spDesenhar(); };
+  $('#spGest').onchange=e=>{ F.ges=e.target.value; sp.fit=false; spDesenhar(); };
+  $('#spArea').onchange=e=>{ F.area=e.target.value; sp.fit=false; spDesenhar(); };
+  $('#spPesOn').onchange=e=>{ e.target.checked?F.cam.add('pes'):F.cam.delete('pes'); spDesenhar(); };
+  $('#spLimpa').onclick=()=>{ sp.f=spF0(); sp.traj.clear(); $('#spBusca').value=''; $('#spCons').value=''; $('#spGest').value=''; $('#spArea').value=''; $('#spPesOn').checked=true; sp.fit=false; spDesenhar(); };
   $('#spFit').onclick=()=>{ sp.fit=false; spDesenhar(); };
   if(typeof L!=='undefined' && !sp.map){
     sp.map=L.map('spMap',{preferCanvas:true,maxZoom:20}).setView([-19.94,-44.12],12);
@@ -25491,14 +25501,20 @@ function spDesenhar(){
   const fams=[...new Set(sig.map(sv=>sv.d.fam||'Sem cadastro'))].sort((a,b)=>(a==='Sem cadastro')-(b==='Sem cadastro')||a.localeCompare(b));
   const kmP=all.filter(sv=>sv.t==='pesq'&&spConsOk(sv)).reduce((a,sv)=>a+(+sv.d.km||0),0);
   const ck=(k,lab,cor,cnt)=>`<label class="msck"><input type="checkbox" data-cam="${k}" ${F.cam.has(k)?'checked':''}><i style="background:${cor}"></i><span class="nm">${lab}</span><span>${cnt}</span></label>`;
-  const pesV=(sp.pes||[]).filter(a=>(!F.cons||a.za===F.cons)&&spPosJ(a));
+  // opções de gestor/área a partir de quem tem posição na janela
+  const pj=(sp.pes||[]).filter(spPosJ), fill=(id,todos,pares,cur)=>{ $(id).innerHTML=`<option value="">${todos}</option>`+pares.map(([v,t])=>`<option value="${rtEsc(v)}" ${v===cur?'selected':''}>${rtEsc(t)}</option>`).join(''); };
+  const gm=new Map(), am=new Map(); pj.forEach(a=>{ if(a.gestor_id) gm.set(a.gestor_id,a.gestor||'?'); if(a.gestor2_id) gm.set(a.gestor2_id,a.gestor2||'?'); if(a.apropriacao&&!am.has(a.apropriacao)) am.set(a.apropriacao,(a.area?a.area+' · ':'')+a.apropriacao); });
+  if(F.ges&&F.ges!=='__sem'&&!gm.has(F.ges)) F.ges=''; if(F.area&&!am.has(F.area)) F.area='';
+  fill('#spGest','Todos os gestores',[...gm].sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).concat(pj.some(a=>!a.gestor_id&&!a.gestor2_id)?[['__sem','(sem gestor)']]:[]),F.ges);
+  fill('#spArea','Todas as áreas',[...am].sort((a,b)=>a[1].localeCompare(b[1])),F.area);
+  $('#spPesOn').checked=F.cam.has('pes');
+  const pesV=pj.filter(spPesOk);
   $('#spSt').innerHTML=Object.keys(SP_ST).map(st=>`<label class="msck"><input type="checkbox" data-st="${st}" ${F.st.has(st)?'checked':''}><span class="nm">${SP_ST[st]}</span><span>${sig.filter(sv=>sv.st===st).length}</span></label>`).join('');
   $('#spCam').innerHTML=`<div class="spgr">SIGOS</div>`
     +(fams.map(f=>`<label class="msck"><input type="checkbox" data-fam="${rtEsc(f)}" ${F.cam.has('sigos')&&!F.famOff.has(f)?'checked':''}><i style="background:${OA_FAM_COR(f)}"></i><span class="nm">${rtEsc(f)}</span><span>${sigSt.filter(sv=>sv.d.fam===f).length}</span></label>`).join('')||'<p class="sub">Nenhuma OS aberta.</p>')
     +`<div class="spgr">AcquaHub</div>`
     +ck('pesq','Pesquisa programada',SP_COR.pesq,kmP?kmP.toLocaleString('pt-BR',{maximumFractionDigits:1})+' km':0)
-    +ck('vrp','VRPs programadas',SP_COR.vrp,n('vrp'))+ck('proj','Projetos programados',SP_COR.proj,n('proj'))
-    +`<div class="spgr">Equipes</div>`+ck('pes','Pessoas (posição atual)','#15181d',pesV.length);
+    +ck('vrp','VRPs programadas',SP_COR.vrp,n('vrp'))+ck('proj','Projetos programados',SP_COR.proj,n('proj'));
   $('#spCam').querySelectorAll('input[data-cam]').forEach(b=>b.onchange=()=>{ b.checked?F.cam.add(b.dataset.cam):F.cam.delete(b.dataset.cam); sp.fit=false; spDesenhar(); });
   $('#spCam').querySelectorAll('input[data-fam]').forEach(b=>b.onchange=()=>{ F.cam.add('sigos'); b.checked?F.famOff.delete(b.dataset.fam):F.famOff.add(b.dataset.fam); sp.fit=false; spDesenhar(); });
   $('#spSt').querySelectorAll('input[data-st]').forEach(b=>b.onchange=()=>{ b.checked?F.st.add(b.dataset.st):F.st.delete(b.dataset.st); sp.fit=false; spDesenhar(); });
