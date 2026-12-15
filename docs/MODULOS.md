@@ -3100,7 +3100,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     marcador/traçado = status (a paleta por gid saiu). **Início/fim dos trechos (2026-11-25, sw v460):** cada rede HDD/VCA
     ganha um círculo verde **"I"** no 1º vértice e um quadrado vermelho **"F"** no último (`pjPontaIcon`), ~11 px p/ dentro
     da linha (`pjPontaPos`) p/ que, onde dois trechos se encontram, o F de um e o I do outro fiquem lado a lado; só
-    aparecem com zoom ≥ 14 (`PJ_PONTA_ZOOM`, camada `pjMaps[ctx].ends`, `pjPontasZoom` no `zoomend`); passar o mouse no
+    aparecem com zoom ≥ 16 — de 16 a 17 só um ponto pequeno (8 px, sem letra), a partir de 18 com a letra I/F (14 px); antes (até v624) era zoom ≥ 14 com 16 px e as pontas escondiam os trechos (`PJ_PONTA_ZOOM`/`PJ_PONTA_ZOOM_G`, ícone trocado no zoom, camada `pjMaps[ctx].ends`, `pjPontasZoom` no `zoomend`); passar o mouse no
     trecho ou numa ponta engrossa o trecho inteiro; legenda "Início/Fim do trecho" sob o mapa. **Popup + seleção (2026-11-25, sw v462):** tocar num trecho
     (ou numa ponta I/F) ou num ponto não abre mais a intervenção direto: abre um popup (`pjMapSel`) com tipo, local, status,
     barra de **% executado** e tabela: **código da folha** (`codigo_do_documento`), **ID** (`id` da intervenção, ex.

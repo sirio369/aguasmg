@@ -4219,17 +4219,18 @@ const pjOk=(iv,ctx)=>(ctx==='sup'||pjPipeStatus(iv)!=='configuracao')&&pjBusca(i
 function pjSetView(v,ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx]; pjView=v; const s=$('#'+E.seg); if(s)s.querySelectorAll('button').forEach(b=>b.classList.toggle('sel',b.dataset.v===v)); const mw=$('#'+E.mapWrap); if(mw)mw.hidden=v!=='mapa'; const l=$('#'+E.lista); if(l)l.hidden=v!=='lista'; if(v==='mapa'){ const M=pjMaps[ctx]; if(M) setTimeout(()=>{ try{M.map.invalidateSize();}catch(e){} },60); } }
 function pjRefresh(ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx]; pjRenderMap(ctx); pjRenderList(ctx); const n=PJ_IVS.filter(iv=>pjOk(iv,ctx)).length; const c=$('#'+E.count); if(c){ const q=pjFq.trim(), fora=q&&!n?PJ_IVS.filter(iv=>(ctx==='sup'||pjPipeStatus(iv)!=='configuracao')&&pjBusca(iv)).length:0;
     c.textContent=(q&&!n?'Nenhuma intervenção com “'+q+'”'+(fora?' nos filtros atuais · '+fora+' fora deles':''):n+' intervenç'+(n!=1?'ões':'ão')); } }
-// marcadores de início/fim dos trechos lineares (HDD/VCA): só aparecem de perto (zoom ≥ 14) p/ não poluir a visão geral
-const PJ_PONTA_ZOOM=14;
-function pjPontaIcon(t){ const ini=t==='I';
-  return L.divIcon({className:'pjponta',iconSize:[16,16],iconAnchor:[8,8],
-    html:`<b style="display:flex;align-items:center;justify-content:center;width:16px;height:16px;box-sizing:border-box;border:2px solid #fff;border-radius:${ini?'50%':'3px'};background:${ini?'#1a7f4b':'#c62828'};color:#fff;font:700 9px/1 system-ui,sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.35)">${t}</b>`}); }
+// marcadores de início/fim dos trechos lineares (HDD/VCA): só aparecem de perto p/ não esconder os trechos na visão geral
+// (15/12/2026: antes zoom ≥ 14 com 16 px e cobriam as linhas). Zoom 16–17 = ponto pequeno (8 px, sem letra); ≥ 18 = 14 px com I/F.
+const PJ_PONTA_ZOOM=16, PJ_PONTA_ZOOM_G=18;
+function pjPontaIcon(t,peq){ const ini=t==='I', z=peq?8:14;
+  return L.divIcon({className:'pjponta',iconSize:[z,z],iconAnchor:[z/2,z/2],
+    html:`<b style="display:flex;align-items:center;justify-content:center;width:${z}px;height:${z}px;box-sizing:border-box;border:${peq?1.5:2}px solid #fff;border-radius:${ini?'50%':'2px'};background:${ini?'#1a7f4b':'#c62828'};color:#fff;font:700 8px/1 system-ui,sans-serif;box-shadow:0 0 0 1px rgba(0,0,0,.35)">${peq?'':t}</b>`}); }
 // posição da ponta ~11 px p/ dentro da linha: onde dois trechos se encontram, o "F" de um e o "I" do outro ficam lado a lado
-function pjPontaPos(map,lls,ini){ const pts=(ini?lls:lls.slice().reverse()).map(ll=>map.latLngToLayerPoint(ll)); let falta=11;
+function pjPontaPos(map,lls,ini){ const pts=(ini?lls:lls.slice().reverse()).map(ll=>map.latLngToLayerPoint(ll)); let falta=map.getZoom()>=PJ_PONTA_ZOOM_G?9:6;
   for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], d=a.distanceTo(b); if(d>=falta) return map.layerPointToLatLng(a.add(b.subtract(a).multiplyBy(falta/d))); falta-=d; }
   return L.latLng(ini?lls[0]:lls[lls.length-1]); }   // trecho mais curto que a folga: fica na própria ponta
-function pjPontasZoom(M){ const on=M.map.getZoom()>=PJ_PONTA_ZOOM; if(on&&!M.map.hasLayer(M.ends)) M.ends.addTo(M.map); else if(!on&&M.map.hasLayer(M.ends)) M.map.removeLayer(M.ends);
-  if(on) M.ends.eachLayer(m=>{ if(m._pjLls) m.setLatLng(pjPontaPos(M.map,m._pjLls,m._pjIni)); }); }
+function pjPontasZoom(M){ const z=M.map.getZoom(), on=z>=PJ_PONTA_ZOOM, peq=z<PJ_PONTA_ZOOM_G; if(on&&!M.map.hasLayer(M.ends)) M.ends.addTo(M.map); else if(!on&&M.map.hasLayer(M.ends)) M.map.removeLayer(M.ends);
+  if(on) M.ends.eachLayer(m=>{ if(!m._pjLls) return; if(m._pjPeq!==peq){ m._pjPeq=peq; m.setIcon(pjPontaIcon(m._pjIni?'I':'F',peq)); } m.setLatLng(pjPontaPos(M.map,m._pjLls,m._pjIni)); }); }
 // popup do mapa de intervenções: resumo + 🧭 Navegar (Google Maps) + Abrir trecho; o selecionado ganha destaque (halo) até fechar
 function pjMapSel(M,iv,E,ll,dest,real){ const map=M.map; pjMapDesel(M);
   const st=PJ_PST[pjPipeStatus(iv)]||PJ_PST.configuracao, t=PJ_TIPOS[iv.tipo]||{n:iv.tipo}, esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
@@ -4310,7 +4311,7 @@ function pjRenderMap(ctx){ ctx=ctx||'campo'; const E=PJ_CTX[ctx];
       const mi=L.marker(ini,{icon:pjPontaIcon('I'),keyboard:false,zIndexOffset:500}).bindTooltip('Início · '+cod).on('click',sel).addTo(ends);
       const mf=L.marker(fim,{icon:pjPontaIcon('F'),keyboard:false,zIndexOffset:400}).bindTooltip('Fim · '+cod).on('click',sel).addTo(ends);
       const on=()=>{ pl.setStyle({weight:9,opacity:1}); pl.bringToFront(); }, off=()=>pl.setStyle(M.selId===iv.id?{weight:8,opacity:1}:{weight:5,opacity:.95});
-      [pl,mi,mf].forEach(o=>o.on('mouseover',on).on('mouseout',off)); mi._pjLls=mf._pjLls=iv.lls; mi._pjIni=true; }
+      [pl,mi,mf].forEach(o=>o.on('mouseover',on).on('mouseout',off)); mi._pjLls=mf._pjLls=iv.lls; mi._pjIni=true; mf._pjIni=false; }
   });
   pjPontasZoom(M);
   setTimeout(()=>{ try{ map.invalidateSize(); if(bounds.length) map.fitBounds(bounds,{padding:[28,28],maxZoom:16}); }catch(e){} },80);
