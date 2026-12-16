@@ -70,6 +70,14 @@
 ## 1. Fundações compartilhadas (todo módulo depende disso)
 
 ### Navegação — `// navegação` (~L751)
+
+**Tela inicial (2026-12-16, sw v632):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** (… VRPs, Gestão de Pavimento,
+Segurança do Trabalho, **Cadastro técnico**) · **Suporte** na ordem Auxiliar de Programação › QSMS › Almoxarifado › Frota › RH
+(› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+**Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
+Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
+`ME.qsms` **ou** `ME.qsms_campo`, e quem só tem o campo vê só a categoria Formulários (`#qsGestao` escondido). Terceiro: o
+Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte sobra só o Almoxarifado (`terceiro-almox`).
 - `const SCREENS=[...]` lista os `id` de cada `<main>`. **Adicionou tela nova? Inclua o id aqui**,
   senão `irPara` não a exibe/esconde.
 - `irPara(id)` esconde todas as telas menos `id`, marca o nav e chama o `init` do módulo
@@ -2782,9 +2790,9 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
 
 ## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
 
-- **Indicadores (2026-10-27):** card **📊 Indicadores** no bloco 🏗️ Campo do hub (`pjHub`, `#pjIndicadores`) abre o painel
-  externo `https://indicadores-aguas-mg-v2.vercel.app/#resumo` em **nova aba** (`window.open`, `noopener`). Visível a quem
-  acessa Projetos (sem gate próprio).
+- **Hub (2026-12-16, sw v632):** o bloco Obras ficou com Intervenções, Cronograma, Ramais, Pendências e Resumo de execução;
+  os cards **Plano de ataque** e **Indicadores** (painel externo) saíram do hub, e os subtítulos (`.pjhint`) abaixo de Obras,
+  Engenharia e Qualidade foram removidos. As telas `projeto_plano`/`projeto_plano_v` continuam no app, sem entrada pelo hub.
 
 Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes VCA/HDD, **válvulas**).
 
@@ -3686,7 +3694,7 @@ admissão/desligamento voltam a ser pela planilha de usuários (`Usuarios_AcquaH
 > Dias já validados (`fisc_dia`) e RDOs fechados guardam o texto antigo. ⚠️ O `cd_no_agua` já começa com "VRP": não
 > prefixe "VRP " de novo (use `fisc_vrp()` no banco; no front, teste `/^\s*VRP/i`).
 
-> **Reorg 2026-10:** o card da home virou **"VRPs – Campo"** e o hub `vrpman` (`vmHub`) ficou **só com 🏗️ Campo**
+> **Reorg 2026-10:** o card da home virou **"VRPs – Campo"** (renomeado só **"VRPs"** em 2026-12-16, sw v632) e o hub `vrpman` (`vmHub`) ficou **só com 🏗️ Campo**
 > (Minhas OS / Visita primária). As 3 telas de **gestão — `vrpman_serv` (Gestão de serviços), `vrpman_fichas`
 > (Ficha cadastral), `vrpman_prev` (Cronograma preventivo)** — **migraram para o Auxiliar de Programação ›
 > categoria "Gestão de VRPs"** (renderizadas por `apInit()`, gate `ME.vrp_gestao`, ⚙️ `vrpman_cfg` admin). As
@@ -5989,7 +5997,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Campo no topo de `projeto_campo` e `projeto_sup` (`pjBusca`, estado `pjFq` comum às duas): folha, ID, nome, DMC, tipo, responsável, consórcio, ruas/bairro e OS SIGOS. Ignora acento, maiúscula e separador; várias palavras = todas. Soma com os outros filtros, no mapa e na lista; os chips de prazo e o texto descritivo do topo saíram (o prazo segue nos chips de ator de cada intervenção e em Pendências); Enter com 1 resultado abre a intervenção.
 - A OS vem em `app_proj_pipeline_resumo` (`os`); sem a migração a busca só não acha pela OS.
 
-### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`)
+### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`) — sem card no hub desde a v632
 
 - `projeto_plano` (Projetos › Obras, prefixo `plt`) é um menu com dois botões, **Tarefas** e **Cronograma** (v523); os dois abrem `projeto_plano_v` (`pltAbre(tab)`), que guarda o filtro de responsável de cada um (Tarefas no meu nome, Cronograma com todos). Tarefas com rede, responsável e data prevista; não altera etapas nem o % das intervenções.
 - **Tarefas**: abre no nome de quem entrou (`plano_equipe.uid`), por dia (atrasadas, não realizadas, hoje, próximas, sem data). Cada cartão traz mapa com o ponto e o traçado das redes (`pltMapa`), 🧭 Navegar, Realizado e Não realizado (motivo e data sugerida). Os mapas são criados só perto da tela (IntersectionObserver) e destruídos depois; tela cheia usa `pjMapCheio` em `pjMaps.plano`. Toque no mapa expande.
