@@ -3059,6 +3059,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     filtro de medição (`pjRsMedDnSel`, DNs de todas as intervenções do módulo). Usa o mesmo `pjRsMedDn` do clique no "Medido por DN"
     (os dois ficam sincronizados, `pjRsMedDnSync`) e agora vale para a tela inteira: barra, chips de situação, tabela, Por medição,
     Medido por DN e Excel.
+  - **Medida não reabre o cadeado (2026-12-16, sw v639, `docs/migracao_proj_lock_medicao.sql`):** trigger `trg_lock_medicao` em
+    `intervencao_estado` recusa `locked` true→false quando a intervenção tem nº de medição (cobre `app_proj_liberar` e `app_proj_estado_set`);
+    na configuração o botão "Reabrir configuração" some e aparece "Na Medição N — o cadeado não pode ser reaberto" (`pjMedNumDe`). Para
+    reabrir, tirar antes o nº da medição. Motivo: o Resumo › Medição esconde as em configuração — a BET-02-SUB-01 (206 m) reaberta em 14/12
+    sumiu do total de Betim (6.925,80 → 6.719,80) com a metragem congelada intacta no banco.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
