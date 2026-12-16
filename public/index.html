@@ -5910,7 +5910,9 @@ function pjRsRender(){
 const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendência','#d97706'],['ok','Liberada sem pendência','#16a34a'],['mpend','Medida com pendência','#7c3aed'],['medida','Medida sem pendência','#0e639c']];   // medida separada por pendência (2026-12-11)
 let pjRsMedSit=[],   // situações marcadas nos chips (seleção múltipla, 2026-12-11; vazio = todas)
     pjRsMedOrd={k:'iv',d:1},   // ordenação da tabela (clique no título: 1º clique = maior→menor, 2º inverte)
-    pjRsMedDif=false;   // só as que mudaram depois da medição fechada (2026-12-14)
+    pjRsMedDif=false,   // só as que mudaram depois da medição fechada (2026-12-14)
+    pjRsMedDn=null;   // DN clicado no "Medido por DN" (null = todos; 0 = não informado; 2026-12-16)
+const pjDnN=iv=>+iv.dn>0?+iv.dn:0;
 // medido por DN (2026-12-16): agrupa as intervenções medidas por iv.dn — redes somam a metragem medida (congelada) por HDD/VCA,
 // pontuais (VRP/macro/registro) contam unidades; DN crescente, "não informado" (dn 0) no fim
 const pjMedPorDn=a=>{ const g={}; a.forEach(iv=>{ const d=+iv.dn>0?+iv.dn:0, x=g[d]=g[d]||{dn:d,n:0,hdd:0,vca:0,pont:0}; x.n++;
@@ -5933,13 +5935,13 @@ function pjRsMedRender(out){
   const chMud=mud.length?`<button type="button" id="pjRsMedDif" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid var(--bad);background:${pjRsMedDif?'var(--bad-bg)':'transparent'};box-shadow:${pjRsMedDif?'0 0 0 1px var(--bad)':'none'};color:var(--bad)" title="Redes medidas cuja metragem de hoje é diferente da medida"><i style="width:10px;height:10px;border-radius:2px;background:var(--bad)"></i><span>Mudou após a medição</span><b>${mud.length}</b><span style="font-weight:600">${sg(mudD)}</span></button>`:'';
   const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=k?pjRsMedSit.includes(k):!pjRsMedSit.length;
      return `<button type="button" data-msit="${k}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid ${sel?c:'var(--line)'};background:${sel?'var(--card)':'transparent'};box-shadow:${sel?'0 0 0 1px '+c:'none'}">${k?`<i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>`:''}<span>${n}</span><b>${a.length}</b></button>`; }).join('')}${chMud}</div>`;
-  const lst=todas.filter(iv=>tem(pjMedSit4(iv))&&(!pjRsMedDif||pjMedMudou(iv)));
+  const lst=todas.filter(iv=>tem(pjMedSit4(iv))&&(!pjRsMedDif||pjMedMudou(iv))&&(pjRsMedDn==null||pjDnN(iv)===pjRsMedDn));
   // ordem pela coluna Intervenção (2026-12-11): nome natural ("AL_15" = "AL 15"; AL 13 antes de AL 15; F02 antes de F10), depois ID/código
   const ivK=iv=>String(iv.local||'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim(), nat=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
   // ordenação por qualquer coluna (2026-12-11): vazio sempre no fim; empate = ordem da coluna Intervenção
   const pIv=(a,b)=>nat(ivK(a),ivK(b))||nat(a.ref,b.ref)||nat(a.cod,b.cod), M4=iv=>pjMedMetr4(iv)||{};
   const SITN={nao:0,pend:1,ok:2,mpend:3,medida:4};
-  const KEY={iv:null,sit:iv=>SITN[pjMedSit4(iv)],os:iv=>String((iv.pipe||{}).os||'').split(/[,;\s]+/).filter(Boolean)[0]||null,
+  const KEY={iv:null,sit:iv=>SITN[pjMedSit4(iv)],dn:iv=>pjDnN(iv)||null,os:iv=>String((iv.pipe||{}).os||'').split(/[,;\s]+/).filter(Boolean)[0]||null,
     pend:iv=>{ const m=pjMedDe(iv)||{}; return m.pend?(m.pend_obs||'(não descrita)'):null; },
     lib:iv=>{ const m=pjMedDe(iv)||{}; return m.liberado?m.data:null; },med:iv=>(pjMedDe(iv)||{}).medicao||null,
     proj:iv=>M4(iv).proj,pux:iv=>M4(iv).pux,ab:iv=>M4(iv).ab,fin:iv=>M4(iv).fin,dif:iv=>{ const x=pjMedMudou(iv); return x?x.dif:null; }};
@@ -5959,6 +5961,7 @@ function pjRsMedRender(out){
     const X=pjMedMudou(iv);
     return `<tr data-rsiv="${iv.id}"${X?' style="background:var(--bad-bg)"':''}><td><b>${iv.local}</b><div class="pjmono">${iv.cod}${iv.ref&&iv.ref!==iv.cod?' · '+iv.ref:''}</div><div class="tp">${t.n}${iv.cons?' · '+iv.cons:''}</div></td>
       <td>${sitTag(k)}</td>
+      <td class="c">${pjDnN(iv)?'DN '+pjDnN(iv):`<span style="color:var(--warn);white-space:nowrap">Não informado</span>${pjPodeEng()||pjPodeObras()?`<input class="pjrsorig" data-mdn="${iv.id}" type="number" inputmode="numeric" min="15" max="2000" placeholder="Informar DN" style="width:96px">`:''}`}</td>
       <td>${osDe(iv).map(o=>`<div class="pjmono">${pjEsc(o)}</div><div>${sgxS(o).replace('class="sgx"','class="sgx" style="margin-left:0"')}</div>`).join('')||'<span style="color:var(--mut)">—</span>'}</td>
       <td>${m.pend?(m.pend_obs?pjEsc(m.pend_obs):'<span style="color:var(--mut)">não descrita</span>'):'—'}</td>
       <td class="c">${m.liberado?pjDMA(m.data):'—'}</td><td class="c">${m.medicao?pjMedTxt(m.medicao):'—'}</td>
@@ -5972,11 +5975,12 @@ function pjRsMedRender(out){
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td><td class="c">${fm(h+v+d)} m</td><td class="c">${n?`<b style="color:var(--bad)">${sg(d)}</b><div class="tp">${n} rede${n>1?'s':''}</div>`:'<span style="color:var(--mut)">—</span>'}</td></tr>`; }).join('');
   // por DN (2026-12-16): quantidade medida (metragem medida das redes; pontuais em unidades) por diâmetro, das medidas filtradas
   const dnL=pjMedPorDn(medidas);
-  const porDn=dnL.map(g=>`<tr><td><b>${g.dn?'DN '+g.dn:'Não informado'}</b></td><td class="c">${g.n}</td><td class="c">${fm(g.hdd)} m</td><td class="c">${fm(g.vca)} m</td><td class="c"><b>${fm(g.hdd+g.vca)} m</b></td><td class="c">${g.pont||'—'}</td></tr>`).join('');
+  if(pjRsMedDn!=null&&!dnL.some(g=>g.dn===pjRsMedDn)&&!lst.length) pjRsMedDn=null;
+  const porDn=dnL.map(g=>`<tr data-mdnf="${g.dn}" style="cursor:pointer${pjRsMedDn===g.dn?';background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 3px 0 0 var(--acc)':''}" title="Ver as intervenções"><td><b${g.dn?'':' style="color:var(--warn)"'}>${g.dn?'DN '+g.dn:'Não informado'}</b></td><td class="c">${g.n}</td><td class="c">${fm(g.hdd)} m</td><td class="c">${fm(g.vca)} m</td><td class="c"><b>${fm(g.hdd+g.vca)} m</b></td><td class="c">${g.pont||'—'}</td></tr>`).join('');
   const dnT=dnL.reduce((t,g)=>({n:t.n+g.n,hdd:t.hdd+g.hdd,vca:t.vca+g.vca,pont:t.pont+g.pont}),{n:0,hdd:0,vca:0,pont:0});
   out.innerHTML=barra+leg
-   +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar Excel</button></div>`
-   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr>${th('iv','Intervenção')}${th('sit','Situação')}${th('os','OS SIGOS')}${th('pend','Pendência')}${th('lib','Liberada em','c')}${th('med','Medição','c')}${th('proj','Projeto','c',0)}${th('pux','Puxamento','c',1)}${th('ab','As built','c',2)}${th('fin','Final (medição)','c',3)}${th('dif','Após a medição','c','dif')}</tr></thead><tbody>${trs}</tbody></table></div>`
+   +`<div id="pjRsMedTb" style="display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:12px 0 6px">${pjRsMedDn!=null?`<button type="button" id="pjRsMedDnX" class="btn ghost pjmini" title="Tirar o filtro de DN">${pjRsMedDn?'DN '+pjRsMedDn:'DN não informado'} ✕</button>`:''}<button class="btn ghost pjmini" id="pjRsMedCsv">Exportar Excel</button></div>`
+   +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr>${th('iv','Intervenção')}${th('sit','Situação')}${th('dn','DN','c')}${th('os','OS SIGOS')}${th('pend','Pendência')}${th('lib','Liberada em','c')}${th('med','Medição','c')}${th('proj','Projeto','c',0)}${th('pux','Puxamento','c',1)}${th('ab','As built','c',2)}${th('fin','Final (medição)','c',3)}${th('dif','Após a medição','c','dif')}</tr></thead><tbody>${trs}</tbody></table></div>`
      :'<p class="sub" style="margin-top:12px">Nenhuma intervenção nessa situação no período/filtros selecionados.</p>')
    +(porMed?`<div class="sec" style="margin-top:16px">Por medição</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total medido</th><th class="c">Hoje daria</th><th class="c">Diferença</th></tr></thead><tbody>${porMed}</tbody></table></div>`:'')
    +(porDn?`<div class="sec" style="margin-top:16px">Medido por DN</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>DN</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total medido</th><th class="c">Pontuais (un)</th></tr></thead><tbody>${porDn}</tbody>
@@ -5989,6 +5993,17 @@ function pjRsMedRender(out){
         if(error) throw error; iv.pipe=Object.assign(iv.pipe||{},{medicao:data}); toast('Metragem final salva'); pjRsMedRender(out); }
       catch(x){ toast(x.message||String(x)); sel.disabled=false; sel.value=pjMedOrig(iv); } }; });
   const bDif=out.querySelector('#pjRsMedDif'); if(bDif) bDif.onclick=()=>{ pjRsMedDif=!pjRsMedDif; pjRsMedRender(out); };
+  // Medido por DN (2026-12-16): clicar na linha filtra a tabela pelas medidas daquele DN; de novo tira o filtro
+  out.querySelectorAll('[data-mdnf]').forEach(tr=>tr.onclick=()=>{ const d=+tr.dataset.mdnf; if(pjRsMedDn===d) pjRsMedDn=null; else { pjRsMedDn=d; pjRsMedSit=['mpend','medida']; }
+    pjRsMedRender(out); const tb=out.querySelector('#pjRsMedTb'); if(tb&&pjRsMedDn!=null) tb.scrollIntoView({behavior:'smooth',block:'start'}); });
+  const bDnX=out.querySelector('#pjRsMedDnX'); if(bDnX) bDnX.onclick=()=>{ pjRsMedDn=null; pjRsMedRender(out); };
+  // DN não informado: Engenharia/Obras informam direto na tabela (app_proj_dn_set, docs/migracao_proj_dn_set.sql)
+  out.querySelectorAll('[data-mdn]').forEach(inp=>{ inp.onclick=e=>e.stopPropagation(); inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); };
+    inp.onchange=async()=>{ const iv=lst.find(x=>x.id===inp.dataset.mdn), v=parseInt(inp.value,10); if(!iv||!inp.value) return;
+      if(!(v>=15&&v<=2000)) return toast('DN inválido (15 a 2000)'); inp.disabled=true;
+      try{ const {error}=await sb.rpc('app_proj_dn_set',{p_kind:iv.kind,p_gid:iv.gid,p_dn:v}); if(error) throw error;
+        iv.dn=v; toast('DN '+v+' salvo'); pjRsMedRender(out); }
+      catch(x){ toast(x.message||String(x)); inp.disabled=false; } }; });
   out.querySelectorAll('[data-mord]').forEach(h=>h.onclick=()=>{ const k=h.dataset.mord; pjRsMedOrd=pjRsMedOrd.k===k?{k,d:-pjRsMedOrd.d}:{k,d:1}; pjRsMedRender(out); });
   out.querySelectorAll('[data-msit]').forEach(b=>b.onclick=()=>{ const k=b.dataset.msit; pjRsMedSit=!k?[]:pjRsMedSit.includes(k)?pjRsMedSit.filter(x=>x!==k):pjRsMedSit.concat(k); pjRsMedRender(out); });
   out.querySelectorAll('[data-rsiv]').forEach(tr=>tr.onclick=()=>pjOpen(tr.dataset.rsiv,'projeto_resumo'));
@@ -6008,7 +6023,7 @@ async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
   const sgTxt=i=>!i?'':i.sit==='executada'?'Executada'+(i.ex?' em '+sgxDt(i.ex):''):i.sit==='encerrada_sem_execucao'?'Encerrada sem execução'+(i.st?' ('+i.st+')':''):i.sit==='pendente'?(i.st||'Pendente'):i.sit==='nao_encontrada'?'Não aparece nos relatórios SIGOS':i.sit==='invalida'?'Número fora do padrão SIGOS':'';
   const TIT='Projetos — liberação para medição';
   const filtros=[pjRsPerTxt()+' (data da liberação)',pjRsCons||'Todos os consórcios',pjRsTipo?(PJ_TIPOS[pjRsTipo]||{}).n:'Todos os tipos',pjRsMedNum?(pjRsMedNum==='sem'?'Sem medição':pjMedTxt(+pjRsMedNum)):'Todas as medições',
-    pjRsMedSit.length?PJ_MSIT.filter(x=>pjRsMedSit.includes(x[0])).map(x=>x[1]).join(', '):'Todas as situações',pjRsMedDif?'Só o que mudou após a medição':'',pjRsQ.trim()?'Busca: '+pjRsQ.trim():''].filter(Boolean).join('   |   ');
+    pjRsMedSit.length?PJ_MSIT.filter(x=>pjRsMedSit.includes(x[0])).map(x=>x[1]).join(', '):'Todas as situações',pjRsMedDif?'Só o que mudou após a medição':'',pjRsMedDn!=null?(pjRsMedDn?'DN '+pjRsMedDn:'DN não informado'):'',pjRsQ.trim()?'Busca: '+pjRsQ.trim():''].filter(Boolean).join('   |   ');
   const wb=new ExcelJS.Workbook(); wb.creator='AcquaHub'; wb.created=new Date(); wb.title=TIT;
   const cols=[['Intervenção',34],['Código da folha',24],['ID',18],['Consórcio',18],['Tipo',18],['Rua(s)',40],['Bairro(s)',22],['Situação',22],['OS SIGOS',17],['Situação no SIGOS',28],
     ['Pendência',34],['Liberada em',12],['Medição',12],['Mês da medição',14],['Projeto (m)',12],['Puxamento (m)',13],['As built (m)',12],['Final p/ medição (m)',14],['Origem da final',22],
