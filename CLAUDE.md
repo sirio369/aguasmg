@@ -252,7 +252,7 @@ pwa/
   `p.pressao_modelo` (já existia, sem RPC nova) — comparação rápida modelo × medido, no logger
   concluído e no preview de finalização. **No PDF mora no tópico 5 · Pressão** (saiu do tópico
   1 · Localização, onde ficava sem nada pra comparar do lado).
-- **Pesquisa** (`pesquisa`/`ocorrencia`/`produtividade`) — trechos retos + ocorrências + produtividade.
+- **Pesquisa** (`pesquisa`/`ocorrencia`/`produtividade`; exibida como **"Pesquisa - Traçado"** desde a v634, e a com rastreador como **"Pesquisa - Rastreador"**) — trechos retos + ocorrências + produtividade.
   **Pesquisa com rastreador** (`pesquisa_rt`, 2026-12-07, sw v561 — tela **separada**, home › 🚧 Em desenvolvimento, gate
   `dev_acesso`; vai substituir o traçado manual): quem tem o app AcquaHub Suporte vinculado toca em Iniciar/Finalizar
   trajeto e o rastreador marca a cada **2 s** (`rastreio_app_sync` devolve 2 com trajeto aberto no app 1.6+, 10 no 1.3–1.5; pontos filtrados estilo Strava — pico, suavização, carro, pausa — em `pesquisa_rota_limpa`, sw v631); o finalizar
@@ -289,7 +289,7 @@ pwa/
   (`captacao`, view `vw_captacao`), **Solicitação de serviços** de campo (`abertura_servicos`) e
   **Registro de ocorrência** (`ent_ocorrencia`). **Ocorrências registradas** (`ent_oc_gestao`) e
   **Roteiro de leitura** (`roteiro`) **saíram daqui** (2026-10 reorg) para o Auxiliar de Programação (o Roteiro de leitura foi **removido do app** em 2026-11-09).
-- **Auxiliar de Programação** (`auxiliar_programacao`, na Home › 🧰 Suporte) — **acesso geral próprio da tela**
+- **Auxiliar de Programação** (`auxiliar_programacao`, na Home › 🧰 Suporte; **exibido como "Gestão Interna"** desde a v634) — **acesso geral próprio da tela**
   (reorg 2026-10): gate `homeGate()` por **`ME.aux_acesso`** (= `perfil.aux_acesso`, admin sempre), controlado por
   uma **⚙️ engrenagem geral** (`#apCfg`, admin) que abre a tela **`aux_acesso`** (lista de usuários com toggle,
   `auxAcInit`/`auxAcRender`, RPCs `app_aux_acesso_listar`/`app_aux_acesso_set` — espelham `dev_acesso`). A

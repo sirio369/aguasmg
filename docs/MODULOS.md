@@ -71,9 +71,14 @@
 
 ### Navegação — `// navegação` (~L751)
 
-**Tela inicial (2026-12-16, sw v632):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** (… VRPs, Gestão de Pavimento,
-Segurança do Trabalho, **Cadastro técnico**) · **Suporte** na ordem Auxiliar de Programação › QSMS › Almoxarifado › Frota › RH
+**Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
+Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa - Traçado › Ramal de intervenções › Gestão de
+Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
 (› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+**Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
+todo o app (card, título, voltar, engrenagem); a Pesquisa (`pesquisa`) como **Pesquisa - Traçado** e a Pesquisa com rastreador
+(`pesquisa_rt`) como **Pesquisa - Rastreador**. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
+como nome técnico dos módulos.
 **Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
 Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
 `ME.qsms` **ou** `ME.qsms_campo`, e quem só tem o campo vê só a categoria Formulários (`#qsGestao` escondido). Terceiro: o
