@@ -2994,6 +2994,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     gravação da árvore (trigger BEFORE `proj_estado_estanq`, antes do `proj_estado_pct`) e o trigger `proj_doc_estanq` em
     `intervencao_documento` atualiza a execução ao anexar/trocar/remover. Os 17 lançamentos de % + foto (16 intervenções, todas com o
     relatório) foram apagados (fotos ficaram no bucket sem referência); `proj_avanco_z_estanq` recusa lançamento novo (app em cache).
+    No Relatório da intervenção (`pjRel`, "Progresso por atividade") a barra do Teste de Estanqueidade segue o % (não os
+    avanços): "pelo Relatório de Estanqueidade" / "aguarda o Relatório de Estanqueidade" (2026-12-16, sw v635); atividade com %
+    e sem lançamento mostra a barra com "sem lançamento" em vez de "não iniciada".
   - **Acesso só pela engrenagem (2026-12-11, sw v601, `docs/migracao_proj_acesso_sem_cargo.sql`):** o cargo deixou de liberar
     Obras (`proj_obras_pode`/`proj_obras_uuids`) e Qualidade (`pav_qualidade_pode`/`_uuids`, vale também na Gestão de Pavimento);
     só admin ou a liberação individual. Na virada, quem tinha só pelo cargo ganhou a liberação individual (14 de Obras, 1 de
