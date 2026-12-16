@@ -3050,6 +3050,11 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     medidas (com e sem pendência) da lista filtrada (período, consórcio, tipo, medição, busca) agrupadas por `iv.dn`: intervenções,
     HDD, VCA e total medido (metragem medida/congelada, `pjMedMetr`) e pontuais em unidades; DN crescente, "Não informado" no fim
     (`pjMedPorDn`). O Excel ganhou a aba **Por DN** com o mesmo quadro (só as medidas da lista exportada).
+  - **Tratar DN não informado (2026-12-16, sw v637, `docs/migracao_proj_dn_set.sql`):** clicar numa linha do "Medido por DN" filtra a
+    tabela pelas medidas daquele DN (`pjRsMedDn`, 0 = não informado; marca as situações Medida com/sem pendência; clicar de novo ou
+    no botão "DN … ✕" tira o filtro; o filtro vai para o cabeçalho do Excel). Coluna **DN** na tabela (ordenável); sem DN aparece
+    "Não informado" e, para Engenharia/Obras, um campo para informar o DN na hora → RPC `app_proj_dn_set(p_kind,p_gid,p_dn)`
+    (definer; `proj_ator_pode` eng ou obra; DN 15–2000; altera `intervencoes_lineares/_pontuais.dn`, histórico pelo trigger `a_audit`).
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
