@@ -552,7 +552,7 @@ Detalhe em `docs/MODULOS.md §16`.
 **separado do módulo `vrp`** (que é só levantamento/visita primária). Card 🔧 **"VRPs"** (ex-"VRPs – Campo", renomeado na v632) na seção **🛠️ Execução**
 (promovido de "Em desenvolvimento" em 2026-10-01; **sem gate `dev_acesso`** — entra por `data-go="vrpman"`); o card antigo "VRPs" da seção Execução foi removido (o módulo `vrp` vive em Campo como "Visita primária"). **Reorg 2026-10:** o hub `vrpman` ficou **só com 🏗️ Campo**; a **🧰 Gestão (Gestão de serviços/Ficha cadastral/Cronograma preventivo) migrou para o Auxiliar de Programação › Gestão de VRPs** (back → `auxiliar_programacao`; **acesso governado pelo acesso geral do Auxiliar `aux_acesso`** — a engrenagem exclusiva `vrpman_cfg` saiu da navegação; `vrp_pode_gestao()`/`ME.vrp_gestao` passaram a incluir `aux_acesso`). Visita primária (`vrp`): back agora → `vrpman`. **Campo:** "Minhas OS / Executar" (`app_vrp_os_minhas`) + Nova OS
 corretiva → wizard de 5 telas sobre cabeçalho autofill, fotos (`vmUpload`→`fotos-campo/vrp-os/`), GPS, conclusão
-`app_vrp_os_concluir`; + card **Visita primária** (abre o módulo `vrp` antigo). Ficha+histórico (`app_vrp_ficha`,
+`app_vrp_os_concluir`; o card **Visita primária** saiu do hub na v632→v633 (hub = **Meus serviços** + **Ficha cadastral**, sem textos; tela `vrp` sem entrada). Ficha+histórico (`app_vrp_ficha`,
 `#vmFicha`) e relatório PDF (`vmReport`). **Gestão = 3 cards diretos no hub** (`vmHub`, sem tela intermediária; ⚙️ acesso na seção Gestão): **Gestão de serviços**
 (`vrpman_serv`: OS + Pendências; filtro por **colaborador**, mostra "programado para" + **Desprogramar**
 `app_vrp_os_desprogramar`), **Ficha cadastral** (`vrpman_fichas`: lista/mapa de **todas** as VRPs via
