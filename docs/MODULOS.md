@@ -3055,6 +3055,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     no botão "DN … ✕" tira o filtro; o filtro vai para o cabeçalho do Excel). Coluna **DN** na tabela (ordenável); sem DN aparece
     "Não informado" e, para Engenharia/Obras, um campo para informar o DN na hora → RPC `app_proj_dn_set(p_kind,p_gid,p_dn)`
     (definer; `proj_ator_pode` eng ou obra; DN 15–2000; altera `intervencoes_lineares/_pontuais.dn`, histórico pelo trigger `a_audit`).
+  - **Filtro de DN na barra da Medição (2026-12-16, sw v638, só front):** select **Todos os DNs / DN N / DN não informado** ao lado do
+    filtro de medição (`pjRsMedDnSel`, DNs de todas as intervenções do módulo). Usa o mesmo `pjRsMedDn` do clique no "Medido por DN"
+    (os dois ficam sincronizados, `pjRsMedDnSync`) e agora vale para a tela inteira: barra, chips de situação, tabela, Por medição,
+    Medido por DN e Excel.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,

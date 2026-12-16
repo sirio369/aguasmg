@@ -5836,7 +5836,7 @@ function pjResumo(){
      <select id="pjRsTipo"><option value="">Todos os tipos</option>${Object.entries(PJ_TIPOS).map(([k,t])=>`<option value="${k}"${k===pjRsTipo?' selected':''}>${t.n}</option>`).join('')}</select>
      ${pjRsVis==='med'?(()=>{ const ns=[...new Set(PJ_IVS.map(iv=>+((pjMedDe(iv)||{}).medicao)||0).filter(Boolean))].sort((a,b)=>a-b);
        if(pjRsMedNum&&pjRsMedNum!=='sem'&&!ns.includes(+pjRsMedNum)) pjRsMedNum='';
-       return `<select id="pjRsMedNum"><option value="">Todas as medições</option>${ns.map(n=>`<option value="${n}"${String(n)===pjRsMedNum?' selected':''}>${pjMedTxt(n)}</option>`).join('')}<option value="sem"${pjRsMedNum==='sem'?' selected':''}>Sem medição</option></select>`; })():''}
+       return `<select id="pjRsMedNum"><option value="">Todas as medições</option>${ns.map(n=>`<option value="${n}"${String(n)===pjRsMedNum?' selected':''}>${pjMedTxt(n)}</option>`).join('')}<option value="sem"${pjRsMedNum==='sem'?' selected':''}>Sem medição</option></select>`; })()+pjRsMedDnSel():''}
      <div class="rsrod"><span class="rsper">📅 ${pjRsPerTxt()}${pjRsVis==='med'?' · pela data da liberação':''}</span>${pjRsVis==='med'?'':`<label class="chk"><input type="checkbox" id="pjRsTodas"${pjRsTodas?' checked':''}> Mostrar também as sem avanço no período</label>`}</div>
    </div>
    <div id="pjRsOut"></div>`;
@@ -5847,6 +5847,7 @@ function pjResumo(){
   b.querySelector('#pjRsCons').onchange=e=>{ pjRsCons=e.target.value; pjRsRender(); };
   b.querySelector('#pjRsTipo').onchange=e=>{ pjRsTipo=e.target.value; pjRsRender(); };
   { const mn=b.querySelector('#pjRsMedNum'); if(mn) mn.onchange=e=>{ pjRsMedNum=e.target.value; pjRsRender(); }; }
+  { const sd=b.querySelector('#pjRsMedDnSel'); if(sd) sd.onchange=e=>{ pjRsMedDn=e.target.value===''?null:+e.target.value; pjRsRender(); }; }
   { const qi=b.querySelector('#pjRsQ'); let tm=null; qi.oninput=()=>{ clearTimeout(tm); tm=setTimeout(()=>{ if(pjRsQ!==qi.value){ pjRsQ=qi.value; pjRsRender(); } },250); }; qi.onsearch=()=>{ pjRsQ=qi.value; pjRsRender(); }; }
   b.querySelectorAll('#pjRsVisSeg button').forEach(bt=>{ bt.classList.toggle('sel',bt.dataset.v===pjRsVis); bt.onclick=()=>{ pjRsVis=bt.dataset.v; pjResumo(); }; });
   const td=b.querySelector('#pjRsTodas'); if(td) td.onchange=e=>{ pjRsTodas=e.target.checked; pjRsRender(); };
@@ -5913,6 +5914,11 @@ let pjRsMedSit=[],   // situações marcadas nos chips (seleção múltipla, 202
     pjRsMedDif=false,   // só as que mudaram depois da medição fechada (2026-12-14)
     pjRsMedDn=null;   // DN clicado no "Medido por DN" (null = todos; 0 = não informado; 2026-12-16)
 const pjDnN=iv=>+iv.dn>0?+iv.dn:0;
+// filtro de DN na barra da aba Medição (2026-12-16): DNs das intervenções do módulo + Não informado; mesmo estado do clique no "Medido por DN"
+const pjRsMedDnSel=()=>{ const ds=[...new Set(PJ_IVS.map(pjDnN))].sort((a,b)=>(a||1e9)-(b||1e9));
+  if(pjRsMedDn!=null&&!ds.includes(pjRsMedDn)) pjRsMedDn=null;
+  return `<select id="pjRsMedDnSel"><option value="">Todos os DNs</option>${ds.map(d=>`<option value="${d}"${d===pjRsMedDn?' selected':''}>${d?'DN '+d:'DN não informado'}</option>`).join('')}</select>`; };
+const pjRsMedDnSync=()=>{ const sd=$('#pjRsMedDnSel'); if(sd) sd.value=pjRsMedDn==null?'':String(pjRsMedDn); };
 // medido por DN (2026-12-16): agrupa as intervenções medidas por iv.dn — redes somam a metragem medida (congelada) por HDD/VCA,
 // pontuais (VRP/macro/registro) contam unidades; DN crescente, "não informado" (dn 0) no fim
 const pjMedPorDn=a=>{ const g={}; a.forEach(iv=>{ const d=+iv.dn>0?+iv.dn:0, x=g[d]=g[d]||{dn:d,n:0,hdd:0,vca:0,pont:0}; x.n++;
@@ -5922,7 +5928,7 @@ const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
   const mOk=iv=>{ if(!pjRsMedNum) return true; const n=+((pjMedDe(iv)||{}).medicao)||0; return pjRsMedNum==='sem'?!n:n===+pjRsMedNum; };   // filtro de medição (2026-12-15)
-  const base=PJ_IVS.filter(iv=>pjRsIvOk(iv)&&pjPipeStatus(iv)!=='configuracao'&&mOk(iv));
+  const base=PJ_IVS.filter(iv=>pjRsIvOk(iv)&&pjPipeStatus(iv)!=='configuracao'&&mOk(iv)&&(pjRsMedDn==null||pjDnN(iv)===pjRsMedDn));   // + filtro de DN (2026-12-16)
   const noPer=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return true; const t=new Date(m.data+'T12:00').getTime(); return (from==null||t>=from)&&(to==null||t<=to); };
   const todas=base.filter(noPer), por={}; PJ_MSIT.forEach(([k])=>por[k]=[]); todas.forEach(iv=>por[pjMedSit4(iv)].push(iv));
   const metr=a=>a.reduce((t,iv)=>{ const m=pjMedEhRede(iv)?pjMedMetr(iv):null; return t+(m||0); },0);
@@ -5935,7 +5941,7 @@ function pjRsMedRender(out){
   const chMud=mud.length?`<button type="button" id="pjRsMedDif" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid var(--bad);background:${pjRsMedDif?'var(--bad-bg)':'transparent'};box-shadow:${pjRsMedDif?'0 0 0 1px var(--bad)':'none'};color:var(--bad)" title="Redes medidas cuja metragem de hoje é diferente da medida"><i style="width:10px;height:10px;border-radius:2px;background:var(--bad)"></i><span>Mudou após a medição</span><b>${mud.length}</b><span style="font-weight:600">${sg(mudD)}</span></button>`:'';
   const leg=`<div style="display:flex;flex-wrap:wrap;gap:6px">${[['','Todas','var(--ink)']].concat(PJ_MSIT).map(([k,n,c])=>{ const a=k?por[k]:todas, sel=k?pjRsMedSit.includes(k):!pjRsMedSit.length;
      return `<button type="button" data-msit="${k}" style="all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:9px;border:1px solid ${sel?c:'var(--line)'};background:${sel?'var(--card)':'transparent'};box-shadow:${sel?'0 0 0 1px '+c:'none'}">${k?`<i style="width:10px;height:10px;border-radius:50%;background:${c}"></i>`:''}<span>${n}</span><b>${a.length}</b></button>`; }).join('')}${chMud}</div>`;
-  const lst=todas.filter(iv=>tem(pjMedSit4(iv))&&(!pjRsMedDif||pjMedMudou(iv))&&(pjRsMedDn==null||pjDnN(iv)===pjRsMedDn));
+  const lst=todas.filter(iv=>tem(pjMedSit4(iv))&&(!pjRsMedDif||pjMedMudou(iv)));
   // ordem pela coluna Intervenção (2026-12-11): nome natural ("AL_15" = "AL 15"; AL 13 antes de AL 15; F02 antes de F10), depois ID/código
   const ivK=iv=>String(iv.local||'').replace(/[_\-]+/g,' ').replace(/\s+/g,' ').trim(), nat=(x,y)=>String(x||'').localeCompare(String(y||''),'pt-BR',{numeric:true,sensitivity:'base'});
   // ordenação por qualquer coluna (2026-12-11): vazio sempre no fim; empate = ordem da coluna Intervenção
@@ -5975,7 +5981,6 @@ function pjRsMedRender(out){
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td><td class="c">${fm(h+v+d)} m</td><td class="c">${n?`<b style="color:var(--bad)">${sg(d)}</b><div class="tp">${n} rede${n>1?'s':''}</div>`:'<span style="color:var(--mut)">—</span>'}</td></tr>`; }).join('');
   // por DN (2026-12-16): quantidade medida (metragem medida das redes; pontuais em unidades) por diâmetro, das medidas filtradas
   const dnL=pjMedPorDn(medidas);
-  if(pjRsMedDn!=null&&!dnL.some(g=>g.dn===pjRsMedDn)&&!lst.length) pjRsMedDn=null;
   const porDn=dnL.map(g=>`<tr data-mdnf="${g.dn}" style="cursor:pointer${pjRsMedDn===g.dn?';background:color-mix(in srgb,var(--acc) 12%,transparent);box-shadow:inset 3px 0 0 var(--acc)':''}" title="Ver as intervenções"><td><b${g.dn?'':' style="color:var(--warn)"'}>${g.dn?'DN '+g.dn:'Não informado'}</b></td><td class="c">${g.n}</td><td class="c">${fm(g.hdd)} m</td><td class="c">${fm(g.vca)} m</td><td class="c"><b>${fm(g.hdd+g.vca)} m</b></td><td class="c">${g.pont||'—'}</td></tr>`).join('');
   const dnT=dnL.reduce((t,g)=>({n:t.n+g.n,hdd:t.hdd+g.hdd,vca:t.vca+g.vca,pont:t.pont+g.pont}),{n:0,hdd:0,vca:0,pont:0});
   out.innerHTML=barra+leg
@@ -5995,8 +6000,8 @@ function pjRsMedRender(out){
   const bDif=out.querySelector('#pjRsMedDif'); if(bDif) bDif.onclick=()=>{ pjRsMedDif=!pjRsMedDif; pjRsMedRender(out); };
   // Medido por DN (2026-12-16): clicar na linha filtra a tabela pelas medidas daquele DN; de novo tira o filtro
   out.querySelectorAll('[data-mdnf]').forEach(tr=>tr.onclick=()=>{ const d=+tr.dataset.mdnf; if(pjRsMedDn===d) pjRsMedDn=null; else { pjRsMedDn=d; pjRsMedSit=['mpend','medida']; }
-    pjRsMedRender(out); const tb=out.querySelector('#pjRsMedTb'); if(tb&&pjRsMedDn!=null) tb.scrollIntoView({behavior:'smooth',block:'start'}); });
-  const bDnX=out.querySelector('#pjRsMedDnX'); if(bDnX) bDnX.onclick=()=>{ pjRsMedDn=null; pjRsMedRender(out); };
+    pjRsMedDnSync(); pjRsMedRender(out); const tb=out.querySelector('#pjRsMedTb'); if(tb&&pjRsMedDn!=null) tb.scrollIntoView({behavior:'smooth',block:'start'}); });
+  const bDnX=out.querySelector('#pjRsMedDnX'); if(bDnX) bDnX.onclick=()=>{ pjRsMedDn=null; pjRsMedDnSync(); pjRsMedRender(out); };
   // DN não informado: Engenharia/Obras informam direto na tabela (app_proj_dn_set, docs/migracao_proj_dn_set.sql)
   out.querySelectorAll('[data-mdn]').forEach(inp=>{ inp.onclick=e=>e.stopPropagation(); inp.onkeydown=e=>{ if(e.key==='Enter') inp.blur(); };
     inp.onchange=async()=>{ const iv=lst.find(x=>x.id===inp.dataset.mdn), v=parseInt(inp.value,10); if(!iv||!inp.value) return;
