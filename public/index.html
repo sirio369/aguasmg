@@ -4763,6 +4763,8 @@ function pjFiltroDd(pre,set,opts,nome,num,ctx){ const btn=$('#'+pre+'Btn'), pn=$
 const pjMedChip=iv=>{ const m=pjMedDe(iv); if(!m||!m.liberado) return '';
   return (m.pend?`<span class="pjtag pend" title="${pjEsc(m.pend_obs||'Liberada com pendência')}">Com pendência</span>`:'')+(m.medicao?`<span class="pjtag medn" title="Liberada em ${pjDMA(m.data)}">${pjMedTxt(m.medicao)}</span>`:`<span class="pjtag med" title="Liberada em ${pjDMA(m.data)}">Liberada p/ medição</span>`); };
 // metragem do as built (m) — só redes HDD/VCA; null nas pontuais ou sem as built
+// já entrou numa medição (nº informado): cadeado não reabre — trigger trg_lock_medicao, docs/migracao_proj_lock_medicao.sql (2026-12-16)
+const pjMedNumDe=iv=>+((pjMedDe(iv)||{}).medicao)||0;
 const pjMedEhRede=iv=>iv.tipo==='rede_hdd'||iv.tipo==='rede_vca';
 // sem as built, a obra pode usar a metragem lançada no Puxamento (HDD) / Assentamento de tubulação (VCA) — 2026-12-11
 const pjMedPuxNome=iv=>iv.tipo==='rede_vca'?'Assentamento de tubulação':'Puxamento da tubulação';
@@ -6385,7 +6387,7 @@ function pjRenderCfg(keep){
   const falta=(pjPipeCur&&pjPipeCur.f1_falta)||pp.f1_falta||[];
   // Liberar = inicia o pipeline (documentos de projeto → Qualidade). Exige os documentos ativos da fase 1 com folha (legado não exige).
   const lockCard=iv.locked
-    ? `<div class="pjlockcard lib"><div class="ico">🔓</div><div class="tx"><b>Liberada</b> <span class="pjpill ${sc}">${sl}</span><span>Configuração congelada. Reabra só se precisar mudar etapas, escopo ou quantidades — o que já foi feito fica guardado.</span></div>${eng?'<button class="btn ghost" id="pjUnlock">Reabrir configuração</button>':''}</div>`
+    ? `<div class="pjlockcard lib"><div class="ico">🔓</div><div class="tx"><b>Liberada</b> <span class="pjpill ${sc}">${sl}</span><span>Configuração congelada. Reabra só se precisar mudar etapas, escopo ou quantidades — o que já foi feito fica guardado.</span></div>${eng&&!pjMedNumDe(iv)?'<button class="btn ghost" id="pjUnlock">Reabrir configuração</button>':''}${pjMedNumDe(iv)?`<span class="pjhint" style="margin:0">Na ${pjMedTxt(pjMedNumDe(iv))} — o cadeado não pode ser reaberto</span>`:''}</div>`
     : `<div class="pjlockcard cfg"><div class="ico">🔒</div><div class="tx"><b>Em configuração</b><span>${(falta.length&&!pp.legado)?'Para liberar, anexe (com o tamanho da folha): <b>'+falta.join(', ')+'</b>':'Pronta para liberar — os documentos de projeto vão para a aprovação da Qualidade.'}</span></div>${eng?`<button class="btn" id="pjLock" ${(falta.length&&!pp.legado)?'disabled':''}>Liberar</button>`:''}</div>`;
   $('#pjCfg').innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
    <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons}${iv.resp&&iv.resp!=='—'?' · '+iv.resp:''}</p>${pjEndHtml(iv)}
