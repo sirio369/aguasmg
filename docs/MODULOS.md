@@ -3046,6 +3046,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     sem metragem final hoje). Chip vermelho **Mudou após a medição** (nº de redes + diferença total) ao lado das situações filtra a
     tabela (`pjRsMedDif`); linha destacada, coluna **Após a medição** (diferença, "hoje X m", motivo; ordenável; total no cabeçalho);
     "Por medição" com Total medido · Hoje daria · Diferença; Excel com Hoje daria (m), Diferença após a medição (m) e O que mudou.
+  - **Medido por DN (2026-12-16, sw v636, só front):** abaixo de "Por medição", tabela **Medido por DN** com as intervenções
+    medidas (com e sem pendência) da lista filtrada (período, consórcio, tipo, medição, busca) agrupadas por `iv.dn`: intervenções,
+    HDD, VCA e total medido (metragem medida/congelada, `pjMedMetr`) e pontuais em unidades; DN crescente, "Não informado" no fim
+    (`pjMedPorDn`). O Excel ganhou a aba **Por DN** com o mesmo quadro (só as medidas da lista exportada).
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,

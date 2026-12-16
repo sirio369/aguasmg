@@ -5911,6 +5911,11 @@ const PJ_MSIT=[['nao','Não liberada','#94a3b8'],['pend','Liberada com pendênci
 let pjRsMedSit=[],   // situações marcadas nos chips (seleção múltipla, 2026-12-11; vazio = todas)
     pjRsMedOrd={k:'iv',d:1},   // ordenação da tabela (clique no título: 1º clique = maior→menor, 2º inverte)
     pjRsMedDif=false;   // só as que mudaram depois da medição fechada (2026-12-14)
+// medido por DN (2026-12-16): agrupa as intervenções medidas por iv.dn — redes somam a metragem medida (congelada) por HDD/VCA,
+// pontuais (VRP/macro/registro) contam unidades; DN crescente, "não informado" (dn 0) no fim
+const pjMedPorDn=a=>{ const g={}; a.forEach(iv=>{ const d=+iv.dn>0?+iv.dn:0, x=g[d]=g[d]||{dn:d,n:0,hdd:0,vca:0,pont:0}; x.n++;
+    if(pjMedEhRede(iv)) x[iv.tipo==='rede_hdd'?'hdd':'vca']+=pjMedMetr(iv)||0; else x.pont++; });
+  return Object.values(g).sort((p,q)=>(p.dn||1e9)-(q.dn||1e9)); };
 const pjMedSit4=iv=>{ const s=pjMedSit(iv); return s==='liberada'?(pjMedPend(iv)?'pend':'ok'):s==='medida'?(pjMedPend(iv)?'mpend':'medida'):s; };
 function pjRsMedRender(out){
   const [from,to]=pjRsRange(), fm=v=>(Math.round(v*100)/100).toLocaleString('pt-BR');
@@ -5965,11 +5970,17 @@ function pjRsMedRender(out){
   const porMed=Object.keys(grupos).map(Number).sort((a,b)=>a-b).map(k=>{ const a=grupos[k], h=metr(a.filter(x=>x.tipo==='rede_hdd')), v=metr(a.filter(x=>x.tipo==='rede_vca'));
     const d=a.reduce((t,iv)=>{ const x=pjMedMudou(iv); return t+(x?x.dif:0); },0), n=a.filter(pjMedMudou).length;
     return `<tr><td><b>${pjMedTxt(k)}</b></td><td class="c">${a.length}</td><td class="c">${fm(h)} m</td><td class="c">${fm(v)} m</td><td class="c"><b>${fm(h+v)} m</b></td><td class="c">${fm(h+v+d)} m</td><td class="c">${n?`<b style="color:var(--bad)">${sg(d)}</b><div class="tp">${n} rede${n>1?'s':''}</div>`:'<span style="color:var(--mut)">—</span>'}</td></tr>`; }).join('');
+  // por DN (2026-12-16): quantidade medida (metragem medida das redes; pontuais em unidades) por diâmetro, das medidas filtradas
+  const dnL=pjMedPorDn(medidas);
+  const porDn=dnL.map(g=>`<tr><td><b>${g.dn?'DN '+g.dn:'Não informado'}</b></td><td class="c">${g.n}</td><td class="c">${fm(g.hdd)} m</td><td class="c">${fm(g.vca)} m</td><td class="c"><b>${fm(g.hdd+g.vca)} m</b></td><td class="c">${g.pont||'—'}</td></tr>`).join('');
+  const dnT=dnL.reduce((t,g)=>({n:t.n+g.n,hdd:t.hdd+g.hdd,vca:t.vca+g.vca,pont:t.pont+g.pont}),{n:0,hdd:0,vca:0,pont:0});
   out.innerHTML=barra+leg
    +`<div style="display:flex;justify-content:flex-end;margin:12px 0 6px"><button class="btn ghost pjmini" id="pjRsMedCsv">Exportar Excel</button></div>`
    +(lst.length?`<div style="overflow-x:auto"><table class="pjrstb"><thead><tr>${th('iv','Intervenção')}${th('sit','Situação')}${th('os','OS SIGOS')}${th('pend','Pendência')}${th('lib','Liberada em','c')}${th('med','Medição','c')}${th('proj','Projeto','c',0)}${th('pux','Puxamento','c',1)}${th('ab','As built','c',2)}${th('fin','Final (medição)','c',3)}${th('dif','Após a medição','c','dif')}</tr></thead><tbody>${trs}</tbody></table></div>`
      :'<p class="sub" style="margin-top:12px">Nenhuma intervenção nessa situação no período/filtros selecionados.</p>')
    +(porMed?`<div class="sec" style="margin-top:16px">Por medição</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>Medição</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total medido</th><th class="c">Hoje daria</th><th class="c">Diferença</th></tr></thead><tbody>${porMed}</tbody></table></div>`:'')
+   +(porDn?`<div class="sec" style="margin-top:16px">Medido por DN</div><div style="overflow-x:auto"><table class="pjrstb"><thead><tr><th>DN</th><th class="c">Intervenções</th><th class="c">HDD</th><th class="c">VCA</th><th class="c">Total medido</th><th class="c">Pontuais (un)</th></tr></thead><tbody>${porDn}</tbody>
+     <tfoot><tr><td>Total</td><td class="c">${dnT.n}</td><td class="c">${fm(dnT.hdd)} m</td><td class="c">${fm(dnT.vca)} m</td><td class="c">${fm(dnT.hdd+dnT.vca)} m</td><td class="c">${dnT.pont||'—'}</td></tr></tfoot></table></div>`:'')
    +`<p class="pjhint" style="margin-top:8px">Projeto = geometria da intervenção; Puxamento = lançado pelas equipes (assentamento na VCA). A final vai para a medição: o as built; sem as built, o puxamento ou o projeto, conforme a obra escolher. VRP, macromedidor e registro não têm metragem. A metragem medida fica congelada; "Após a medição" mostra quanto daria hoje e o que mudou (as built lançado, puxamento/projeto alterado, origem trocada).</p>`;
   // metragem final direto na lista (só obras, só rede sem as built): grava com os demais campos como estão
   out.querySelectorAll('[data-morig]').forEach(sel=>{ sel.onclick=e=>e.stopPropagation();
@@ -6032,6 +6043,17 @@ async function pjRsMedXlsx(ExcelJS,lst,osDe,sg){
   const t=ws.getRow(r); t.getCell(1).value='Total ('+lst.length+' intervenç'+(lst.length===1?'ão':'ões')+')'; NUM.forEach((c,q)=>{ const L=String.fromCharCode(64+c); t.getCell(c).value=r>6?{formula:'SUM('+L+'6:'+L+(r-1)+')',result:Math.round(tot[q]*100)/100}:0; });
   for(let c=1;c<=NC;c++){ const x=t.getCell(c); x.font=fonte({bold:true}); x.fill=fill('FFE2E8F0'); x.border={top:{style:'thin',color:{argb:'FF1F3864'}}}; }
   NUM.forEach(c=>t.getCell(c).numFmt='#,##0.00'); t.height=20;
+  // aba Por DN (2026-12-16): só as medidas da lista, quantidade medida por diâmetro
+  const dnL=pjMedPorDn(lst.filter(iv=>{ const k=pjMedSit4(iv); return k==='medida'||k==='mpend'; }));
+  if(dnL.length){ const wd=wb.addWorksheet('Por DN',{views:[{state:'frozen',ySplit:1,showGridLines:false}]});
+    wd.columns=[['DN',16],['Intervenções',13],['HDD (m)',13],['VCA (m)',13],['Total medido (m)',16],['Pontuais (un)',13]].map(([l,w])=>({header:l,width:w}));
+    const hd=wd.getRow(1); hd.height=24; for(let c=1;c<=6;c++){ const x=hd.getCell(c); x.font=fonte({bold:true,color:{argb:BRANCO}}); x.fill=fill(NAVY); x.alignment={vertical:'middle',horizontal:'center',wrapText:true}; }
+    dnL.forEach((g,i)=>{ const rw=wd.addRow([g.dn?'DN '+g.dn:'Não informado',g.n,r2(g.hdd),r2(g.vca),r2(g.hdd+g.vca),g.pont]);
+      for(let c=1;c<=6;c++){ const x=rw.getCell(c); x.font=fonte({bold:c===5}); x.border={bottom:{style:'hair',color:{argb:'FFCBD5E1'}}}; if(i%2===0) x.fill=fill(ZEBRA); if(c>1) x.alignment={horizontal:'center'}; }
+      [3,4,5].forEach(c=>rw.getCell(c).numFmt='#,##0.00'); });
+    const n=dnL.length+1, tr=wd.addRow(['Total',...['B','C','D','E','F'].map(L=>({formula:'SUM('+L+'2:'+L+n+')'}))]);
+    for(let c=1;c<=6;c++){ const x=tr.getCell(c); x.font=fonte({bold:true}); x.fill=fill('FFE2E8F0'); x.border={top:{style:'thin',color:{argb:'FF1F3864'}}}; if(c>1) x.alignment={horizontal:'center'}; }
+    [3,4,5].forEach(c=>tr.getCell(c).numFmt='#,##0.00'); }
   return wb.xlsx.writeBuffer();
 }
 function pjResumoCsv(rows){
