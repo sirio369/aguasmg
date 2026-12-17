@@ -6204,6 +6204,11 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
 
+### QSMS campo — fotos extras nos checklists (2026-12-17, sw v640)
+
+- Checklist Segurança, reaterro e recomposição ganham **Fotos extras (opcional)**: **Adicionar pela câmera** ou **da galeria** (várias de uma vez), até 20 por lançamento (`SST_EXTRA_MAX`), com **Remover** por foto. Vale no rascunho e na fila offline.
+- Vão como anexos `foto_extra_N`; as RPCs já gravam todo anexo `foto_*` em `fotos` — **sem migração**. Aparecem no detalhe da gestão e, nos checklists do POP-022, no PDF ("Foto extra").
+
 ### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
 
 - O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
