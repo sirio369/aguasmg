@@ -6203,3 +6203,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - Conferido com o Power BI: Reembolsos, Fora das Contas, Verificação e Detalhes batem. Em Adiantamentos os valores batem, mas em 19 de 150 a lista "NFs de substituição" difere: são NFs do mesmo fornecedor pagas no mesmo dia, e o Power Query ordena só pela data.
 
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
+
+### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
+
+- O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
