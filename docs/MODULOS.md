@@ -70,6 +70,19 @@
 ## 1. Fundações compartilhadas (todo módulo depende disso)
 
 ### Navegação — `// navegação` (~L751)
+
+**Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
+Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa - Traçado › Ramal de intervenções › Gestão de
+Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
+(› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+**Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
+todo o app (card, título, voltar, engrenagem); a Pesquisa (`pesquisa`) como **Pesquisa - Traçado** e a Pesquisa com rastreador
+(`pesquisa_rt`) como **Pesquisa - Rastreador**. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
+como nome técnico dos módulos.
+**Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
+Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
+`ME.qsms` **ou** `ME.qsms_campo`, e quem só tem o campo vê só a categoria Formulários (`#qsGestao` escondido). Terceiro: o
+Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte sobra só o Almoxarifado (`terceiro-almox`).
 - `const SCREENS=[...]` lista os `id` de cada `<main>`. **Adicionou tela nova? Inclua o id aqui**,
   senão `irPara` não a exibe/esconde.
 - `irPara(id)` esconde todas as telas menos `id`, marca o nav e chama o `init` do módulo
@@ -1153,7 +1166,7 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v561, 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql`
+#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql`
 
 Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 **Pesquisa com rastreador** na Home ›
 🚧 Em desenvolvimento, gate `dev_acesso` no card (`homeGate`), na tela (`prtInit`) e nas RPCs `app_pesquisa_rota_iniciar`/
@@ -1174,13 +1187,23 @@ Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 *
   índice único = **um trajeto aberto por pessoa**) e `pesquisa_rota_ponto` (cópia **permanente** das posições do
   rastreador na janela do trajeto — a `posicao` só guarda 48 h — + o ponto do GPS do navegador no iniciar/finalizar,
   `origem='app'`). `pesquisa_trecho.rota_id` liga os trechos gerados ao trajeto.
-- **Pulso de 10 s:** `rastreio_app_sync` devolve `intervalo_s = 10` enquanto o celular tem trajeto aberto (e
-  `pesquisa: true`); ao finalizar volta ao tempo do aparelho (`aparelho.intervalo_s` **não é alterado**). O app **1.3**
-  aceita 10 s e troca o ritmo na hora; o 1.2 recusa < 15 s e segue no tempo dele (o trajeto sai mais espaçado). A troca
+- **Pulso de 2 s (desde 2026-12-15, sw v631):** `rastreio_app_sync` devolve `intervalo_s = 2` enquanto o celular tem trajeto
+  aberto (e `pesquisa: true`) se o app é **1.6+**; app 1.3–1.5 recebe **10 s** (não aceita menos); ao finalizar volta ao tempo
+  do aparelho (`aparelho.intervalo_s` **não é alterado**). O app troca o ritmo na hora; o 1.2 recusa < 15 s e segue no tempo
+  dele (o trajeto sai mais espaçado). A 1.6 envia as posições de 2 s em lotes a cada 10 s (§34). A troca
   só chega ao celular no próximo envio, então os primeiros segundos seguem no tempo normal do aparelho (30 s hoje).
+- **Filtro dos pulsos (estilo Strava, 2026-12-15)** — `"8 - coleta_campo".pesquisa_rota_limpa(rota, ini, fim)` (sem grant),
+  usado pelo mapa ao vivo (`app_pesquisa_rota_atual`) e pela geração dos trechos: (a) precisão ≤ 30 m; (b) **pico** — ponto que
+  salta > 8 m mais rápido que 2,8 m/s e volta no seguinte sai; (c) **suavização** — média ponderada por 1/precisão² dos pontos
+  a ±6 s (a 2 s ≈ 7 pontos; com pulso ≥ 10 s cada ponto fica sozinho, nada muda); (d) **carro** — sai o ponto com velocidade do
+  GPS (média a ±6 s) acima de 12 km/h; (e) **pausa automática** — sai o ponto parado (velocidade do GPS < 1 km/h; ponto sem
+  velocidade fica). Na geração, o próximo ponto só entra depois de **andar 5 m** e a velocidade entre pontos é medida com base
+  mínima de 6 s. Teste sintético (ruído de 4 m, 25 picos, 5 + 8 min parado, 2 min de carro; 1.080 m a pé): `km_pesquisa`
+  1.073 m a 2 s (187 → 10 trechos; antes 10,2 km "andados" só de ruído), 1.072 m a 10 s e 1.038 m a 30 s. `n_pontos` passa a
+  contar só os pontos aceitos. `km_andado` inclui a reta do deslocamento de carro (como antes).
 - **Geração dos trechos** (`pesquisa_rota_gerar`, também ao refazer): copia as posições (`pesquisa_rota_copiar`), apaga
-  os trechos anteriores do trajeto e percorre os pontos em ordem — fora precisão > 30 m e posição marcada
-  `posicao_antiga`; **quebra o percurso** onde a velocidade passa de 2,8 m/s (~10 km/h, deslocamento de carro) ou há mais
+  os trechos anteriores do trajeto e percorre os pontos limpos em ordem (fora também posição marcada
+  `posicao_antiga`); **quebra o percurso** onde a velocidade passa de 2,8 m/s (~10 km/h, deslocamento de carro) ou há mais
   de 5 min sem posição. Cada pedaço contínuo é simplificado (Douglas-Peucker 4 m) e **cada par de vértices vira um
   `pesquisa_trecho` reto** (horários do ponto original, `dispositivo = 'rastreio <aparelho>'`, `pesquisa_id` = id do
   trajeto). Por isso o cruzamento com a programação (`trg_pp_cruzar`→`pp_recompute`, que mede o azimute do trecho
@@ -2772,9 +2795,9 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
 
 ## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
 
-- **Indicadores (2026-10-27):** card **📊 Indicadores** no bloco 🏗️ Campo do hub (`pjHub`, `#pjIndicadores`) abre o painel
-  externo `https://indicadores-aguas-mg-v2.vercel.app/#resumo` em **nova aba** (`window.open`, `noopener`). Visível a quem
-  acessa Projetos (sem gate próprio).
+- **Hub (2026-12-16, sw v632):** o bloco Obras ficou com Intervenções, Cronograma, Ramais, Pendências e Resumo de execução;
+  os cards **Plano de ataque** e **Indicadores** (painel externo) saíram do hub, e os subtítulos (`.pjhint`) abaixo de Obras,
+  Engenharia e Qualidade foram removidos. As telas `projeto_plano`/`projeto_plano_v` continuam no app, sem entrada pelo hub.
 
 Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes VCA/HDD, **válvulas**).
 
@@ -2928,13 +2951,36 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Correção:** ao abrir a intervenção, `pjPipeLoad` trocava `iv.pipe` pelo retorno de `app_proj_pipeline` (sem `asbuilt_m`) e a
     seção "Liberado para medição" mostrava "sem as built" mesmo com a metragem gravada — agora sai da etapa `as_built`.
     **Nome da etapa** `mapeamento` (HDD) → **"Planta de Esquema Hidráulico"** (`docs/migracao_proj_planta_esquema.sql`, só o nome).
+  - **"Não se aplica" no Relatório de Qualidade da Pavimentação (2026-12-11, sw v611, `docs/migracao_proj_rel_pav_nao_aplica.sql`):**
+    `rel_pav` entrou em `PJ_NA_FASE5` e na RPC `app_proj_etapa_nao_aplica` (junto do `rel_solda`); quem marca é a Qualidade (ator da
+    etapa). Conta como feito e dá para desfazer.
+  - **Aprovar item de intervenção legado (2026-12-11, `docs/migracao_proj_aprov_legado.sql`, só banco, aplicado):** `app_proj_etapa_avaliar`
+    aceita item `acionavel` **ou** `pend_legado` (legado marca os pendentes das fases 1–3 como pend_legado, fora de fila/prazo, mas a
+    tela mostra Aprovar/Reprovar). Antes dava "não há documento aguardando esta aprovação" (ex.: Vistoria cautelar da CON-06-AL-16-F14).
+  - **Resumo: busca, OS SIGOS, 4 metragens e Excel (2026-12-11, sw v607, só front):** busca por texto no topo do Resumo (as 2 abas),
+    a mesma da lista de Intervenções (`pjBusca(iv,pjRsQ)`; filtros juntos em `pjRsIvOk`). Na Medição, coluna **OS SIGOS** com o selo
+    de situação (`sgxS`) e 4 metragens das redes (`pjMedMetr4`): **Projeto** (geometria, `extensao_m`), **Puxamento** (lançado pelas
+    equipes; assentamento na VCA), **As built** e **Final (medição)** com a origem (as built; puxamento só com a opção da obra). O
+    "Exportar Excel" (`pjRsMedXlsx`, ExcelJS) substitui o CSV: faixa de título com os filtros, situação colorida, situação no SIGOS
+    por escrito (1 linha por OS), metragens numéricas, final destacada e linha de total com SOMA.
   - **Resumo › Medição redesenhada (2026-12-11, sw v606, só front):** cada intervenção cai em UMA situação — Não liberada ·
-    Liberada com pendência · Liberada sem pendência · Medida (`pjMedSit4`). Barra única proporcional + botões com nº e metragem
+    Liberada com pendência · Liberada sem pendência · Medida com pendência · Medida sem pendência (`pjMedSit4`; a Medida foi
+    separada por pendência na sw v613, roxo × azul, também no Excel). Barra única proporcional + botões com o nº de intervenções (sem metragem desde a v609; os totais ficam no cabeçalho da tabela)
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
-    metragem), com o que pede ação primeiro. "Por medição" só aparece quando já há medição. O período vale para a data da
+    metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
+  - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
+    período ("…a interditar a Rua X, entre…") e o mesmo arquivo vai em várias intervenções. No anexo da etapa `alvara` (só quando
+    o anexo não é compartilhado com outra etapa) entram só as páginas cuja rua interditada é uma das ruas da intervenção
+    (`iv.end.ruas`): `pjRelAlvaraPags` lê o texto pelo pdf.js e compara com `pjRuaKey` (sem acento, sem tipo de via, sem
+    de/da/dos, número por extenso, sem "s" final, letra dobrada = simples). Nenhuma página casou, PDF escaneado (sem texto) ou
+    outro formato (Transbetim = 1 AIV p/ todas as ruas) → arquivo inteiro. O arquivo no Storage não muda; o corte é só no PDF.
+  - **Mapas do PDF consolidado viram imagem (2026-12-11, sw v617):** o mapa do cabeçalho e o da Mobilização social eram Leaflet
+    vivo e, no PDF baixado, os blocos saíam espalhados fora da caixa. Agora são PNG do `relMapaCanvas` (`pjRelImgMapa`, desenho
+    em 2× com `zmax:19`, mostrado em 320×240 / 300×420 px): traçado + I/F ou ponto; buffer, traçado e 1 bola por imóvel. Mapa novo
+    em relatório para imprimir = imagem, nunca Leaflet.
   - **PDF consolidado › 2 · Mobilização social (2026-12-11, sw v604, `docs/migracao_proj_rel_mobsocial.sql`):** entre a 1.1 Etapas e o
     Relatório fotográfico (que vira 3; Documentos vira 4 — só quando há mobilização; sem OS o tópico não aparece e a numeração fica
     como antes). `app_proj_mobsocial_os(p_kind,p_gid)`: OS 7327900 a até 35 m, só **EXECUTADA** e **NÃO EXEC. C/ VISITA**, 1 por
@@ -2948,6 +2994,9 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     gravação da árvore (trigger BEFORE `proj_estado_estanq`, antes do `proj_estado_pct`) e o trigger `proj_doc_estanq` em
     `intervencao_documento` atualiza a execução ao anexar/trocar/remover. Os 17 lançamentos de % + foto (16 intervenções, todas com o
     relatório) foram apagados (fotos ficaram no bucket sem referência); `proj_avanco_z_estanq` recusa lançamento novo (app em cache).
+    No Relatório da intervenção (`pjRel`, "Progresso por atividade") a barra do Teste de Estanqueidade segue o % (não os
+    avanços): "pelo Relatório de Estanqueidade" / "aguarda o Relatório de Estanqueidade" (2026-12-16, sw v635); atividade com %
+    e sem lançamento mostra a barra com "sem lançamento" em vez de "não iniciada".
   - **Acesso só pela engrenagem (2026-12-11, sw v601, `docs/migracao_proj_acesso_sem_cargo.sql`):** o cargo deixou de liberar
     Obras (`proj_obras_pode`/`proj_obras_uuids`) e Qualidade (`pav_qualidade_pode`/`_uuids`, vale também na Gestão de Pavimento);
     só admin ou a liberação individual. Na virada, quem tinha só pelo cargo ganhou a liberação individual (14 de Obras, 1 de
@@ -2969,6 +3018,52 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     **Pendências** (multi, Com/Sem) ao lado do Medição (`pjFpend`, `pjFiltroDd` genérico) e etiqueta "Com pendência" no card.
     Resumo › Medição: cartão e tabela **Liberadas com pendência** (aguardando × já medidas, com a descrição), coluna Pendência e
     origem da metragem na lista e no CSV.
+  - **Metragem final: projeto OU puxamento (2026-12-11, sw v614, `docs/migracao_proj_medicao_metr_origem.sql`):** a caixinha
+    do puxamento virou o seletor **Metragem final (sem as built)** — Aguardar o as built · Puxamento da tubulação · **Projeto**
+    (`iv.ext`). Coluna nova `intervencao_medicao.metr_origem` ('pux'|'proj'|null; `usa_puxamento` espelha 'pux');
+    `app_proj_medicao_set(..., p_metr_origem)` (null = mantém, '' = sem; tela antiga com `p_usa_puxamento` segue valendo);
+    json da medição devolve `metr`. O mesmo seletor (curto) aparece na coluna **Final** do Resumo › Medição p/ quem é de obras,
+    só nas redes sem as built — grava na hora (`data-morig`). O as built sempre prevalece. Origem "Projeto" na lista e no Excel.
+  - **Excel da Medição com Rua(s) e Bairro(s)** (2026-12-11, sw v615): colunas depois do Tipo, do endereço automático (`iv.end`,
+    `pjEndRuas`/`pjEndBairros`; várias ruas separadas por " · ").
+  - **Chips de situação com seleção múltipla** (2026-12-11, sw v616): `pjRsMedSit` virou lista; cada chip liga/desliga,
+    "Todas" limpa; tabela, totais, barra e Excel (filtros no cabeçalho) seguem a seleção.
+  - **Filtro de medição** (2026-12-15, sw v629): seletor só na aba Medição, depois do tipo — Todas as medições / Medição N
+    (as que existem nas intervenções) / Sem medição (`pjRsMedNum`); filtra a base antes das situações (chips, barra, tabela,
+    totais, Por medição e Excel, que leva o filtro no cabeçalho).
+  - **Metragem congelada na medição (2026-12-14, sw v619, `docs/migracao_proj_medicao_congelada.sql`):** até aqui a metragem
+    final era calculada ao vivo (as built > puxamento/projeto), então qualquer lançamento mudava o total já medido (ex.: 14.886,86 →
+    14.651,99 em 11/12 por exclusão de puxamento e as built novos). Agora, ao informar o nº da medição numa rede, o servidor grava
+    `intervencao_medicao.metr_med` + `metr_med_org` ('ab'|'pux'|'proj') + `metr_med_em` (também no `_evento`), calculados por
+    `proj_medicao_metr_atual` (mesma regra do front; puxamento = `arv` nó `av_pullback`/`av_assentamento`). Enquanto continuar
+    medida (trocar pendência, origem ou o nº) **não muda**; tirar o nº da medição/liberação apaga — única forma de reabrir. Rede sem
+    metragem final não pode ser medida. Front: `pjMedCong`/`pjMedMetr` usam o congelado; `pjMedFonteViva`/`pjMedMetrViva` = valor de
+    hoje (card mostra "Metragem medida", data e "Hoje daria X m" se divergir; Resumo › Medição marca "congelada" e esconde o seletor
+    de origem; Excel "(congelada)"). Assinatura do `app_proj_medicao_set` não mudou. **Medição 1 (dez/2026)** carregada em 14/12 com
+    as 85 redes liberadas e a metragem do estado de 11/12 ~19h (14.886,86 m: Betim 6.925,80, Contagem 7.961,06).
+  - **Diferenças após a medição no Resumo › Medição (2026-12-14, sw v619):** `pjMedMudou(iv)` compara a metragem congelada com a
+    de hoje (`pjMedMetrViva`) e dá diferença + motivo pela origem (as built lançado · puxamento/projeto alterado · origem trocada ·
+    sem metragem final hoje). Chip vermelho **Mudou após a medição** (nº de redes + diferença total) ao lado das situações filtra a
+    tabela (`pjRsMedDif`); linha destacada, coluna **Após a medição** (diferença, "hoje X m", motivo; ordenável; total no cabeçalho);
+    "Por medição" com Total medido · Hoje daria · Diferença; Excel com Hoje daria (m), Diferença após a medição (m) e O que mudou.
+  - **Medido por DN (2026-12-16, sw v636, só front):** abaixo de "Por medição", tabela **Medido por DN** com as intervenções
+    medidas (com e sem pendência) da lista filtrada (período, consórcio, tipo, medição, busca) agrupadas por `iv.dn`: intervenções,
+    HDD, VCA e total medido (metragem medida/congelada, `pjMedMetr`) e pontuais em unidades; DN crescente, "Não informado" no fim
+    (`pjMedPorDn`). O Excel ganhou a aba **Por DN** com o mesmo quadro (só as medidas da lista exportada).
+  - **Tratar DN não informado (2026-12-16, sw v637, `docs/migracao_proj_dn_set.sql`):** clicar numa linha do "Medido por DN" filtra a
+    tabela pelas medidas daquele DN (`pjRsMedDn`, 0 = não informado; marca as situações Medida com/sem pendência; clicar de novo ou
+    no botão "DN … ✕" tira o filtro; o filtro vai para o cabeçalho do Excel). Coluna **DN** na tabela (ordenável); sem DN aparece
+    "Não informado" e, para Engenharia/Obras, um campo para informar o DN na hora → RPC `app_proj_dn_set(p_kind,p_gid,p_dn)`
+    (definer; `proj_ator_pode` eng ou obra; DN 15–2000; altera `intervencoes_lineares/_pontuais.dn`, histórico pelo trigger `a_audit`).
+  - **Filtro de DN na barra da Medição (2026-12-16, sw v638, só front):** select **Todos os DNs / DN N / DN não informado** ao lado do
+    filtro de medição (`pjRsMedDnSel`, DNs de todas as intervenções do módulo). Usa o mesmo `pjRsMedDn` do clique no "Medido por DN"
+    (os dois ficam sincronizados, `pjRsMedDnSync`) e agora vale para a tela inteira: barra, chips de situação, tabela, Por medição,
+    Medido por DN e Excel.
+  - **Medida não reabre o cadeado (2026-12-16, sw v639, `docs/migracao_proj_lock_medicao.sql`):** trigger `trg_lock_medicao` em
+    `intervencao_estado` recusa `locked` true→false quando a intervenção tem nº de medição (cobre `app_proj_liberar` e `app_proj_estado_set`);
+    na configuração o botão "Reabrir configuração" some e aparece "Na Medição N — o cadeado não pode ser reaberto" (`pjMedNumDe`). Para
+    reabrir, tirar antes o nº da medição. Motivo: o Resumo › Medição esconde as em configuração — a BET-02-SUB-01 (206 m) reaberta em 14/12
+    sumiu do total de Betim (6.925,80 → 6.719,80) com a metragem congelada intacta no banco.
   - **% sem arredondar para 100 + etapas fechadas (2026-12-11, sw v598, só front):** `pjPctR` arredonda o % das etapas, da
     árvore e da intervenção mas **só mostra 100% quando está completo** (99,67% = 99%); antes 63 de 63,21 m aparecia como 100% e
     "10 de 10 concluídas" enquanto o banco (`exec_pct` 99,9) mantinha "Execução · em andamento". Para fechar abaixo do projeto,
@@ -2992,7 +3087,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     a seção 3 (3.1, 3.2…). A tela "Relatório" do app (não o PDF) continua com progresso e avanços.
   - **Liberado para medição (2026-12-10, sw v591, `docs/migracao_proj_medicao.sql`):** seção nova depois do 5 · Encerramento,
     em **todo** tipo de intervenção. O responsável de obras (`proj_obras_pode`) marca "Liberado para medição" + **data da
-    liberação** (obrigatória, não futura) e, depois, **em qual medição** do contrato entrou (Medição 1 = jul/2026, uma por mês;
+    liberação** (obrigatória, não futura) e, depois, **em qual medição** do contrato entrou (Medição 1 = **dez/2026** desde 2026-12-14 — antes jul/2026 —, uma por mês;
     `PJ_MED_INI`). Tabela `intervencao_medicao` (estado atual, 1 por intervenção) + `intervencao_medicao_evento` (histórico),
     RPC `app_proj_medicao_set(p_kind,p_gid,p_liberado,p_data,p_medicao)`; `app_proj_pipeline_resumo`/`app_proj_pipeline`
     devolvem `medicao` {liberado,data,medicao,por,em} e a lista devolve `asbuilt_m`. Lista/mapa (Obras e Engenharia) ganharam o
@@ -3052,7 +3147,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     marcador/traçado = status (a paleta por gid saiu). **Início/fim dos trechos (2026-11-25, sw v460):** cada rede HDD/VCA
     ganha um círculo verde **"I"** no 1º vértice e um quadrado vermelho **"F"** no último (`pjPontaIcon`), ~11 px p/ dentro
     da linha (`pjPontaPos`) p/ que, onde dois trechos se encontram, o F de um e o I do outro fiquem lado a lado; só
-    aparecem com zoom ≥ 14 (`PJ_PONTA_ZOOM`, camada `pjMaps[ctx].ends`, `pjPontasZoom` no `zoomend`); passar o mouse no
+    aparecem com zoom ≥ 16 — de 16 a 17 só um ponto pequeno (8 px, sem letra), a partir de 18 com a letra I/F (14 px); antes (até v624) era zoom ≥ 14 com 16 px e as pontas escondiam os trechos (`PJ_PONTA_ZOOM`/`PJ_PONTA_ZOOM_G`, ícone trocado no zoom, camada `pjMaps[ctx].ends`, `pjPontasZoom` no `zoomend`); passar o mouse no
     trecho ou numa ponta engrossa o trecho inteiro; legenda "Início/Fim do trecho" sob o mapa. **Popup + seleção (2026-11-25, sw v462):** tocar num trecho
     (ou numa ponta I/F) ou num ponto não abre mais a intervenção direto: abre um popup (`pjMapSel`) com tipo, local, status,
     barra de **% executado** e tabela: **código da folha** (`codigo_do_documento`), **ID** (`id` da intervenção, ex.
@@ -3625,7 +3720,7 @@ admissão/desligamento voltam a ser pela planilha de usuários (`Usuarios_AcquaH
 > Dias já validados (`fisc_dia`) e RDOs fechados guardam o texto antigo. ⚠️ O `cd_no_agua` já começa com "VRP": não
 > prefixe "VRP " de novo (use `fisc_vrp()` no banco; no front, teste `/^\s*VRP/i`).
 
-> **Reorg 2026-10:** o card da home virou **"VRPs – Campo"** e o hub `vrpman` (`vmHub`) ficou **só com 🏗️ Campo**
+> **Reorg 2026-10:** o card da home virou **"VRPs – Campo"** (renomeado só **"VRPs"** em 2026-12-16, sw v632) e o hub `vrpman` (`vmHub`) ficou **só com 🏗️ Campo**
 > (Minhas OS / Visita primária). As 3 telas de **gestão — `vrpman_serv` (Gestão de serviços), `vrpman_fichas`
 > (Ficha cadastral), `vrpman_prev` (Cronograma preventivo)** — **migraram para o Auxiliar de Programação ›
 > categoria "Gestão de VRPs"** (renderizadas por `apInit()`, gate `ME.vrp_gestao`, ⚙️ `vrpman_cfg` admin). As
@@ -3723,6 +3818,10 @@ Gestão (admin **ou** `perfil.vrp_gestao_acesso`, via `vrp_pode_gestao`) — `ap
 /`_set`/`app_vrp_prev_vrp_set`/`app_vrp_prev_farol`. **Trigger** `trg_vrp_os` → `sup_notificar` (programada
 → o usuário atribuído; retorno/pendência → a gestão). `app_me` expõe `vrp_gestao`.
 
+**Hub (2026-12-16, sw v633):** tela `vrpman` com título **VRPs** e só 2 cards, sem rótulo de seção nem texto: **Meus serviços**
+(ex-"Minhas OS / Executar", `vrpman_campo`, título "Meus serviços") e **Ficha cadastral**. A **Visita primária** (`vrp`) saiu do
+hub e ficou sem entrada no app (tela e RPCs `app_vrp_visita_*` seguem no código/banco).
+
 **Frontend Campo (`index.html`, funções `vm*`):** hub `vmHub`; `vmCampoInit` (Minhas OS via
 `app_vrp_os_minhas` + "Nova OS corretiva" → `vmNovaPicker` reusa `app_vrp_listar`); wizard de 6 telas
 (`vmExecRender`: Chegada→Pressões→Condição→Serviço→**Calibração**→Finalização; substituição: Chegada→VRP anterior→VRP
@@ -3781,7 +3880,7 @@ pendência→gerar corretiva→resolver; listar/kpis/farol/programar).
 
 **Reorg (2026-09-30, "Gestão de VRPs"):** módulo renomeado de "Manutenção de VRPs" → **Gestão de VRPs**.
 - **Campo** ganhou o card **Visita primária** (`data-go="vrp"` — abre o módulo `vrp`/levantamento antigo), ao
-  lado de "Minhas OS / Executar".
+  lado de "Minhas OS / Executar". **(2026-12-16, sw v633: card removido; hub `vmHub` só com Meus serviços + Ficha cadastral.)**
 - **Gestão** = **3 cards diretos no hub do módulo** (`vmHub`, sem tela intermediária): **1) Gestão de serviços**
   (`vrpman_serv`, `vmServInit`/`vmServRender`: subtabs OS + Pendências); **2) Ficha cadastral** (`vrpman_fichas`,
   `vmFichasInit`: **lista/mapa de TODAS as VRPs** via `app_vrp_ficha_listar`, por VRP abre o overlay `#vmFicha`);
@@ -4784,7 +4883,7 @@ pela API HTTPS, no mesmo esquema do BI QSMS (`docs/migracao_bi_api.sql`):
 
 **Para quê:** a fiscalização da COPASA ver o que foi executado — tabela por **dia × ZA**, **uma linha por atividade**
 (qtd do dia + **acumulado desde 01/09/2026**), cada execução com detalhe, fotos e mapa, e **obras em andamento com linha
-permanente** (% no dia, Δ, acumulado da obra). **O Consolidador é o novo RDO** (decisão do usuário 12/11/2026): o card
+permanente** (só o avanço do dia em p.p. e metros; sem acumulado da obra desde 14/12/2026, sw v620). **O Consolidador é o novo RDO** (decisão do usuário 12/11/2026): o card
 📋 RDO saiu do Auxiliar e no lugar entrou **📋 Consolidador** (desde sw v372 na categoria **📋 Gestão Geral**, a primeira do hub, junto com 🗺️ OS Pendentes) (a tela `rdo` antiga, que já era só consulta, ficou no código sem
 card). No Consolidador cada linha é **validada** (não existe "ocultar" — só validar) e depois o **dia**; o dia validado vai
 para **Execução Física** (`fiscv`), que lê **só** o snapshot validado (só leitura). Desde a v370 ela fica no **4º bloco da
@@ -4862,7 +4961,14 @@ Física. ⚠️ O bloqueio dos outros módulos é de **tela**: RPCs que só exig
 decisão do usuário 12/11/2026; se alguma frente não tiver linha, cai para média simples e a linha avisa), a extensão total e o Δ do dia, quantas frentes têm avanço e quantas estão validadas, e **✔ todas** (valida as
 frentes pendentes da AL, uma a uma — a validação continua por frente). AL com uma frente só também ganha a linha da AL (padrão igual p/ todas — pedido do usuário). Excel
 (aba Obras) ganha as colunas **AL** e **Extensão (m)**.
-**Extensão feita (2026-11-13, sw v381, `docs/migracao_fisc_obra_extensao.sql`):** cada frente e a linha da AL mostram
+**Obras só com o dia (2026-12-14, sw v620, só front):** a pedido do usuário, o bloco de obras em andamento do Consolidador e
+da Execução Física mostra **só o avanço do dia selecionado**: coluna "No dia" = **+p.p. no dia** (obra; tipo/AL = ponderado
+pela extensão) e "Rede instalada: +Z m no dia" (Puxamento/Assentamento, `fscEhMetroRede`). Saíram o % total da obra, a barra,
+"Extensão feita X de Y" e, no ▾, a árvore "Acumulado até o dia", os **anexos** e "Todos os avanços até o dia" — o ▾ fica só
+com "Avanços lançados neste dia" (e, no Consolidador, o "O que mudou"). O banco não mudou: `fisc_dia_dados`/snapshot seguem com
+`pct`/`pct_ant`/`ext` e `app_fisc_proj_detalhe` segue existindo, mas a tela não a chama mais. Os parágrafos de Extensão feita e
+Detalhe acumulado abaixo ficam como histórico.
+**Extensão feita (2026-11-13, sw v381, `docs/migracao_fisc_obra_extensao.sql`; fora da tela desde sw v620):** cada frente e a linha da AL mostram
 "Extensão feita: X m de Y m · +Z m no dia". X/Y = metros de **rede instalada** no fim do dia — `fisc_proj_ext(kind, gid, dia)`
 (reconstrução igual à do %; só **Puxamento/pullback** no HDD e **Assentamento de tubulação** na VCA, a regra do Resumo de
 Projetos `pjRsEhMetroRede`), devolvido como `ext` em cada obra por `fisc_dia_dados` (fora do hash: dias validados não
@@ -4885,7 +4991,7 @@ cinza "sem avanço", sem ✔, fora do "✔ todas" (tipo/AL), do "Validar todas a
 "Validar o dia" (`app_fisc_dia_validar`); no calendário (`app_fisc_mes`) não entra em n/pend → dia só com obra sem avanço fica
 **vazio** ("Nada a validar"). Entra no snapshot do dia validado (a Fiscalização vê o %); Excel = situação "sem avanço"
 (`app_fisc_periodo`). Hashes não mudam: dias já validados seguem validados; avanço lançado depois com data do dia volta a exigir validação.
-**Detalhe acumulado da obra** (▾ da obra): `app_fisc_proj_detalhe(kind, gid, dia)` devolve a **árvore como estava no fim
+**Detalhe acumulado da obra** (▾ da obra; **fora da tela desde sw v620**, RPC sem uso): `app_fisc_proj_detalhe(kind, gid, dia)` devolve a **árvore como estava no fim
 do dia** achatada (`fisc_arv_linhas`: nível, nome, % / exec÷meta, e os campos `reg`/`sel` como informação), **só os
 anexos já feitos até o dia** (`anexos`: `intervencao_documento` com data ≤ fim do dia + links informados nas etapas, com
 nome/fase da `etapa_modelo`; o que falta NÃO aparece — pedido do usuário; documento substituído depois aparece só a versão
@@ -4956,7 +5062,7 @@ laranja não executada): no detalhe os grupos e as execuções ficam sem cor (pe
 origem"** (`fscOrigemHtml`: OS + serviço + situação; **não mostra como a origem foi achada** — pedido do usuário 13/11/2026, sw v379;
 o `fonte` segue no banco só p/ auditoria) e resumo "origem: Ramal predial N · Correção de vazamento N · sem origem N" na
 linha; Excel (aba Execuções) + colunas Status SIGOS / OS de origem / Serviço de origem (sem a fonte). Chaves de `extra` começando com `_` não são listadas no "chave: valor". Avanços de obra **sem "equipe"** (sw v381): a coluna `intervencao_avanco.equipe` é só o responsável do cadastro da intervenção (ex.: INOVA), não quem executou — sai da tela do Consolidador/Execução Física. bloco **Obras em andamento** (% no dia, barra, avanços do
-dia, acumulado recolhível, anexos) (o botão "Excel do mês" foi removido em 13/11, sw v396; o texto explicativo do topo sai no Consolidador, sw v398, e também na Execução Física e no Relatório consolidado · Fiscalização (`fiscv_rel`), sw v470 — o Excel é o Relatório consolidado, §21.6.1). Desempenho: dia ~1,5 s, mês ~1,4 s por ZA.
+dia; sem acumulado nem anexos desde sw v620) (o botão "Excel do mês" foi removido em 13/11, sw v396; o texto explicativo do topo sai no Consolidador, sw v398, e também na Execução Física e no Relatório consolidado · Fiscalização (`fiscv_rel`), sw v470 — o Excel é o Relatório consolidado, §21.6.1). Desempenho: dia ~1,5 s, mês ~1,4 s por ZA.
 
 **Avanço de obra corrigido (2026-12-09, sw v577, `docs/migracao_proj_avanco_editar.sql`):** cada avanço em `fisc_projetos`/
 `app_fisc_proj_detalhe` leva `editado` {n, em, por, motivo, antes:{valor,dia,hora}} (`fisc_avanco_editado`) e o hash da linha da obra
@@ -5004,7 +5110,8 @@ baixar — `excelJsLib()`; o SheetJS do app não formata célula).
   "Como ler", sem coluna "Situação do dia" no avanço; bases sem Gestor, Serviço de origem (recomposição), Fotos e Situação
   (Obras também sem Situação).
 - **13/11, sw v395:** ficha do Resumo só com consórcio, período e "gerado em"; quadro de obras só com obra, tipo, AL,
-  **% atual da obra** e rede instalada no período (saíram % no início, avanço p.p. e dias c/ avanço).
+  **% atual da obra** e rede instalada no período (saíram % no início, avanço p.p. e dias c/ avanço). **14/12, sw v620:** saiu
+  também o % atual da obra — o quadro fica obra, tipo, AL e rede instalada no período (a aba Obras, base por dia, não mudou).
 - **Versão Fiscalização (13/11, sw v395, `docs/migracao_fiscv_relatorio.sql`):** botão 📊 Relatório consolidado no bloco
   🏛️ Fiscalização (tela `fiscv_rel` → `fisc_rel` em modo `fisc`, `frlModo`). Só filtro de data e consórcio; só dias
   validados (`app_fiscv_periodo` = snapshot, o mesmo da Execução Física); resumo por agrupamento e avanço diário fixos;
@@ -5920,7 +6027,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Campo no topo de `projeto_campo` e `projeto_sup` (`pjBusca`, estado `pjFq` comum às duas): folha, ID, nome, DMC, tipo, responsável, consórcio, ruas/bairro e OS SIGOS. Ignora acento, maiúscula e separador; várias palavras = todas. Soma com os outros filtros, no mapa e na lista; os chips de prazo e o texto descritivo do topo saíram (o prazo segue nos chips de ator de cada intervenção e em Pendências); Enter com 1 resultado abre a intervenção.
 - A OS vem em `app_proj_pipeline_resumo` (`os`); sem a migração a busca só não acha pela OS.
 
-### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`)
+### Plano de ataque (app v522, `docs/migracao_proj_plano.sql`) — sem card no hub desde a v632
 
 - `projeto_plano` (Projetos › Obras, prefixo `plt`) é um menu com dois botões, **Tarefas** e **Cronograma** (v523); os dois abrem `projeto_plano_v` (`pltAbre(tab)`), que guarda o filtro de responsável de cada um (Tarefas no meu nome, Cronograma com todos). Tarefas com rede, responsável e data prevista; não altera etapas nem o % das intervenções.
 - **Tarefas**: abre no nome de quem entrou (`plano_equipe.uid`), por dia (atrasadas, não realizadas, hoje, próximas, sem data). Cada cartão traz mapa com o ponto e o traçado das redes (`pltMapa`), 🧭 Navegar, Realizado e Não realizado (motivo e data sugerida). Os mapas são criados só perto da tela (IntersectionObserver) e destruídos depois; tela cheia usa `pjMapCheio` em `pjMaps.plano`. Toque no mapa expande.
@@ -5934,7 +6041,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - `perfil.terceiro_suprimentos` liga o Suprimentos para um terceiro mesmo sem material em posse (no início, as 6 contas da PAVITHA, HDD/ZA1004; 30 contas marcadas em 07/12/2026). `terceiro_com_material` passou a considerar a marca. Desde a sw v567 é editada na tela Colaboradores (campo **Terceiro · Almoxarifado**, ver "Marcas do terceiro na tela Colaboradores").
 
-## 34. Piloto · Rastreamento das equipes em campo — telas `piloto` (hub) / `piloto_mon` / `piloto_ger` / `piloto_hist` · `docs/migracao_rastreio_piloto.sql` + `docs/migracao_rastreio_vinculo.sql` + `docs/migracao_rastreio_gestor_equipe.sql` + `docs/migracao_rastreio_app_proprio.sql` + `docs/migracao_rastreio_aparelhos_historico.sql` + Edge Function `rastreio-ingest` (2026-12-03, sw v539 → v581)
+## 34. Piloto · Rastreamento das equipes em campo — telas `piloto` (hub) / `piloto_mon` / `piloto_ger` / `piloto_hist` · `docs/migracao_rastreio_piloto.sql` + `docs/migracao_rastreio_vinculo.sql` + `docs/migracao_rastreio_gestor_equipe.sql` + `docs/migracao_rastreio_app_proprio.sql` + `docs/migracao_rastreio_aparelhos_historico.sql` + Edge Function `rastreio-ingest` + `docs/migracao_rastreio_pulso_2s.sql` (2026-12-03, sw v539 → v631)
 
 - **Onde:** card 📍 **Piloto** em 🚧 Em desenvolvimento; gate `ME.dev_acesso` (admin sempre) no `homeGate()`, em cada tela e nas RPCs (`public.rastreio_pode()`), igual à Vitrine.
 - **Origem dos dados:** só o app próprio **AcquaHub Suporte** (até a 1.3 chamado "AcquaHub Rastreio"; ver abaixo) no celular corporativo, no tempo entre pulsos definido para cada aparelho, parado ou andando. O AcquaHub (PWA) não rastreia: PWA não manda GPS em segundo plano.
@@ -5945,8 +6052,9 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Retenção de 48 h:** job pg_cron `rastreio_retencao_48h` (diário, 03:15 UTC = 00:15 em Brasília) apaga posições com mais de 48 h e aparelhos **sem pessoa** que pararam de enviar há 48 h. Substituiu o job de 90 dias da v539. O histórico de vínculos (`vinculo`) não é apagado.
 - **RPCs:** `app_rastreio_mapa(p_dia)` (aparelhos + pessoa + última posição + trajeto do dia, pontos com precisão >150 m fora do trajeto; devolve também `nome`/`za`/`ativo` para o app em cache v539), `app_rastreio_pessoas()` (perfis ativos com área/apropriação/gestor e o aparelho atual), `app_rastreio_vincular(p_aparelho, p_perfil, p_equipe default null)` (v541 trocou a assinatura de 2 args; o default mantém o app em cache funcionando; recusa aparelho já vinculado e pessoa que já tem aparelho), `app_rastreio_desvincular(p_aparelho, p_motivo, p_apagar)` (`p_apagar` apaga o aparelho e as posições). O mapa devolve também `gestor_id`/`gestor` e `gestor2_id`/`gestor2` (e `equipe_tipo`, sem uso desde a v542). `app_rastreio_aparelho_salvar` (v539) segue no banco só para o app em cache — pode sair depois.
 - **Telas (`rt*` / `rg*` / `rp*`):**
-  - `piloto` = hub com três botões (v555): 🗺️ **Monitoramento** (`piloto_mon`), ⚙️ **Gerenciar aparelhos** (`piloto_ger`) e 🕘 **Histórico dos aparelhos** (`piloto_hist`).
-  - `piloto_mon` = mapa (`mapAddCamadaBase` + `mapAddLimiteZA`) só com aparelhos vinculados; cor pela idade da última posição (azul ≤10 min — era verde até a v580 —, amarelo ≤15 min, vermelho = **sem sinal** >15 min até 12 h, cinza = desligado); toast quando alguém *passa* a ficar sem sinal com a tela aberta (`rtAvisarNovos`, compara com a carga anterior). **Layout da Mobilização social (2026-12-09, sw v579):** tela larga (até 1800 px) com **painel à esquerda** (`.rtside`, fixo ao rolar, reaproveita `.msfil`/`.msbox`/`.msck` do `mobsoc`) e **mapa grande à direita** (`#rtMap` = altura da janela − 150 px; no celular empilha: filtros › mapa › pessoas). Painel: busca com o botão-ícone **limpar filtros** (`#rtLimpa`, funil riscado) ao lado; caixa **Filtros** sempre à vista (gestor — Aprovador 1 ou 2, opção "sem gestor" —, apropriação "código · área", ZA e "Trajeto das / às"; o filtro de **Área saiu na v580** por repetir a apropriação); caixa **Situação do sinal** com caixas de seleção e contagem em 2 colunas (várias ao mesmo tempo, `rtStOff`); caixa **Pessoas** (contagem "n de m", Todas/Nenhuma) que ocupa o resto da altura até o pé do mapa, com **caixa de seleção por pessoa** (`rtOff`, desmarcada some do mapa). Os `select` da tela não ficam com o contorno azul fixo da regra global `input:focus,select` (só no foco por teclado). O botão ☰ Filtros, os chips e as pílulas de contagem saíram. **Trajeto de várias pessoas (2026-12-09, sw v581):** cada linha da lista com trajeto hoje tem um botão de trajeto (`rtTrajIds`) que liga/desliga o trajeto daquela pessoa sem esconder as outras e enquadra os trajetos ligados; com 2+ trajetos no mapa cada pessoa ganha uma cor própria (`RT_TRAJ_COR`, sem azul/amarelo/vermelho/cinza da situação; `rtTrajCores`) na linha, nas setas/pontos, na borda do pino e no botão; com 1 só, segue a cor da situação. **Passar o mouse no pino** mostra o nome completo, área · apropriação e a situação (`rtTip`, tooltip do Leaflet). "Trajeto do dia" e "Ver todas" flutuam sobre o mapa. Filtro em `rtFiltra`; **trajeto do dia (v544, `rtTrajCamada`)**: linha ligando os pontos + **pontos clicáveis** (tooltip com a hora; popup "Passou às 14:32" ou "Parado das 12:11 às 12:27 (16 min)" + Google Maps; pontos seguidos a menos de 50 m do centro do grupo viram uma parada; o 1º ponto do dia é preto, "início do dia") + **setas SVG com o sentido** do percurso (~12 por trajeto, mínimo 150 m entre elas, ângulo do trecho projetado); popup aberto de um ponto se mantém na recarga de 60 s (`rtPopKey`). **Faixa de horário (2026-12-08, sw v572):** "Trajeto das / às" (`rtJanela`/`rtTrajDe`, só no navegador, sobre o `traj` de hoje que o `app_rastreio_mapa` já manda) recorta o trajeto à faixa, liga o trajeto de todos e deixa no mapa/lista só quem tem posição na faixa; o pino continua na posição atual; início maior que o fim atravessa a meia-noite; o 1º ponto vira "início da faixa". **Pessoa em foco:** clicar no nome na lista ou no pino deixa **só ela** no mapa (com o trajeto do dia, enquadrado) e mostra "Só Fulano no mapa ✕" no topo da lista; "Ver todas" ou o ✕ voltam. Linha da lista: caixa + nome + idade da posição na cor da situação + bateria (vermelho ≤15%) e gestor · área · apropriação · parada/em deslocamento (texto inteiro no `title`); popup do pino com cargo/gestor/área/apropriação/projeto, os **alertas do celular** (v555, só se houver) e "Navegar até a pessoa" · "🕘 Histórico"; aviso de aparelhos enviando sem pessoa (abre o Gerenciar). Recarrega a cada 60 s só enquanto aberta (`rtParar` no `irPara`).
+  - `piloto` = hub com quatro botões: 🗺️ **Monitoramento** (`piloto_mon`), 📍 **Serviços programados** (`piloto_prog`, v623), ⚙️ **Gerenciar aparelhos** (`piloto_ger`) e 🕘 **Histórico dos aparelhos** (`piloto_hist`).
+  - `piloto_prog` (2026-12-15, sw v623, `docs/migracao_rastreio_servicos.sql`) = **Serviços programados**: mesmo layout do Monitoramento (classe `.rtmon` nas duas telas; o CSS que era `#piloto_mon …` virou `.rtmon …`) com tudo o que está programado num mapa só e as **pessoas por cima** (posição atual, `app_rastreio_mapa`). **Serviço e pessoa não são ligados** (decisão de 15/12; a 1ª versão casava o responsável da OS com o perfil pelo nome e ligava pino × serviço com distância — removido): a tela mostra só onde estão os serviços e onde estão as pessoas. RPC **`app_rastreio_servicos()`** (definer, gate `rastreio_pode()`, ~125 ms, ~360 KB) devolve `{hoje, sigos, pesquisa, vrp, projetos}`: **SIGOS** = carteira aberta (`"17 - sigos".os_aberta`) nos status PR/RE/PE/AV (a tela mostra só **Programada** por padrão; Recebida, Pendente e Agendamento vencido são caixas opcionais), ponto pela ligação da matrícula ou pelo endereço geocodificado (`geo_endereco`); **Pesquisa programada** = trechos `programacao_pesquisa` pendentes agrupados por colaborador (MultiLineString simplificada); **VRPs** = `vrp_os` com status `programada`; **Projetos** = intervenções não concluídas com `intervencao_programacao` (linha/ponto + datas + fase do dia no popup). **v624 (15/12):** sem filtro de período — sempre toda a programação existente; o SIGOS vem com `fam` = família do código (`sigos_cod_info`, a mesma de OS Pendentes/Vitrine/RDO, "Sem cadastro" fora do PDF) e a caixa **No mapa** abre o SIGOS por família (cor `OA_FAM_COR`, contagem na situação escolhida); a situação no SIGOS (Programada por padrão / Recebida / Pendente / Agendamento vencido) foi para o bloco Filtros. **v626 (15/12):** as pessoas seguem uma **janela fixa de rastreio: hoje das 07:00 até agora, no máximo 20:00** (13 h; `SP_J0`/`SP_J1`) — só entra no mapa/lista quem tem posição na janela (antes das 07:00 a lista avisa que o rastreio começa às 07:00), o pino fica na última posição dentro dela e o cabeçalho mostra "rastreio 07:00–HH:MM". **Clicar na pessoa** (lista ou pino) liga/desliga o **trajeto** desde 07:00 (várias ao mesmo tempo, cor por pessoa `RT_TRAJ_COR`, enquadra ao ligar), desenhado pela mesma `rtTrajCamada` do Monitoramento (agora com mapa e pontos opcionais). **v627 (15/12) — painel em três partes:** no topo busca + limpar e consórcio (vale para serviços e pessoas); **Serviços** = situação no SIGOS + categoria (subgrupos SIGOS por família e AcquaHub: pesquisa, VRPs, projetos); **Pessoas** = gestor (1º/2º aprovador, "(sem gestor)") e área (= apropriação, rótulo "área · apropriação"), opções montadas de quem tem posição na janela, "Mostrar no mapa" no cabeçalho, e a lista. Painel: busca (OS, endereço, serviço, família, pessoa) + limpar; Filtros (consórcio + situação no SIGOS); **No mapa** (SIGOS por família · AcquaHub: pesquisa, VRPs, projetos · Equipes: pessoas); **Pessoas** com posição (clicar centraliza no pino). Posições a cada 60 s, serviços a cada 5 min, só com a tela aberta (`spParar` no `irPara`).
+  - `piloto_mon` = mapa (`mapAddCamadaBase` + `mapAddLimiteZA`) só com aparelhos vinculados; cor pela idade da última posição (azul ≤10 min — era verde até a v580 —, amarelo ≤15 min, vermelho = **sem sinal** >15 min até 12 h, cinza = desligado); toast quando alguém *passa* a ficar sem sinal com a tela aberta (`rtAvisarNovos`, compara com a carga anterior). **Sem posição (2026-12-15, sw v622):** quem está vinculado mas não tem posição nas últimas 48 h (a posição mais velha é apagada) entra na lista e na contagem de **Desligado**, no fim, sem pino, com "sem posição desde DD/MM HH:MM" (último contato, `visto_em`) e caixa desabilitada; clicar abre o Histórico do aparelho. Some da lista com a faixa de horário ligada. Antes ficava só uma frase "n pessoa(s) … ainda sem posição". **Layout da Mobilização social (2026-12-09, sw v579):** tela larga (até 1800 px) com **painel à esquerda** (`.rtside`, fixo ao rolar, reaproveita `.msfil`/`.msbox`/`.msck` do `mobsoc`) e **mapa grande à direita** (`#rtMap` = altura da janela − 150 px; no celular empilha: filtros › mapa › pessoas). Painel: busca com o botão-ícone **limpar filtros** (`#rtLimpa`, funil riscado) ao lado; caixa **Filtros** sempre à vista (gestor — Aprovador 1 ou 2, opção "sem gestor" —, apropriação "código · área", ZA e "Trajeto das / às"; o filtro de **Área saiu na v580** por repetir a apropriação); caixa **Situação do sinal** com caixas de seleção e contagem em 2 colunas (várias ao mesmo tempo, `rtStOff`); caixa **Pessoas** (contagem "n de m", Todas/Nenhuma) que ocupa o resto da altura até o pé do mapa, com **caixa de seleção por pessoa** (`rtOff`, desmarcada some do mapa). Os `select` da tela não ficam com o contorno azul fixo da regra global `input:focus,select` (só no foco por teclado). O botão ☰ Filtros, os chips e as pílulas de contagem saíram. **Trajeto de várias pessoas (2026-12-09, sw v581):** cada linha da lista com trajeto hoje tem um botão de trajeto (`rtTrajIds`) que liga/desliga o trajeto daquela pessoa sem esconder as outras e enquadra os trajetos ligados; com 2+ trajetos no mapa cada pessoa ganha uma cor própria (`RT_TRAJ_COR`, sem azul/amarelo/vermelho/cinza da situação; `rtTrajCores`) na linha, nas setas/pontos, na borda do pino e no botão; com 1 só, segue a cor da situação. **Passar o mouse no pino** mostra o nome completo, área · apropriação e a situação (`rtTip`, tooltip do Leaflet). "Trajeto do dia" e "Ver todas" flutuam sobre o mapa. Filtro em `rtFiltra`; **trajeto do dia (v544, `rtTrajCamada`)**: linha ligando os pontos + **pontos clicáveis** (tooltip com a hora; popup "Passou às 14:32" ou "Parado das 12:11 às 12:27 (16 min)" + Google Maps; pontos seguidos a menos de 50 m do centro do grupo viram uma parada; o 1º ponto do dia é preto, "início do dia") + **setas SVG com o sentido** do percurso (~12 por trajeto, mínimo 150 m entre elas, ângulo do trecho projetado); popup aberto de um ponto se mantém na recarga de 60 s (`rtPopKey`). **Faixa de horário (2026-12-08, sw v572):** "Trajeto das / às" (`rtJanela`/`rtTrajDe`, só no navegador, sobre o `traj` de hoje que o `app_rastreio_mapa` já manda) recorta o trajeto à faixa, liga o trajeto de todos e deixa no mapa/lista só quem tem posição na faixa; o pino continua na posição atual; início maior que o fim atravessa a meia-noite; o 1º ponto vira "início da faixa". **Pessoa em foco:** clicar no nome na lista ou no pino deixa **só ela** no mapa (com o trajeto do dia, enquadrado) e mostra "Só Fulano no mapa ✕" no topo da lista; "Ver todas" ou o ✕ voltam. Linha da lista: caixa + nome + idade da posição na cor da situação + bateria (vermelho ≤15%) e gestor · área · apropriação · parada/em deslocamento (texto inteiro no `title`); popup do pino com cargo/gestor/área/apropriação/projeto, os **alertas do celular** (v555, só se houver) e "Navegar até a pessoa" · "🕘 Histórico"; aviso de aparelhos enviando sem pessoa (abre o Gerenciar). Recarrega a cada 60 s só enquanto aberta (`rtParar` no `irPara`).
   - `piloto_ger` (v555, **redesenhada na v562** para ficar mais leve; tela larga de computador, sem cartões de KPI): **divulgação progressiva** — a lista mostra só o essencial e o resto abre numa gaveta.
     - **Aparelhos novos** (`#rgNovos`): faixa amarela no topo, só quando há celular enviando sem pessoa ("N aparelhos novos esperando vínculo"), os 3 mais recentes + "Ver os outros N"; 1 linha por aparelho (ID, modelo, versão, enviando desde, última posição) com **🔗 Vincular** e 🕘. Saíram da tabela.
     - **Busca** + **segmentos com contagem** (`#rgSeg`): Todos · ⚠️ Precisam de atenção (sem sinal ou algum alerta do celular, incl. app desatualizado) · Sem sinal. **⭳ Exportar** (CSV de todos, com e sem pessoa) e ↻.
@@ -5965,8 +6073,9 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Tempo entre pulsos por aparelho (v555, `docs/migracao_rastreio_aparelhos_historico.sql`):** `"22 - rastreio".aparelho.intervalo_s` (15–3600; aparelho novo nasce com 60 s só para começar a enviar; os que existiam herdaram o valor único da v554). Definido na tabela do `piloto_ger` (`app_rastreio_intervalo_salvar(p_aparelho, p_intervalo_s)`, gate `rastreio_pode()`, grava evento `intervalo_alterado` {de, para} com o autor). O `rastreio-ingest` devolve `{ok, gravadas, intervalo_s}` do próprio aparelho (via `rastreio_app_sync`) quando vem o header `x-rastreio-app`; o app aplica no envio seguinte. A configuração única da v554 (`"22 - rastreio".config`, `rastreio_config()`, `app_rastreio_config()`, `app_rastreio_config_salvar(int)`) ficou no banco só para o app em cache v554 e sai com `docs/migracao_rastreio_config_drop.sql` **depois** que a v555 estiver no ar.
   - **Retrato do celular e eventos (app 1.2, versionCode 3, v555):** a cada pulso o app tira um retrato (`Estado.java`) do que o usuário pode mexer e atrapalha o rastreio — `localizacao`, `gps`/`loc_rede`, `modo_aviao`, `dados_moveis` (`TelephonyManager.isDataEnabled`, senão `Settings.Global mobile_data`; ausente se o Android não deixar ler), `wifi`, `rede` (wifi/movel/nenhuma) + `internet` (rede validada), `posicao_ok` (GPS com posição nova), `economia_energia`, `sem_otimizacao_bateria`, `restrito_segundo_plano`, `perm_localizacao`/`perm_segundo_plano`, `bateria`/`carregando`, `chip`, `operadora`, `fila`, `modelo`, `android`, `app_versao`, `ligado_ha_min` — e compara com o anterior: cada mudança vira **evento** (`localizacao_desligada/ligada`, `modo_aviao_ligado/desligado`, `dados_moveis_desligados/ligados`, `wifi_*`, `sem_internet`/`internet_voltou`, `gps_sem_sinal`/`gps_sinal_voltou`, `economia_energia_*`, `permissao_localizacao_*`, `permissao_segundo_plano_*`, `otimizacao_bateria_*`, `app_restringido`/`app_liberado`, `carregador_*`, `chip_*`, `bateria_baixa` ao cruzar 15%). Receptores (modo avião, localização, economia de energia, carregador, Wi-Fi, rede, `ContentObserver` de dados móveis) conferem o retrato 3 s depois da mudança e já tentam enviar. Ciclo de vida: `celular_ligado` (boot, com `parado_min` e `desligado_normalmente`), `desligando` (`ACTION_SHUTDOWN`, gravado na hora), `app_iniciado` (instalação), `app_atualizado`, `app_reaberto` (o Android reabriu o serviço), `app_ficou_parado` (fora do boot, mais de 3 pulsos/5 min sem pulso), `servico_parado`. Eventos vão numa 2ª tabela da fila offline (`ev`, fila.db v2) e sobem junto com as posições (`{device_id, location[], eventos[], estado}`); sem posição, o retrato sobe mesmo assim.
   - **No banco:** `aparelho.estado` (último retrato), `estado_em`, `modelo`, `app_versao` (do retrato ou do header — o app 1.1 também aparece com a versão) e a tabela **`"22 - rastreio".evento`** (`aparelho` sem FK — fica depois de apagar o aparelho —, `ts`, `origem` celular/acquahub, `tipo`, `detalhe` jsonb, `perfil_id` = pessoa vinculada no momento, `autor`; único `(aparelho, ts, tipo)`; **não entra na retenção de 48 h**). `rastreio_app_sync(p_aparelho, p_estado, p_eventos, p_versao)` (só service_role, chamada pelo `rastreio-ingest`; evento com data ilegível ganha a hora do servidor) grava retrato e eventos e devolve o `intervalo_s`. `app_rastreio_vincular`/`_desvincular` gravam `vinculado`/`desvinculado`/`aparelho_apagado`; `app_rastreio_mapa` devolve `intervalo_s`, `estado`, `estado_em`, `modelo`, `app_versao`; `app_rastreio_historico(p_aparelho, p_de, p_ate)` monta o histórico (sem aparelho = lista de aparelhos).
-  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s; o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
+  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
   - **Religa sozinho (app 1.5, versionCode 6, sw v575, 2026-12-09):** no piloto 3 de 4 celulares ficaram parados com exit-info `LOW_MEMORY`. O logcat do NQS97 mostrou a causa: com `RUN_ANY_IN_BACKGROUND=ignore` o Android **nega o primeiro plano** ("Service.startForeground() not allowed due to bg restriction"), o serviço roda como processo em cache (adj 975), o lmkd o mata primeiro mesmo com memória sobrando, e o Android marca o processo como "bad" e o deixa *stopped* — reiniciar não resolve (app *stopped* não recebe o boot). A liberação dada pelo cabo logo antes de um `adb reboot` pode se perder (o appops grava em disco com atraso): depois de `appops set` rode `cmd appops write-settings`. A 1.5 traz o **Vigia** (`Vigia.java`, JobScheduler a cada 15 min, persistido) que religa o serviço se o processo morreu sem restrição (evento `app_religado_pelo_vigia`). **Sem ícone e sem nada para o usuário tocar** (decisão de 09/12). O app restrito/*stopped* continua só pelo cabo. Limpeza dos celulares (só WhatsApp + AcquaHub em segundo plano) em `COPASA\Rastreio\limpeza_<serial>_2026-12-09.txt` (fora do repo).
+  - **Pulso de 2 s (app 1.6, versionCode 7, sw v630, 2026-12-15):** o Gerenciar ganhou a opção **a cada 2 s** (`RT_INTS`); banco aceita 2–3600 s (`aparelho_intervalo_s_check` e `app_rastreio_intervalo_salvar`), e o `rastreio_app_sync` com trajeto de pesquisa aberto devolve `least(10, pulso do aparelho)` (pesquisa não deixa o 2 s mais lento). O app 1.6 aceita 2–3600 s, pede GPS a cada `max(1 s, pulso/2)` (antes mín. 5 s), troca a posição pela mais nova depois de `min(10 s, pulso)` e, com pulso abaixo de 10 s, **grava toda posição na fila mas envia em lotes a cada 10 s** (`ENVIO_MIN_MS`) — evita 1 chamada à Edge Function a cada 2 s. App ≤ 1.5 ignora valores < 10 s (segue no tempo anterior; o Gerenciar avisa "vale depois de atualizar o app para a 1.6"). Cuidado: 2 s = ~23 mil posições em 13 h por celular no `traj` do `app_rastreio_mapa`; use só em quem precisa.
   - **`rastreio_ingest` ignora posição repetida** (mesmo aparelho + mesma `ts`), porque a fila reenvia o lote quando a resposta se perde.
 - **Cuidados:** ainda sem filtro de horário de trabalho nem termo de ciência (LGPD), necessários antes de levar para todas as equipes. O endpoint só aceita envio com o header `x-rastreio-app`; quem souber o formato ainda consegue criar aparelho sem pessoa (não aparece no mapa e some em 48 h se parar de enviar).
 
@@ -6088,3 +6197,5 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - Reembolsos, Fora das Contas e Adiantamentos precisam de `docs/migracao_fin_bi_ocultas.sql` e de um novo envio da Consulta de Parcelas (a carga passou a levar a "Data de cadastro").
 - Na Verificação, o Power BI lista os títulos dentro da matriz; no app a matriz vai até a conta N4 e os títulos a pagar vêm na tabela ao lado.
 - Conferido com o Power BI: Reembolsos, Fora das Contas, Verificação e Detalhes batem. Em Adiantamentos os valores batem, mas em 19 de 150 a lista "NFs de substituição" difere: são NFs do mesmo fornecedor pagas no mesmo dia, e o Power Query ordena só pela data.
+
+- 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
