@@ -6189,3 +6189,5 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
 
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
+
+- 2026-12-17: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
