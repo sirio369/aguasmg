@@ -6188,6 +6188,29 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
 
+### Gestão Financeira: descritivo em tela própria (2026-12-17, sw v640)
+
+- Na Visão Geral e no Orçado × Realizado, tocar no valor de Orçado, Pago/Realizado ou A pagar abre a tela do descritivo daquele ponto, com Voltar. A tabela embaixo da matriz saiu; tocar no nome da linha só abre/fecha.
+
+### Abas ocultas no Power BI: só administrador (2026-12-10, sw v587)
+
+- Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
+- A restrição é só na tela: as funções do banco continuam entregando os dados a quem tem acesso ao BI.
+- Gestão da Produção ganhou também Visão Geral, Plano Semanal e Mensal e Performance (IRVP), todas só para admin (sw v588). A Performance precisa de `docs/migracao_prod_perf.sql` e da carga do `Parametros_Performance.xlsx`; os volumes vêm direto das tabelas do AcquaHub (o Power BI usa CSVs, que podem estar um ou dois meses atrás).
+- Gestão Financeira ganhou Verificação Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas e Adiantamentos, e o QSMS a Visão Geral, todas só para admin (sw v589).
+- Reembolsos, Fora das Contas e Adiantamentos precisam de `docs/migracao_fin_bi_ocultas.sql` e de um novo envio da Consulta de Parcelas (a carga passou a levar a "Data de cadastro").
+- Na Verificação, o Power BI lista os títulos dentro da matriz; no app a matriz vai até a conta N4 e os títulos a pagar vêm na tabela ao lado.
+- Conferido com o Power BI: Reembolsos, Fora das Contas, Verificação e Detalhes batem. Em Adiantamentos os valores batem, mas em 19 de 150 a lista "NFs de substituição" difere: são NFs do mesmo fornecedor pagas no mesmo dia, e o Power Query ordena só pela data.
+
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
 
-- 2026-12-17 (sw v641): **BI** vira módulo próprio na Home (Suporte): sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). O card aparece para quem vê ou carrega algum BI (QSMS: mesmo acesso de antes). Sem SQL.
+### QSMS campo — fotos extras nos checklists (2026-12-17, sw v640)
+
+- Checklist Segurança, reaterro e recomposição ganham **Fotos extras (opcional)**: **Adicionar pela câmera** ou **da galeria** (várias de uma vez), até 20 por lançamento (`SST_EXTRA_MAX`), com **Remover** por foto. Vale no rascunho e na fila offline.
+- Vão como anexos `foto_extra_N`; as RPCs já gravam todo anexo `foto_*` em `fotos` — **sem migração**. Aparecem no detalhe da gestão e, nos checklists do POP-022, no PDF ("Foto extra").
+
+### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
+
+- O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
+
+- 2026-12-17 (sw v642): **BI** vira módulo próprio na Home, na seção **Em desenvolvimento** (gate `dev_acesso`, como Piloto e Pesquisa - Rastreador; sem acesso o card aparece com 🔒). Sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). Enquanto estiver em desenvolvimento, quem não tem `dev_acesso` não entra nos BIs pelo app. Dentro do BI, cada painel segue o próprio acesso. Sem SQL.
