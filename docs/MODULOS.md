@@ -6214,3 +6214,6 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - Mão de obra e locação: cada mês é repartido entre as parcelas do custo; a conta N4 é a "Mão de Obra" / "Equipamentos" do mesmo nível 3 na aba Final. A contingência sem mês vai para o último mês.
 - A carga é recusada se o detalhe não somar igual à aba Final por consórcio × conta × mês.
 - Conferido com os arquivos antigos (17/12): Consolidado 0 divergências em 5.898 chaves; Detalhado só difere na grafia "Pacote de Dados"/"Pacote de dados"; total R$ 100.118.168,40.
+
+- O mesmo envio atualiza o orçamento de **Pessoas** (aba Mão de Obra) e de **Frota** (aba Locação); os campos antigos `Base_Orcamento.xlsx` e `Orcamento_Equipamentos.xlsx` saíram. Posição/veículo comum conta uma vez (Consórcio Real). Cada área grava com a própria permissão de carga; se uma falhar, o aviso diz qual.
+- Conferido (17/12): Pessoas 2.849 linhas e Frota 2.827 linhas + 16 áreas, iguais às bases atuais.

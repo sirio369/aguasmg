@@ -11436,7 +11436,7 @@ const FIN_TIPOS=['extrato','parcelas','plano','orcamento','orcamento_det','aprop
 const FIN_TIPO={aprovado:'Orçamento Aprovado',extrato:'Extrato',parcelas:'Consulta de Parcelas',plano:'Plano de Contas',orcamento:'Orçamento Consolidado',orcamento_det:'Orçamento Detalhado',apropriacoes:'Apropriações Manuais'};
 // campos da tela: o Orçamento Aprovado é um arquivo só que grava os tipos 'orcamento' e 'orcamento_det'
 const FIN_SLOTS=['extrato','parcelas','plano','aprovado','apropriacoes'];
-const FIN_SUB={aprovado:'Orçamento Aprovado.xlsx como está · abas Final, Mão de Obra, Locação, Despesas e Material · envie a cada revisão',extrato:'Extrato como sai do SIENGE (todas as contas das empresas 11 e 12) · também aceita o Extrato.xlsx já tratado',parcelas:'consulta_de_parcelas.xlsx · exportação do SIENGE, aba Sheet1',plano:'Plano de Contas - BBL.xlsx · aba Plano de Contas',
+const FIN_SUB={aprovado:'Orçamento Aprovado.xlsx como está · atualiza Financeiro, Pessoas e Frota · envie a cada revisão',extrato:'Extrato como sai do SIENGE (todas as contas das empresas 11 e 12) · também aceita o Extrato.xlsx já tratado',parcelas:'consulta_de_parcelas.xlsx · exportação do SIENGE, aba Sheet1',plano:'Plano de Contas - BBL.xlsx · aba Plano de Contas',
   orcamento:'Orçamento Consolidado.xlsx · aba Planilha1',orcamento_det:'Orçamento Detalhado.xlsx · aba Detalhe',apropriacoes:'Apropriações Manual.xlsx · aba Plan1'};
 const FIN_P=(()=>{
   const norm=s=>String(s==null?'':s).replace(/\s+/g,' ').trim();
@@ -11568,11 +11568,38 @@ const FIN_P=(()=>{
     const A=soma(cons,'Soma de Valor'), B=soma(det,'Valor');
     for(const k of new Set([...A.keys(),...B.keys()])) if(Math.abs((A.get(k)||0)-(B.get(k)||0))>0.05)
       nao('O detalhe não fecha com a aba "Final" em '+k+' (Final '+(A.get(k)||0).toFixed(2)+', detalhe '+(B.get(k)||0).toFixed(2)+')');
-    return {semMes,ultimo,
+    return {semMes,ultimo,meses,
       orcamento:{linhas:cons,somas:{'Soma de Valor':cons.reduce((t,o)=>t+o['Soma de Valor'],0)},fora:0},
       orcamento_det:{linhas:det,somas:{'Valor':det.reduce((t,o)=>t+o['Valor'],0)},fora:0}};
   }
-  return {detectar,ler,aprovado,ehAprovado};
+  // As bases de Pessoas (headcount) e Frota (locação) saem das abas Mão de Obra e Locação do mesmo arquivo.
+  function aprovadoBases(abas,meses){
+    const nao=m=>{ throw new Error(m+' — nada foi alterado.'); };
+    const tabela=(nome,cols)=>{ const rows=abas[nome];
+      const i=rows.findIndex(r=>r&&r.some(v=>norm(v)==='Consórcio')); if(i<0) nao('Não achei o cabeçalho na aba "'+nome+'"');
+      const H=rows[i].map(norm), ix={}; for(const c of cols){ const j=H.indexOf(c); if(j<0) nao('Falta a coluna "'+c+'" na aba "'+nome+'"'); ix[c]=j; }
+      return rows.slice(i+1).map(r=>r||[]).filter(r=>!vazio(r[ix['Consórcio']])).map(r=>c=>r[ix[c]]); };
+    const nivel=v=>{ const t=norm(v), k=t.indexOf(' - '); return k<0?[t,t]:[t.slice(0,k),t.slice(k+3)]; };
+    const comum=v=>norm(v).toUpperCase()==='SIM';
+    // posição ou veículo comum está nas duas abas de consórcio: conta uma vez, na linha do Consórcio Real
+    const conta=g=>!comum(g('Comum'))||norm(g('Consórcio'))===norm(g('Consórcio Real'));
+    const PROJ={'Águas Integradas':'Contagem','Eficiência Hídrica':'Betim'};
+    const Q=meses.map((_,k)=>'Q'+String(k+1).padStart(2,'0')), QL=meses.map((_,k)=>'Q'+(k+1));
+    const pessoas=[], locacao=new Map(), areas=new Map();
+    for(const g of tabela('Mão de Obra',['Consórcio','Consórcio Real','Comum','Nivel 3 - Aprop Obra','FUNÇÃO',...Q])){
+      if(!conta(g)) continue; const [cod_area,area]=nivel(g('Nivel 3 - Aprop Obra'));
+      const projeto=comum(g('Comum'))?'Ambos':PROJ[norm(g('Consórcio'))]; if(!projeto) nao('Consórcio desconhecido na aba "Mão de Obra": '+norm(g('Consórcio')));
+      Q.forEach((c,k)=>{ const h=numero(g(c)); if(h) pessoas.push({cod_area,area,funcao:norm(g('FUNÇÃO')),projeto,mes:meses[k],headcount:h}); });
+    }
+    for(const g of tabela('Locação',['Consórcio','Consórcio Real','Comum','COD SIENGE','Nivel 3 - Aprop Obra','DESCRIÇÃO',...QL])){
+      if(!conta(g)) continue; const cc=norm(g('COD SIENGE')), item=norm(g('DESCRIÇÃO')).toUpperCase(), cons=norm(g('Consórcio Real'));
+      QL.forEach((c,k)=>{ const q=numero(g(c)); if(!q) return; areas.set(cc,norm(g('Nivel 3 - Aprop Obra')));
+        const id=[cons,cc,item,meses[k]].join('|'), o=locacao.get(id)||{consorcio:cons,cod_cc:cc,item,mes:meses[k],qtd:0}; o.qtd+=q; locacao.set(id,o); });
+    }
+    if(!pessoas.length||!locacao.size) nao('As abas "Mão de Obra" e "Locação" vieram sem quantidades');
+    return {pessoas:{orcamento:pessoas},frota:{orcamento:[...locacao.values()],area:[...areas].map(([cod_cc,area])=>({cod_cc,area}))}};
+  }
+  return {detectar,ler,aprovado,ehAprovado,aprovadoBases};
 })();
 let FIN_AC=null, FIN_AC_T=0, fincDados=null, fincRodando={}, fincAlvo=null, fincFila=Object.fromEntries(FIN_SLOTS.map(t=>[t,[]]));
 async function finAcesso(force){
@@ -11628,6 +11655,24 @@ function fincRender(){
   const h=$('#fincHist'), H=(fincDados||{}).historico||[];
   h.innerHTML=H.length?H.map(f=>'<div class="sgrow"><div class="t"><span>'+vEsc(FIN_TIPO[f.tipo]||f.tipo)+'</span><span>'+spbDH(f.enviado_em)+'</span></div><div>'+fincResumo(f)+'</div><div class="m">'+vEsc(f.nome||'')+(f.por?' · '+vEsc(f.por):'')+'</div></div>').join(''):'<p class="sub">Nenhuma carga ainda.</p>';
 }
+// orçamento de Pessoas e de Frota tirado do mesmo arquivo; cada um respeita a permissão de carga da própria área
+async function finBasesOrcamento(B,nome,sha){
+  const avisos=[];
+  for(const [rotulo,pre,tabelas] of [['Pessoas','app_pes',B.pessoas],['Frota','app_frota',B.frota]]){
+    let id=null;
+    try{
+      const {data:ini,error:e0}=await sb.rpc(pre+'_carga_iniciar',{p_tipo:'orcamento',p_nome:nome,p_sha256:sha}); if(e0) throw e0; id=ini.carga_id;
+      for(const [tab,rows] of Object.entries(tabelas)) for(let i=0;i<rows.length;i+=400){
+        const {error}=await sb.rpc(pre+'_carga_lote',{p_carga:id,p_tabela:tab,p_linhas:rows.slice(i,i+400)}); if(error) throw error; }
+      const {data:fim,error:e2}=await sb.rpc(pre+'_carga_finalizar',{p_carga:id}); if(e2) throw e2;
+      avisos.push(rotulo+': '+spbN(fim.linhas)+' linhas');
+    }catch(e){
+      if(id) try{ await sb.rpc(pre+'_carga_falha',{p_carga:id,p_erro:String((e&&e.message)||e)}); }catch(_){}
+      avisos.push('⚠️ '+rotulo+' não atualizou: '+((e&&e.message)||e));
+    }
+  }
+  return avisos;
+}
 async function fincEnviarArquivo(tipo,file){
   if(!navigator.onLine){ toast('Sem internet — a carga precisa estar online.'); return; }
   if(fincRodando[tipo]) return;
@@ -11659,7 +11704,9 @@ async function fincEnviarArquivo(tipo,file){
       const O=FIN_P.aprovado(abas);   // os dois conjuntos são lidos e conferidos antes de qualquer envio
       const a=await gravar('orcamento',O.orcamento,sha,'Consolidado: '); gravados=1;
       const b=await gravar('orcamento_det',O.orcamento_det,sha,'Detalhado: '); gravados=2;
-      it.r={status:'ok',linhas:a.linhas+b.linhas,resumo:a.resumo,aviso:[a.aviso,b.aviso,O.semMes?spbBRL(O.semMes)+' de contingência sem mês entraram em '+spbDia(O.ultimo).slice(3):''].filter(Boolean).join(' · ')};
+      it.msg='Atualizando Pessoas e Frota…'; fincRender();
+      const extra=await finBasesOrcamento(FIN_P.aprovadoBases(abas,O.meses),file.name,sha);
+      it.r={status:'ok',linhas:a.linhas+b.linhas,resumo:a.resumo,aviso:[a.aviso,b.aviso,...extra,O.semMes?spbBRL(O.semMes)+' de contingência sem mês entraram em '+spbDia(O.ultimo).slice(3):''].filter(Boolean).join(' · ')};
     } else {
       const L=FIN_P.ler(abas,tipo);
       if(!L.linhas.length) throw new Error('Nenhuma linha no arquivo — nada foi alterado.');
@@ -13398,7 +13445,7 @@ const FRT_TL=(()=>{
   return {ler,texto};
 })();
 const FRT_TL_CONS={tl_cai:'Águas Integradas',tl_ceh:'Eficiência Hídrica'};
-const FRT_TIPOS=['orcamento','depara','leves','tl_cai','tl_ceh'];
+const FRT_TIPOS=['depara','leves','tl_cai','tl_ceh'];
 const FRT_TIPO={orcamento:'Orçamento de locação',depara:'De-para de equipamentos',leves:'Equipamentos leves',abastecimento:'Abastecimentos (combustível)',
   tl_cai:'Ticket Log — Águas Integradas',tl_ceh:'Ticket Log — Eficiência Hídrica'};
 const FRT_SUB={orcamento:'Orcamento_Equipamentos.xlsx · abas Orcamento e Areas (gerado do REV21, aba Locação)',depara:'De_Para_Equipamentos.xlsx · abas DePara e Itens (descrição → item do orçamento → grupo)',
@@ -13719,7 +13766,7 @@ const HC_P=(()=>{
     return null; }
   return {ler};
 })();
-const HC_TIPOS=['contratados','orcamento','depara'];
+const HC_TIPOS=['contratados','depara'];
 const HC_TIPO={contratados:'Base de contratados',orcamento:'Orçamento de pessoal',depara:'De-para de cargo'};
 const HC_SUB={contratados:'Base_Contratados.xlsx · aba CONTRATADOS (CPF, matrícula e nascimento não são gravados)',orcamento:'Base_Orcamento.xlsx · aba ORÇAMENTO (headcount por posição × mês, jul/26 a jun/31)',
   depara:'De_Para_Cargo_Area.xlsx · ÁREA + FUNÇÃO da folha → cargo do orçamento'};
@@ -13793,6 +13840,7 @@ async function hccEnviar(it,tipo){
     wb.SheetNames.forEach(n=>{ abas[n]=X.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:null}); });
     const L=HC_P.ler(abas);
     if(!L) throw new Error('Não reconheci o arquivo (esperado: '+HC_SUB[tipo]+') — nada foi alterado.');
+    if(L.tipo==='orcamento') throw new Error('O orçamento de pessoal agora vem do Orçamento Aprovado, enviado em Carga dos BIs › Custos — nada foi alterado.');
     if(L.tipo!==tipo){ it.nota='Reconhecido como "'+HC_TIPO[L.tipo]+'" e carregado no campo certo.'; tipo=L.tipo; }   // arquivo no campo errado: o tipo vem do conteúdo
     const total=Object.values(L.tabelas).reduce((s,a)=>s+a.length,0); if(!total) throw new Error('Nenhuma linha no arquivo — nada foi alterado.');
     it.msg='Enviando…'; hccRender();
