@@ -18,6 +18,11 @@ BT="$BASE/sdk/build-tools/35.0.0"
 JAR="$BASE/sdk/platforms/android-35/android.jar"
 CH="$BASE/chave"; KS="$CH/acquahub-rastreio.keystore"; SENHA_ARQ="$CH/senha.txt"
 
+# a versão que o app manda ao AcquaHub (BuildInfo.VERSAO) tem de ser a mesma do versionName do manifesto
+VM="$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)"
+VJ="$(grep -o 'VERSAO = "[^"]*"' src/br/com/aguasmg/rastreio/BuildInfo.java | cut -d'"' -f2)"
+[ "$VM" = "$VJ" ] || { echo "Versões diferentes: AndroidManifest $VM × BuildInfo $VJ — iguale antes de compilar."; exit 2; }
+
 rm -rf out && mkdir -p out/classes out/dex
 "$BT/aapt2.exe" link -o out/base.apk -I "$JAR" --manifest AndroidManifest.xml
 javac -nowarn --release 11 -classpath "$JAR" -d out/classes $(find src -name '*.java')

@@ -54,6 +54,10 @@ public class RastreioService extends Service implements LocationListener {
     static final String URL_INGEST = "https://lwttadkctfznidzvmury.supabase.co/functions/v1/rastreio-ingest";
     static final int LOTE = 200;
     static final int PADRAO_S = 60;
+    /** Menor tempo entre pulsos aceito (1.6: 2 s; antes 10 s). */
+    static final int MIN_S = 2;
+    /** Com pulso abaixo disso, a fila é enviada no máximo a cada 10 s (lote com as posições acumuladas). */
+    static final long ENVIO_MIN_MS = 10_000L;
 
     private HandlerThread thread;
     private Handler h;
@@ -65,10 +69,13 @@ public class RastreioService extends Service implements LocationListener {
     private String id;
     private int intervaloS = PADRAO_S;
     private int intervaloGps = -1;
+    private long ultimoEnvio;
     private JSONObject estado;
     private BroadcastReceiver receptor;
     private ContentObserver observador;
     private ConnectivityManager.NetworkCallback redeCb;
+    /** true enquanto o serviço está de pé neste processo (o Vigia confere; processo morto = volta a false). */
+    static volatile boolean rodando;
 
     static void iniciar(Context ctx, String origem) {
         try {
@@ -84,7 +91,8 @@ public class RastreioService extends Service implements LocationListener {
                 prefs.edit().putLong("ultimo_pulso", System.currentTimeMillis()).apply();
                 registrar();
                 verificarEstado();
-                enviar();
+                // pulso curto (2 s): guarda toda posição, mas só envia a cada ENVIO_MIN_MS (o mapa não precisa de 1 chamada a cada 2 s)
+                if (intervaloS * 1000L >= ENVIO_MIN_MS || System.currentTimeMillis() - ultimoEnvio >= ENVIO_MIN_MS) enviar();
             } catch (Exception e) { Log.e(TAG, "pulso: " + e); }
             h.removeCallbacks(this); // o envio pode ter reagendado (tempo novo): fica um pulso só
             h.postDelayed(this, intervaloS * 1000L);
@@ -122,10 +130,10 @@ public class RastreioService extends Service implements LocationListener {
 
     private void primeiroPlano() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        nm.createNotificationChannel(new NotificationChannel("rastreio", "Rastreio", NotificationManager.IMPORTANCE_MIN));
+        nm.createNotificationChannel(new NotificationChannel("rastreio", "Suporte", NotificationManager.IMPORTANCE_MIN));
         Notification n = new Notification.Builder(this, "rastreio")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("AcquaHub Rastreio")
+            .setContentTitle("AcquaHub Suporte")
             .setOngoing(true)
             .build();
         if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
@@ -160,6 +168,8 @@ public class RastreioService extends Service implements LocationListener {
         h.post(this::pedirGps);
         h.post(this::ouvirMudancas);
         h.postDelayed(pulso, 10_000L);
+        rodando = true;
+        Vigia.agendar(this);
     }
 
     /** Como o app (re)começou: celular ligado, app atualizado, instalação ou o sistema reabriu depois de matar. */
@@ -170,6 +180,7 @@ public class RastreioService extends Service implements LocationListener {
         if (origem != null && (origem.contains("BOOT_COMPLETED") || origem.contains("QUICKBOOT"))) tipo = "celular_ligado";
         else if (origem != null && origem.contains("MY_PACKAGE_REPLACED")) tipo = "app_atualizado";
         else if ("instalacao".equals(origem)) tipo = "app_iniciado";
+        else if ("vigia".equals(origem)) tipo = "app_religado_pelo_vigia";
         else tipo = "app_reaberto";
         try {
             JSONObject d = new JSONObject().put("versao", BuildInfo.VERSAO);
@@ -264,7 +275,7 @@ public class RastreioService extends Service implements LocationListener {
         if (intervaloGps == intervaloS) return;
         try {
             lm.removeUpdates(this);
-            long ms = Math.max(5_000L, intervaloS * 500L);
+            long ms = Math.max(1_000L, intervaloS * 500L);
             for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER}) {
                 if (lm.getAllProviders().contains(p)) {
                     lm.requestLocationUpdates(p, ms, 0f, this, thread.getLooper());
@@ -282,7 +293,9 @@ public class RastreioService extends Service implements LocationListener {
         if (ultima == null) { ultima = l; return; }
         long dt = l.getTime() - ultima.getTime();
         // fica com a mais nova; se forem quase simultâneas, com a mais precisa (GPS × rede)
-        if (dt > 10_000L || (dt > -10_000L && l.getAccuracy() <= ultima.getAccuracy())) ultima = l;
+        // janela de "quase simultâneas" = 10 s, ou o próprio pulso se ele for menor (pulso de 2 s não pode ficar preso numa posição)
+        long jan = Math.min(10_000L, intervaloS * 1000L);
+        if (dt > jan || (dt > -jan && l.getAccuracy() <= ultima.getAccuracy())) ultima = l;
     }
     @Override public void onProviderEnabled(String p) { avisarMudanca(); }
     @Override public void onProviderDisabled(String p) { avisarMudanca(); }
@@ -323,6 +336,7 @@ public class RastreioService extends Service implements LocationListener {
      * envio. Sempre manda pelo menos um (mesmo sem posição, o retrato vai). Para no primeiro erro de rede/servidor.
      */
     private void enviar() {
+        ultimoEnvio = System.currentTimeMillis();
         if (!temRede()) { Log.i(TAG, "sem internet, fila=" + fila.tamanho() + " eventos=" + fila.tamanho(Fila.EV)); return; }
         for (int rodada = 0; rodada < 20; rodada++) {
             List<Fila.Item> itens = fila.primeiras(LOTE);
@@ -383,8 +397,8 @@ public class RastreioService extends Service implements LocationListener {
     private void aplicarConfig(String resp) {
         try {
             int s = new JSONObject(resp).optInt("intervalo_s", intervaloS);
-            // 10 s = pesquisa de vazamento em andamento (trajeto aberto no AcquaHub); senão, o tempo do aparelho
-            if (s >= 10 && s <= 3600 && s != intervaloS) {
+            // 10 s (ou menos) = pesquisa de vazamento em andamento (trajeto aberto no AcquaHub); senão, o tempo do aparelho
+            if (s >= MIN_S && s <= 3600 && s != intervaloS) {
                 Log.i(TAG, "tempo entre pulsos: " + intervaloS + "s → " + s + "s");
                 intervaloS = s;
                 prefs.edit().putInt("intervalo_s", s).apply();
@@ -399,6 +413,7 @@ public class RastreioService extends Service implements LocationListener {
     @Override
     public void onDestroy() {
         Log.i(TAG, "serviço parado");
+        rodando = false;
         try { if (fila != null) evento("servico_parado", null); } catch (Exception ignorada) {}
         try { if (receptor != null) unregisterReceiver(receptor); } catch (Exception ignorada) {}
         if (observador != null) getContentResolver().unregisterContentObserver(observador);
