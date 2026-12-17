@@ -6215,3 +6215,5 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 ### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
 
 - O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
+
+- 2026-12-17 (sw v642): **BI** vira módulo próprio na Home, na seção **Em desenvolvimento** (gate `dev_acesso`, como Piloto e Pesquisa - Rastreador; sem acesso o card aparece com 🔒). Sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). Enquanto estiver em desenvolvimento, quem não tem `dev_acesso` não entra nos BIs pelo app. Dentro do BI, cada painel segue o próprio acesso. Sem SQL.
