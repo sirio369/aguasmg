@@ -11839,13 +11839,14 @@ function finbMatrizExcel(id,nome,raiz,cab,vals){
 function finbMatriz(raiz,cols){
   const linhas=[]; const ord=L=>[...L.values()].sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{numeric:true}));
   const sel=finbSel(), selK=sel?JSON.stringify(sel.cam):'';
+  const cel=(x,no,k)=>x[2]?`<td class="n findesc" data-fdesc="${x[2]}" data-fdk="${segH(k)}" tabindex="0" title="Abrir o descritivo">${x[1](no)}</td>`:`<td class="n">${x[1](no)}</td>`;
   const vai=(no,cam)=>ord(no.filhos).forEach(f=>{ const c=cam.concat(f.nome), k=JSON.stringify(c), aberto=finb.ab.has(finb.aba+k), tem=f.filhos.size>0;
-    linhas.push(`<tr class="finno${k===selK?' sel':''}" data-finno="${segH(k)}" tabindex="0"><td style="padding-left:${6+(c.length-1)*16}px">${tem?(aberto?'▾ ':'▸ '):'· '}${segH(f.nome)}</td>${cols.map(x=>`<td class="n">${x[1](f)}</td>`).join('')}</tr>`);
+    linhas.push(`<tr class="finno${k===selK?' sel':''}" data-finno="${segH(k)}" tabindex="0"><td style="padding-left:${6+(c.length-1)*16}px">${tem?(aberto?'▾ ':'▸ '):'· '}${segH(f.nome)}</td>${cols.map(x=>cel(x,f,k)).join('')}</tr>`);
     if(aberto) vai(f,c); });
   vai(raiz,[]);
   if(!linhas.length) return '<p class="sbvz">Sem dados no filtro.</p>';
   return '<div class="sbtw"><table class="sgtab"><tr><th>Conta</th>'+cols.map(x=>`<th class="n">${x[0]}</th>`).join('')+'</tr>'+linhas.join('')
-    +`<tr class="sbtot"><td>Total</td>${cols.map(x=>`<td class="n">${x[1](raiz)}</td>`).join('')}</tr></table></div>`;
+    +`<tr class="sbtot"><td>Total</td>${cols.map(x=>cel(x,raiz,'[]')).join('')}</tr></table></div>`;
 }
 function finbLinha(pts){
   const W=900,H=240,px=64,py=14, mx=Math.max(1,...pts.map(q=>Math.max(q.orc,q.pago||0))), n=pts.length;
@@ -12023,13 +12024,10 @@ vg(m){ const r=finb.r;
   const n1=FINB_P.arvore(m,['n1']), barras=[...n1.filhos.values()].filter(x=>x.nome!=='(sem item de orçamento)').sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{numeric:true})).map(x=>({k:x.nome,v:[x.o,x.s,x.a]}));
   h+=spbBox('Orçado × pago × a pagar por categoria (nível 1)',spbBarMoney(barras,[{nome:'Orçado',cor:SB_COR[0]},{nome:'Pago',cor:SB_COR[1]},{nome:'A pagar',cor:SB_COR[4]}],{max:20}));
   const campos=FINB_CAMPOS[finb.visao];
-  const cols=[['Orçado',x=>spbBRL(x.o)],['Pago',x=>spbBRL(x.s)],['A pagar',x=>spbBRL(x.a)],['Saldo',x=>spbBRL(x.o-x.s-x.a)],['% comprometido',x=>finbPct(x.o?(x.s+x.a)/x.o:null)]];
+  const cols=[['Orçado',x=>spbBRL(x.o),'orc'],['Pago',x=>spbBRL(x.s),'real'],['A pagar',x=>spbBRL(x.a),'apagar'],['Saldo',x=>spbBRL(x.o-x.s-x.a)],['% comprometido',x=>finbPct(x.o?(x.s+x.a)/x.o:null)]];
   const arv=FINB_P.arvore(m,campos);
-  h+=spbBox(finb.visao==='conta'?'Por conta — toque numa linha para ver os lançamentos':'Por responsável — toque numa linha para ver os lançamentos',finbMatriz(arv,cols),
+  h+=spbBox(finb.visao==='conta'?'Por conta — toque no valor para abrir o descritivo':'Por responsável — toque no valor para abrir o descritivo',finbMatriz(arv,cols),
     finbMatrizExcel('fin_vg_matriz',finb.visao==='conta'?'por_conta':'por_responsavel',arv,['Orçado','Pago','A pagar','Saldo'],[x=>finbC(x.o),x=>finbC(x.s),x=>finbC(x.a),x=>finbC(x.o-x.s-x.a)])+`<span class="sbseg" role="group" aria-label="Visão"><button type="button" data-finv="conta" class="${finb.visao==='conta'?'sel':''}">Por conta</button><button type="button" data-finv="gestor" class="${finb.visao==='gestor'?'sel':''}">Por responsável</button></span>`);
-  const sel=finbSel();
-  if(sel){ const nome=sel.cam[sel.cam.length-1];
-    h+=finbLancPagos(FINB_P.noCaminho(m.E.filter(x=>x.t==='S'),campos,sel.cam),'fin_vg_pagos','Pagos — '+segH(nome))+finbLancAPagar(FINB_P.noCaminho(m.A,campos,sel.cam),'fin_vg_apagar','A pagar — '+segH(nome)); }
   return h; },
 fc(m){
   let h=sbKs([spbK('Entradas',spbBRL(m.entradas),'nas contas monitoradas'),spbK('Saídas',spbBRL(m.saidas),'nas contas monitoradas'),spbK('Saldo',spbBRL(m.saldo),'entradas − saídas',m.saldo<0),
@@ -12090,23 +12088,29 @@ orx(m){
   if(!finb.f.de&&!finb.f.ate) h+='<p class="sbnota">Sem período escolhido, o orçado soma o contrato inteiro. Use De/Até para comparar o mesmo intervalo.</p>';
   const campos=FINB_CAMPOS.orx, so={O:m.O,E:m.E,A:[]};
   const arv=FINB_P.arvore(so,campos);
-  h+=spbBox('Orçado × realizado por nível — toque numa linha para ver o detalhe',finbMatriz(arv,[['Orçado',x=>spbBRL(x.o)],['Realizado',x=>spbBRL(x.s)],['Diferença',x=>spbBRL(x.s-x.o)],['% pago',x=>finbPct(x.o?x.s/x.o:null)],['Farol',x=>FINB_P.semaforo(x.o,x.s)]]),finbMatrizExcel('fin_orx_matriz','orcado_x_realizado',arv,['Orçado','Realizado','Diferença'],[x=>finbC(x.o),x=>finbC(x.s),x=>finbC(x.s-x.o)]));
+  h+=spbBox('Orçado × realizado por nível — toque no valor para abrir o descritivo',finbMatriz(arv,[['Orçado',x=>spbBRL(x.o),'orc'],['Realizado',x=>spbBRL(x.s),'real'],['Diferença',x=>spbBRL(x.s-x.o)],['% pago',x=>finbPct(x.o?x.s/x.o:null)],['Farol',x=>FINB_P.semaforo(x.o,x.s)]]),finbMatrizExcel('fin_orx_matriz','orcado_x_realizado',arv,['Orçado','Realizado','Diferença'],[x=>finbC(x.o),x=>finbC(x.s),x=>finbC(x.s-x.o)]));
   h+='<p class="sbnota">Farol: 🔴 acima de '+PRM['fin.farol_vermelho']+'% do orçado (ou gasto sem orçado) · 🟡 de '+PRM['fin.farol_amarelo']+'% a '+PRM['fin.farol_vermelho']+'% · 🟢 abaixo de '+PRM['fin.farol_amarelo']+'%.</p>';
-  const sel=finbSel(); if(!sel) return h;
-  const nome=segH(sel.cam[sel.cam.length-1]);
-  h+=`<div class="sbbox sbfull"><div class="sbt"><span>Detalhe — ${nome}</span><span class="sbctl"><span class="sbseg" role="group" aria-label="Detalhe"><button type="button" data-fins="real" class="${finb.sub==='real'?'sel':''}">Realizado</button><button type="button" data-fins="orc" class="${finb.sub==='orc'?'sel':''}">Orçado</button></span></span></div></div>`;
-  if(finb.sub==='real'){
-    h+=finbLancPagos(FINB_P.noCaminho(m.E.filter(x=>x.t==='S'),campos,sel.cam),'fin_det_real','Realizado = saídas do extrato (igual à matriz)')
-      +finbLancAPagar(FINB_P.noCaminho(m.A,campos,sel.cam),'fin_det_apagar','A pagar = parcelas em aberto do SIENGE (não entra no realizado)');
-  } else if(!finb.det){ h+=finb.detErro?'<div class="banner bad">'+segH(finb.detErro)+'</div>':'<p class="sbvz">Carregando o orçamento detalhado…</p>'; }
+  return h; }
+};
+// tela própria do descritivo (orçado, realizado ou a pagar) do ponto clicado na matriz
+function finbDescTela(m){
+  const d=finb.desc, campos=d.campos, nome=d.cam.length?d.cam.join(' › '):'Total';
+  const tit={orc:'Descritivo do orçado',real:'Descritivo do realizado',apagar:'Descritivo do a pagar'}[d.tipo];
+  let h=`<div class="sbbox sbfull"><div class="sbt"><span>${tit} — ${segH(nome)}</span><span class="sbctl"><button type="button" class="sbclr" data-fvolta>← Voltar</button></span></div></div>`;
+  const noP=(L)=>FINB_P.noCaminho(L,campos,d.cam);
+  if(d.tipo==='real'){
+    h+=finbLancPagos(noP(m.E.filter(x=>x.t==='S')),'fin_det_real','Realizado = saídas do extrato (igual à matriz)')
+      +finbLancAPagar(noP(m.A),'fin_det_apagar','A pagar = parcelas em aberto do SIENGE (não entra no realizado)');
+  } else if(d.tipo==='apagar'){ h+=finbLancAPagar(noP(m.A),'fin_det_apagar','A pagar = parcelas em aberto do SIENGE'); }
+  else if(!finb.det){ if(!finb.detErro) finbCarregarDet(); h+=finb.detErro?'<div class="banner bad">'+segH(finb.detErro)+'</div>':'<p class="sbvz">Carregando o orçamento detalhado…</p>'; }
   else {
-    const L=FINB_P.noCaminho(FINB_P.filtra(finb.det,finb.f),campos,sel.cam), s=finbSepara(L), g=new Map();
+    const L=noP(FINB_P.filtra(finb.det,finb.f)), s=finbSepara(L), g=new Map();
     s.resto.forEach(x=>{ const k=JSON.stringify([x.p?x.p.n4j:'',FINB_EMP[x.e]||x.e,x.tc,x.desc]); const o=g.get(k)||{v:0,a:new Set()}; o.v+=x.v; if(x.atr) o.a.add(x.atr); g.set(k,o); });
     const T=[...g.entries()].map(([k,o])=>[...JSON.parse(k),[...o.a].sort().join(', '),o.v]).sort((a,b)=>b[5]-a[5]);
     h+=(s.temMo?finbAvisoMo('orçado',s.mo):'')+finbBloco('Orçado linha a linha (Orçamento Detalhado)','fin_det_orc','orcado_detalhado',['Conta de orçamento','Empresa','Tipo de custo','Descrição','Composição (atributos)','Orçado'],T,['','','','','','m'],300);
   }
-  return h; }
-};
+  return h;
+}
 function finbPrepDet(L){ return (L||[]).map(a=>({e:a[0],n4:a[1],d:a[2],tc:a[3],desc:a[4],atr:a[5],v:+a[6]||0,p:finb.r.plano.get(a[1])||null})); }
 async function finbCarregarDet(){
   if(finb.det||finb.detCarregando) return; finb.detCarregando=true; finb.detErro='';
@@ -12116,7 +12120,7 @@ async function finbCarregarDet(){
 }
 function finbNav(){ const n=$('#finbNav'), vis=abasVis(FINB_ABAS,['verif','detorc','detreal','reemb','forac','adt']); if(!vis.some(([k])=>k===finb.aba)) finb.aba=vis[0][0];
   n.innerHTML=vis.map(([k,l])=>`<button type="button" data-fina="${k}" class="${k===finb.aba?'sel':''}">${l}</button>`).join('');
-  n.querySelectorAll('[data-fina]').forEach(b=>b.onclick=()=>{ finb.aba=b.dataset.fina; finbNav(); finbRender(); }); }
+  n.querySelectorAll('[data-fina]').forEach(b=>b.onclick=()=>{ finb.aba=b.dataset.fina; finb.desc=null; finbNav(); finbRender(); }); }
 function finbFiltros(){
   const box=$('#finbFil'); if(!finb.r){ box.innerHTML=''; return; }
   const pls=[...finb.r.plano.values()], uniq=(k,lista)=>[...new Set(lista.map(x=>x[k]).filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'pt-BR',{numeric:true}));
@@ -12132,14 +12136,18 @@ function finbRender(){
   const v=$('#finbView'); if(!v||!finb.r) return;
   if(!finb.r.orc.length&&!finb.r.ext.length&&!finb.r.apg.length){ v.innerHTML='<p class="sbvz">Nada carregado ainda — use Gestão Interna › Planejamento › Carga dos BIs › Custos.</p>'; return; }
   $('#finbFil').classList.toggle('hidden',FINB_AUX_ABAS.includes(finb.aba));   // essas telas têm os filtros próprios
-  v.innerHTML='<div class="sbgrid">'+FINB_PAG[finb.aba](FINB_P.medidas(finb.r,finb.f))+'</div>';
+  const desc=finb.desc&&finb.desc.aba===finb.aba;
+  v.innerHTML='<div class="sbgrid">'+(desc?finbDescTela:FINB_PAG[finb.aba])(FINB_P.medidas(finb.r,finb.f))+'</div>';
+  v.querySelectorAll('[data-fdesc]').forEach(td=>{ const vai=ev=>{ ev.stopPropagation(); finb.desc={aba:finb.aba,tipo:td.dataset.fdesc,cam:JSON.parse(td.dataset.fdk),campos:FINB_CAMPOS[finb.aba==='vg'?finb.visao:finb.aba],y:window.scrollY};
+      finbRender(); v.scrollIntoView({block:'start'}); };
+    td.onclick=vai; td.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); vai(ev); } }; });
+  v.querySelectorAll('[data-fvolta]').forEach(b=>b.onclick=()=>{ const y=finb.desc.y; finb.desc=null; finbRender(); window.scrollTo(0,y); });
   v.querySelectorAll('[data-aux]').forEach(s=>s.onchange=()=>{ (finb.aux[finb.aba]=finb.aux[finb.aba]||{})[s.dataset.aux]=s.value; finbRender(); });
   v.querySelectorAll('[data-finx]').forEach(b=>b.onclick=()=>{ const e=FINB_EXP[b.dataset.finx]; exportarXlsx('financeiro_'+e.nome+'_'+finb.r.hoje+'.xlsx',e.nome,e.aoa.map((l,i)=>i?l.map(c=>c==null?'':c):l)); });
   v.querySelectorAll('[data-finv]').forEach(b=>b.onclick=()=>{ finb.visao=b.dataset.finv; finb.sel=null; finb.ab=new Set(); finbRender(); });
-  v.querySelectorAll('[data-fins]').forEach(b=>b.onclick=()=>{ finb.sub=b.dataset.fins; finbRender(); if(finb.sub==='orc') finbCarregarDet(); });
   v.querySelectorAll('[data-finno]').forEach(tr=>{ const vai=()=>{ const k=tr.dataset.finno, ch=finb.aba+k, mesmo=finbSel()&&JSON.stringify(finb.sel.cam)===k;
       if(finb.ab.has(ch)&&mesmo){ finb.ab.delete(ch); finb.sel=null; } else { finb.ab.add(ch); finb.sel={aba:finb.aba,cam:JSON.parse(k)}; }
-      const y=window.scrollY; finbRender(); window.scrollTo(0,y); if(finb.aba==='orx'&&finb.sub==='orc') finbCarregarDet(); };
+      const y=window.scrollY; finbRender(); window.scrollTo(0,y); };
     tr.onclick=vai; tr.onkeydown=ev=>{ if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); vai(); } }; });
 }
 async function finbInit(){
@@ -12147,14 +12155,14 @@ async function finbInit(){
   spbCss(); sbCss(); if(!document.getElementById('finbcss')){ const st=document.createElement('style'); st.id='finbcss';
     st.textContent=document.getElementById('sbcss').textContent.split('\n').filter(l=>/^\s*#sst_bi/.test(l)).join('\n').replace(/#sst_bi/g,'#fin_bi')
       +'\n#fin_bi .sbk b{font-size:clamp(15px,1.7vw,22px);white-space:nowrap} #fin_bi .sbks{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}'
-      +'\n#fin_bi h1{margin-bottom:2px} #fin_bi>.sub{margin:0 0 12px} #fin_bi tr.finno{cursor:pointer} #fin_bi tr.finno.sel td{background:var(--ok-bg)} #fin_bi tr.finno:hover td{background:var(--bg)}'
+      +'\n#fin_bi h1{margin-bottom:2px} #fin_bi>.sub{margin:0 0 12px} #fin_bi tr.finno{cursor:pointer} #fin_bi td.findesc{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px} #fin_bi td.findesc:hover{color:var(--acc);text-decoration-style:solid} #fin_bi tr.finno.sel td{background:var(--ok-bg)} #fin_bi tr.finno:hover td{background:var(--bg)}'
       +'\n@media(min-width:860px){#app.wrap:has(#fin_bi:not(.hidden)){max-width:none;padding:0 24px} #app main#fin_bi{max-width:1500px}}';
     document.head.appendChild(st); }
   await supGetMe(); FINB_AUX=null; finb.aux={};
   const a=await finAcesso(true);
   if(!(a&&a.ver)){ toast('Acesso restrito'); irPara('home'); return; }
   $('#finbAcessoBtn').classList.toggle('hidden',!a.admin);
-  finb.det=null; finb.detCarregando=false; finb.sel=null; finb.ab=new Set(); finbNav();
+  finb.det=null; finb.detCarregando=false; finb.desc=null; finb.sel=null; finb.ab=new Set(); finbNav();
   const v=$('#finbView'); v.innerHTML='<p class="sbvz">Carregando…</p>'; $('#finbAtual').textContent='Carregando…';
   try{ const {data,error}=await sb.rpc('app_fin_bi'); if(error) throw error; finb.r=FINB_P.prep(data||{hoje:new Date().toISOString().slice(0,10)}); }
   catch(e){ finb.r=null; finbFiltros(); v.innerHTML='<div class="banner bad">Não foi possível carregar a Gestão Financeira: '+segH(e.message||e)+'</div>'; $('#finbAtual').textContent=''; return; }

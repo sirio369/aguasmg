@@ -6188,6 +6188,10 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
 
+### Gestão Financeira: descritivo em tela própria (2026-12-17, sw v640)
+
+- Na Visão Geral e no Orçado × Realizado, tocar no valor de Orçado, Pago/Realizado ou A pagar abre a tela do descritivo daquele ponto, com Voltar. A tabela embaixo da matriz saiu; tocar no nome da linha só abre/fecha.
+
 ### Abas ocultas no Power BI: só administrador (2026-12-10, sw v587)
 
 - Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
