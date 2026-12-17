@@ -5074,6 +5074,19 @@ Assim qualquer correção num dia validado (valor, horário, só a observação,
 `fisc_val_resumo` passou a guardar `obs` e `ed` do avanço e o detalhe do "mudou" (`fscMudou`) lista o avanço **alterado** (avanço/
 horário/observação antes → agora) com quem corrigiu e o motivo (`fscAvEd`, também no detalhe do dia).
 
+**"Mudou" só por dado de campo (2026-12-17, sem sw, `docs/migracao_fisc_hash_sem_pct.sql`):** o hash da obra deixou de levar o
+**% da obra no dia** — `fisc_proj_pct` recalcula o % de um dia passado pela árvore **atual** menos os avanços posteriores, então
+qualquer mudança no modelo da árvore (estanqueidade pelo Relatório em 11/12, etapas unificadas/retiradas) mudava o % de todos os dias
+e deixava 80 de 90 obras e 68 dias em "mudou depois de validado" sem ninguém ter lançado nada. Agora o hash da obra é
+`fisc_proj_hash(avancos, concluida)` = ids dos avanços do dia + edições (`id:n`) + conclusão, e o hash do **dia** (`fisc_dia_hash` ao
+validar e `app_fisc_mes` no calendário) **ignora obra sem avanço no dia** (`fisc_sem_avanco`), que entrava e saía do dia quando mudava
+o início/conclusão da obra. O % segue aparecendo calculado como hoje; a Fiscalização vê o % do snapshot. Os hashes gravados foram
+refeitos na fórmula nova a partir do que foi validado (`fisc_linha_val.antes` e `fisc_dia.snapshot`; dia cujo hash antigo o snapshot
+não reproduz ficou como estava — 6, validações órfãs). Backups `"12 - retaguarda"._bkp_fisc_linha_val_20261217` /
+`_bkp_fisc_dia_hash_20261217`. Testado com rollback: 68 → 26 dias "mudou"; os 26 têm lançamento novo/apagado/editado ou avanço que
+passou de uma intervenção para outra (HDD unificadas). **Cuidado:** não volte a pôr no hash nada derivado (%, metragem acumulada,
+status) — só o que o campo lançou naquele dia.
+
 **Cuidados:** o feed é independente do `rdo_eventos` (RDO e Vitrine ainda têm a dupla leitura — migrar depois). Se o
 corte da Fiscalização mudar no BI, mudar `sigos_fisc_corte()` (vale aqui também). Nova fonte de execução = novo CTE em
 `fisc_execucoes` com `exec_id` estável e, se tiver OS SIGOS, entrar em `app_os` p/ não duplicar.
