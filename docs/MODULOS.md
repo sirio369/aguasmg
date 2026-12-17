@@ -6217,3 +6217,9 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - O mesmo envio atualiza o orçamento de **Pessoas** (aba Mão de Obra) e de **Frota** (aba Locação); os campos antigos `Base_Orcamento.xlsx` e `Orcamento_Equipamentos.xlsx` saíram. Posição/veículo comum conta uma vez (Consórcio Real). Cada área grava com a própria permissão de carga; se uma falhar, o aviso diz qual.
 - Conferido (17/12): Pessoas 2.849 linhas e Frota 2.827 linhas + 16 áreas, iguais às bases atuais.
+
+### Cadastros editáveis no app (2026-12-17, sw v643) · `docs/migracao_cadastros.sql`
+
+- Gestão Interna › Planejamento › **Cadastros**: Plano de Contas, Apropriações manuais, De-para de cargo, De-para de equipamentos, Parâmetros da Produção, Meta, Faturado e Parâmetros da Performance. Cada um aparece para quem pode carregar a área.
+- SQL novo só de leitura (`app_dim`). Salvar usa as funções de carga existentes e troca o cadastro inteiro; se outra pessoa gravou nesse meio-tempo, a tela recusa. **Aplicar o SQL antes do merge.**
+- Os campos de envio de planilha continuam (carga inicial).
