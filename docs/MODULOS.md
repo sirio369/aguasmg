@@ -5087,6 +5087,12 @@ não reproduz ficou como estava — 6, validações órfãs). Backups `"12 - ret
 passou de uma intervenção para outra (HDD unificadas). **Cuidado:** não volte a pôr no hash nada derivado (%, metragem acumulada,
 status) — só o que o campo lançou naquele dia.
 
+**Obra em configuração com avanço (2026-12-17, sem sw, `docs/migracao_fisc_obra_cfg.sql`):** `fisc_projetos` listava só obra
+em andamento/concluída (`status` run/done ou `concluida_em`); obra que voltava para **em configuração** (cadeado fechado, `cfg`)
+sumia do Consolidador com os avanços já feitos (CON-08-AL-13-F06, CON-06-AL-14-F02/F05 em 13–20/10 ZA1004). Agora obra fora de
+andamento entra **só nos dias em que tem avanço** (nos outros dias não aparece nem como "sem avanço"). Assim o conteúdo do dia não
+muda quando a Engenharia abre/fecha o cadeado.
+
 **Cuidados:** o feed é independente do `rdo_eventos` (RDO e Vitrine ainda têm a dupla leitura — migrar depois). Se o
 corte da Fiscalização mudar no BI, mudar `sigos_fisc_corte()` (vale aqui também). Nova fonte de execução = novo CTE em
 `fisc_execucoes` com `exec_id` estável e, se tiver OS SIGOS, entrar em `app_os` p/ não duplicar.
