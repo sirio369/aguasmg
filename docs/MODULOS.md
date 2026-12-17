@@ -6207,3 +6207,10 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 ### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
 
 - O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
+
+### Gestão Financeira: Orçamento Aprovado num arquivo só (2026-12-17, sw v642)
+
+- Carga dos BIs › Custos troca os campos Orçamento Consolidado e Orçamento Detalhado por **Orçamento Aprovado** (o .xlsx como está). Sem SQL novo: a tela grava os mesmos tipos `orcamento` (aba Final) e `orcamento_det` (abas Mão de Obra, Locação, Despesas e Material, colunas R1…R60).
+- Mão de obra e locação: cada mês é repartido entre as parcelas do custo; a conta N4 é a "Mão de Obra" / "Equipamentos" do mesmo nível 3 na aba Final. A contingência sem mês vai para o último mês.
+- A carga é recusada se o detalhe não somar igual à aba Final por consórcio × conta × mês.
+- Conferido com os arquivos antigos (17/12): Consolidado 0 divergências em 5.898 chaves; Detalhado só difere na grafia "Pacote de Dados"/"Pacote de dados"; total R$ 100.118.168,40.
