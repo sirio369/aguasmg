@@ -3880,7 +3880,7 @@ tabela `"2 - infra_agua".vrp_ponto_critico` (1:1 com `vrps`: `vrp_id` PK/FK, `no
 VRP1620847, VRP1620852, VRP1447579/80 (não opera/reserva) e todas as de Contagem. Helper `vrp_pc_json(vrp_id)` (sem grant)
 → `{no_modelo,lat,lon,dist_m}`, devolvido como `ponto_critico` por `app_vrp_ficha` e `app_vrp_os_header` (este também
 passou a devolver `ult_pc`). **Ficha:** seção 🗺️ VRP × ponto crítico com mapa (`vmPcMapa`, VRP azul, PC vermelho, linha
-tracejada) + 🧭 navegar; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
+tracejada) + 🧭 Navegar até a VRP (`vmVrpNav`, 2026-12-18, sw v649) e 🧭 Navegar até o ponto crítico (`vmPcNav`), ambos Google Maps; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
 (`vmScrCalib`, toda OS):** pressão na jusante (obrigatória → `press_jus_fin`/`fim_jus`, com a justificativa de setpoint que
 antes ficava na Finalização) + pressão no ponto crítico (`press_pc_fin`/`fim_pc`) + **foto do manômetro no ponto crítico**
 (`fotos.manometro_pc`), com mini-mapa e navegação. PC + foto são obrigatórios quando a VRP tem ponto cadastrado; sem ponto
