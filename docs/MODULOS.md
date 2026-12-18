@@ -2914,6 +2914,22 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     Status `preobra` agora = falta a OS SIGOS.
   - Testado com rollback (11/11/2026, linha 47 / ZA0200): nome "Liberação Transbetim", vistoria "não se aplica" com a aprovação
     inativa, OS SIGOS recusa "não se aplica", lançar a OS abriu a Execução com GASMIG ainda pendente/acionável, desfazer ok.
+- **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
+  `docs/migracao_proj_empresa_terceira.sql`).**
+  - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
+    (`PJ_EMPRESAS`, `pjEmpRow`/`pjEmpSalvar`). Quem pode = responsáveis de obras (`proj_ator_pode(uid,'obra')`); os demais só veem.
+    Troca/limpeza pede confirmação. **Fica fora do pipeline:** não é etapa do `etapa_modelo`, não conta no "x de y" da fase,
+    não entra em fila/prazo/aviso e não trava nada.
+  - Banco: `"13 - projetos_obra".intervencao_empresa` (PK kind,gid; check nas 3 empresas; RLS deny-all) + histórico append-only
+    `intervencao_empresa_evento` (empresa null = removida). RPCs `app_proj_empresas()` (lista, autenticado; carregada no `pjLoad` →
+    `iv.emp = {empresa,por,em}`) e `app_proj_empresa_set(kind,gid,p_empresa)` (só HDD; null/'' limpa).
+  - **Filtro de empresa** na lista/mapa de Intervenções (Obras e Engenharia, `pjFemp`) e no **Resumo de execução › Execução**
+    (`pjRsEmp`, select; não vale na aba Medição). Só HDD tem empresa: escolher uma empresa esconde VCA/pontuais; "HDD sem empresa"
+    lista os trechos HDD ainda sem terceira.
+  - **Todos os filtros da tela de Intervenções viraram seleção múltipla** (dropdown `.msdd` de `pjFiltroDd`, que ganhou o rótulo
+    "todos" opcional): consórcio, tipo, DMC, status, "com quem está", empresa, medição e pendências. Estado em `Set`
+    (`pjFcons/pjFtipo/pjFdmc/pjFst/pjFator/pjFemp`; vazio = todos), compartilhado entre Obras e Engenharia; "com quem está" com
+    vários atores = está com **qualquer** um deles. No mapa, os DMCs/limites seguem os consórcios marcados.
 - **📎 Vários PDFs por documento do Encerramento (2026-11-18, sw v424, `docs/migracao_proj_doc_extras.sql`).** Relatório de
   Furo/Solda/Estanqueidade, Rel. de Qualidade da Pavimentação, As built e Certificado de calibração aceitam mais de um PDF.
   - O **1º PDF** segue em `intervencao_documento` ("Anexar PDF"/"Substituir 1º", sem mudança). Com ele anexado aparece **➕ Mais
