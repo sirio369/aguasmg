@@ -2969,6 +2969,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     em andamento. Configuração aberta por essa tela volta para `‹ Novo controlador de VRP` (`pjOpenCfg(id, volta)`); o quadro e o
     aviso do Liberar do controlador não falam mais em documentos de projeto/Qualidade.
   - `app_proj_intervencao_excluir`: recusa a obra cujo controlador já foi cadastrado e a "Instalação de VRP" com controlador em operação.
+  - Formulário do cadastro com até 640 px no computador (`.vmmcard.pjcqm` — a regra precisa dos dois nomes, senão o `max-width:400px` do `.vmmcard` vence; sw v653).
   - **Próximo (OPEX, não feito):** corretiva/preventiva/substituição do controlador na Gestão de VRPs, com troca de componentes
     (fecha `removido_em`, abre um novo `origem='opex'`) e substituição do painel (fecha o vínculo, abre outro); ficha da VRP com o
     controlador atual e o histórico.
