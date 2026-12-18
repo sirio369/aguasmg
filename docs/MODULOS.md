@@ -2942,6 +2942,36 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   - Cabeçalho da intervenção mostra a VRP (`pjSpecs`, `iv.vrpCd`/`iv.vrpIv` vindos de `app_proj_intervencoes`). BI
     `bi_producao_redes` ganhou o nome do tipo. Testado com rollback (161 VRPs, 13 de obra; duplicado recusado; protocolo com
     letras; status configuração → pré-obra → execução) e a tela num harness local com a lista real.
+- **🎛️ Controlador de VRP — equipamento com ID próprio + vínculo com a VRP (2026-12-18, sw v652,
+  `docs/migracao_proj_ctrl_vrp_equip.sql`).** CAPEX (Projetos) × OPEX (Gestão de VRPs):
+  - **A obra** (intervenção tipo `Controlador de VRP`) é a **instalação numa VRP** e não muda de lugar. Código `ICTRL-<cd_no_agua>`
+    (ou `ICTRL-<id da intervenção de VRP>`; 2ª obra na mesma VRP = `-2`, `-3`…), projeto "Instalação de controlador · <VRP>".
+    Os índices únicos `vrp_cd_no_agua`/`vrp_iv_gid` da obra saíram (viraram índices comuns).
+  - **O controlador** é o painel físico, com **ID solto** `CTRL-0001…` (sequência `vrp_controlador_cod_seq`), fabricante, modelo,
+    nº de série, chip e componentes — pode mudar de VRP no futuro. Tabelas app-only no schema `8 - coleta_campo` (RLS deny-all,
+    sem `gis_*`): `vrp_controlador` (status operacao/estoque/baixado; `origem_kind/origem_gid` = obra que cadastrou, único),
+    `vrp_controlador_componente` (tipo, descrição, nº de série, `origem` capex/opex, `instalado_em`/`removido_em` — a troca pela
+    manutenção fecha um e abre outro), `ctrl_componente_tipo` (catálogo inicial: CLP/RTU, modem, chip, fonte, bateria, solenoide,
+    transdutor de pressão, disjuntor/DPS, outro — **a confirmar com o modelo do painel**).
+  - **O vínculo** `vrp_controlador_vinculo` (controlador × VRP do cadastro pelo `cd_no_agua` ou intervenção de VRP pelo gid,
+    `inicio`/`fim`/`motivo_fim`, obra que instalou): no máximo **1 vínculo ativo por VRP e por controlador** (índices parciais).
+  - **Passagem para a operação:** etapa nova **"Cadastro do controlador"** (`ctrl_cadastro`, fase 5, ordem 505, Obras, natureza `os`
+    = o valor é o código do controlador; obrigatória — sem "No escopo?" desligável). Só abre com o **comissionamento em campo a 100%**
+    (nó `av_comissionamento` da árvore). Formulário (`pjCtrlEqModal`): fabricante, modelo*, nº de série*, chip e a lista de
+    componentes (vem preenchida com o catálogo; ➕ outro com descrição) → `app_proj_ctrl_comissionar(p_gid, p_dados)` cria o
+    controlador, os componentes (`origem='capex'`) e o vínculo ativo, e marca a etapa. **Corrigir** = mesmo formulário (mesmo código;
+    componentes capex regravados) enquanto não houver componente de origem `opex`. `app_proj_etapa_enviar` recusa `ctrl_cadastro`
+    (só pelo formulário); `app_proj_etapa_escopo` não deixa tirá-la do escopo. Leitura: `app_proj_ctrl_dados(p_gid)` (controlador +
+    componentes ativos + vínculo + catálogo), carregada no `pjPipeLoad` das obras `ctrl_vrp` (`pjCtrlEqCur`).
+  - **Tela Novo controlador:** VRP ocupada = **controlador em operação** (vínculo ativo; mostra código e desde quando) ou **obra em
+    andamento** (obra sem controlador cadastrado). `app_proj_ctrl_vrps` devolve `ctrl` {id, codigo, desde} + `obra` {gid, id, status,
+    pct, aberta}; `app_proj_ctrl_criar` recusa VRP com controlador em operação ("a troca do painel será pela manutenção") ou com obra
+    em andamento. Configuração aberta por essa tela volta para `‹ Novo controlador de VRP` (`pjOpenCfg(id, volta)`); o quadro e o
+    aviso do Liberar do controlador não falam mais em documentos de projeto/Qualidade.
+  - `app_proj_intervencao_excluir`: recusa a obra cujo controlador já foi cadastrado e a "Instalação de VRP" com controlador em operação.
+  - **Próximo (OPEX, não feito):** corretiva/preventiva/substituição do controlador na Gestão de VRPs, com troca de componentes
+    (fecha `removido_em`, abre um novo `origem='opex'`) e substituição do painel (fecha o vínculo, abre outro); ficha da VRP com o
+    controlador atual e o histórico.
 - **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
   `docs/migracao_proj_empresa_terceira.sql`).**
   - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
