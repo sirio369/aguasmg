@@ -585,6 +585,14 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
 /* o checkbox fica dentro de .pjfilt: anula o flex/padding dos inputs da barra de filtros (senão estica e empurra o texto) */
 :is(#projeto_pend,#projeto_campo,#projeto_sup) .pjfilt .msdd-opt{justify-content:flex-start;text-align:left;white-space:nowrap;color:var(--ink);font-size:13.5px}
 :is(#projeto_pend,#projeto_campo,#projeto_sup) .pjfilt .msdd-opt input{flex:0 0 17px;width:17px;height:17px;min-width:0;padding:0;margin:0;border-radius:4px}
+#cadastro .msdd{position:relative;flex:1 1 auto;min-width:0}
+#cadastro .msdd-btn{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);cursor:pointer;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cadastro .msdd-panel{position:absolute;z-index:1100;top:calc(100% + 4px);left:0;min-width:230px;max-height:360px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 10px 28px rgba(0,0,0,.2)}
+#cadastro .msdd-panel.hidden{display:none}
+#cadastro .msdd-opt{display:flex;align-items:center;gap:9px;padding:8px;border-radius:8px;cursor:pointer;font-size:13.5px;margin:0;white-space:nowrap;color:var(--ink)}
+#cadastro .msdd-opt:hover{background:rgba(127,127,127,.12)}
+#cadastro .msdd-opt input{flex:0 0 17px;width:17px;height:17px;min-width:0;padding:0;margin:0}
+#cadastro .msdd-opt i{flex:0 0 10px;width:10px;height:10px;border-radius:50%}
 .pdtog{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;margin:8px 0 0;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
 .pdtog .ch{color:var(--bad);font-size:15px;line-height:1;transition:transform .15s} .pdtog.aberto .ch{transform:rotate(180deg)}
 #projeto_resumo .rsf{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0 12px}
@@ -1528,14 +1536,16 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
       <button id="cadBuscaBtn" style="all:unset;cursor:pointer;background:var(--acc);color:var(--acc-ink);padding:0 14px;border-radius:10px;font-size:16px;display:flex;align-items:center">🔎</button>
     </div>
     <div id="cadBuscaRes" style="font-size:13px;margin-bottom:6px"></div>
-    <div id="cadFiltros" style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:8px;"></div>
     <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
-      <select id="cadExpFmt" title="Formato da exportação" style="flex:0 0 auto;width:auto;padding:7px 10px;font-size:13px">
-        <option value="xlsx">XLSX</option>
-        <option value="shp">Shapefile</option>
-      </select>
-      <button id="cadExpBtn" type="button" style="all:unset;cursor:pointer;background:var(--acc);color:var(--acc-ink);padding:7px 14px;border-radius:10px;font-size:13px;font-weight:600">Exportar</button>
-      <span id="cadExpInfo" style="font-size:12px;color:var(--mut)"></span>
+      <div class="msdd" id="cadCamDd"><button type="button" class="msdd-btn" id="cadCamBtn">Camadas</button><div class="msdd-panel hidden" id="cadFiltros"></div></div>
+      <div style="flex:0 0 auto;display:flex;gap:6px;align-items:center">
+        <span id="cadExpInfo" style="font-size:12px;color:var(--mut);white-space:nowrap"></span>
+        <select id="cadExpFmt" title="Formato da exportação" style="width:auto;padding:4px 6px;font-size:12px">
+          <option value="xlsx">XLSX</option>
+          <option value="shp">Shapefile</option>
+        </select>
+        <button id="cadExpBtn" type="button" style="all:unset;cursor:pointer;background:var(--acc);color:var(--acc-ink);padding:5px 11px;border-radius:999px;font-size:12px;font-weight:600">Exportar</button>
+      </div>
     </div>
     <div id="cadHint" style="font-size:12px;color:var(--mut);margin-bottom:6px;min-height:16px"></div>
     <div id="cadMapa" style="height:64vh;min-height:360px;border-radius:12px;overflow:hidden;border:1px solid var(--line);"></div>
@@ -7991,6 +8001,7 @@ if($('#vwLista')) setView('lista');
 if($('#cadBuscaBtn')) $('#cadBuscaBtn').addEventListener('click',cadBuscar);
 if($('#cadBuscaTermo')) $('#cadBuscaTermo').addEventListener('keydown',e=>{if(e.key==='Enter')cadBuscar();});
 if($('#cadExpBtn')) $('#cadExpBtn').addEventListener('click',cadExportar);
+if($('#cadCamBtn')) $('#cadCamBtn').addEventListener('click',cadCamDdToggle);
 if($('#pqIni')) $('#pqIni').addEventListener('click',pqIniciar);
 if($('#pqFim')) $('#pqFim').addEventListener('click',pqFinalizar);
 if($('#pqConfirmar')) $('#pqConfirmar').addEventListener('click',pqConfirmar);
@@ -10216,10 +10227,19 @@ function cadInit(){
   }
   setTimeout(function(){cadMap.invalidateSize();cadAtualizar();cadOnGps();},60);
 }
+// camadas num dropdown de seleção múltipla (2026-12-18, sw v646 — antes eram chips, que ocupavam várias linhas no celular)
 function cadFiltrosRender(){
-  document.getElementById('cadFiltros').innerHTML=CAD_DEF.map(function(d){return '<button class="cadf" data-k="'+d.k+'" style="all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;'+(cadOn[d.k]?('background:'+d.cor+';color:#fff;'):'background:var(--card);border:1px solid var(--line);')+'">'+d.nome+'</button>';}).join('');
-  document.getElementById('cadFiltros').querySelectorAll('.cadf').forEach(function(b){b.addEventListener('click',function(){cadOn[b.dataset.k]=!cadOn[b.dataset.k];cadFiltrosRender();cadAtualizar();});});
+  const ps=document.getElementById('cadFiltros');
+  ps.innerHTML=CAD_DEF.map(function(d){return '<label class="msdd-opt"><input type="checkbox" data-k="'+d.k+'"'+(cadOn[d.k]?' checked':'')+'><i style="background:'+d.cor+'"></i>'+d.nome+'</label>';}).join('');
+  ps.querySelectorAll('input').forEach(function(c){c.addEventListener('change',function(){cadOn[c.dataset.k]=c.checked;cadCamRotulo();cadAtualizar();});});   // não re-renderiza: o checkbox clicado sairia do DOM e o clique-fora fecharia o painel
+  cadCamRotulo();
 }
+function cadCamRotulo(){
+  const on=CAD_DEF.filter(function(d){return cadOn[d.k];});
+  document.getElementById('cadCamBtn').textContent=!on.length?'Camadas: nenhuma':(on.length===CAD_DEF.length?'Camadas: todas':(on.length<=2?'Camadas: '+on.map(function(d){return d.nome;}).join(', '):'Camadas: '+on.length+' selecionadas'));
+}
+function cadCamDdToggle(ev){ev.stopPropagation(); document.getElementById('cadFiltros').classList.toggle('hidden');}
+document.addEventListener('click',function(ev){const dd=document.getElementById('cadCamDd'); if(dd&&!dd.contains(ev.target))document.getElementById('cadFiltros').classList.add('hidden');});
 // ---- cache do cadastro (dado estático → não rebaixar a mesma área) ----
 function cadIdb(){return new Promise(function(res,rej){var r=indexedDB.open('cadcache',1);r.onupgradeneeded=function(){r.result.createObjectStore('tiles');};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 async function cadCacheGet(key){try{var db=await cadIdb();return await new Promise(function(res){var t=db.transaction('tiles','readonly');var q=t.objectStore('tiles').get(key);q.onsuccess=function(){res(q.result||null);};q.onerror=function(){res(null);};});}catch(e){return null;}}

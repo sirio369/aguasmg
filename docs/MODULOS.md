@@ -516,7 +516,12 @@ Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte
     satélite) fora das ZAs; redes/unidades/VRPs ficam com a cor cheia mesmo fora. A máscara é adicionada **ao mesmo grupo**
     do contorno (`cadCamadas.limite_za.addLayer(...)`), então o chip "Limite das ZAs" liga/desliga os dois juntos. Mesmo
     dado/cache do contorno (sem RPC nova, `CAD_VER` inalterado).
-- **Exportar (2026-12-18, sw v645):** abaixo dos chips, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
+- **Camadas num dropdown (2026-12-18, sw v646):** os chips de camada viraram um dropdown de seleção múltipla
+  (`.msdd` escopado em `#cadastro`; botão `#cadCamBtn` "Camadas: N selecionadas", painel `#cadFiltros` com checkbox + bolinha
+  da cor de cada camada) na mesma linha do formato + **Exportar** — uma linha só, no celular e no desktop. `cadFiltrosRender`
+  monta a lista; marcar/desmarcar só atualiza o rótulo (`cadCamRotulo`) e o mapa, sem re-renderizar (o checkbox clicado sairia do
+  DOM e o clique-fora fecharia o painel). "chip ligado" nas notas abaixo = camada marcada no dropdown.
+- **Exportar (2026-12-18, sw v645):** na linha das camadas, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
   (`cadExportar`). Exporta o que está filtrado: **camadas com o chip ligado** (menos o Limite das ZAs) **× área visível do
   mapa** — inclusive camada ligada abaixo do zoom mínimo (Rede/Ligações), que não aparece mas entra no arquivo. Busca direto
   na `app_cadastro_geojson` com o bbox da tela e `p_limit` 50.001 (não usa o cache por célula, que cobre área maior); passou
