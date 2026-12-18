@@ -2811,7 +2811,7 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
 
 ---
 
-## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
+## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_ctrl` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
 
 - **Hub (2026-12-16, sw v632):** o bloco Obras ficou com Intervenções, Cronograma, Ramais, Pendências e Resumo de execução;
   os cards **Plano de ataque** e **Indicadores** (painel externo) saíram do hub, e os subtítulos (`.pjhint`) abaixo de Obras,
@@ -2914,6 +2914,31 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     Status `preobra` agora = falta a OS SIGOS.
   - Testado com rollback (11/11/2026, linha 47 / ZA0200): nome "Liberação Transbetim", vistoria "não se aplica" com a aprovação
     inativa, OS SIGOS recusa "não se aplica", lançar a OS abriu a Execução com GASMIG ainda pendente/acionável, desfazer ok.
+- **🎛️ Controlador de VRP — tipo novo (2026-12-18, sw v650, `docs/migracao_proj_ctrl_vrp.sql`).**
+  - **Sempre ligado a uma VRP que já existe:** do cadastro (`"2 - infra_agua".vrps`, pelo `cd_no_agua`) ou de uma intervenção
+    "Instalação de VRP" ainda fora do cadastro (sem VRP do cadastro a até 10 m; pelo `gid`). Colunas novas em
+    `"7 - setorizacao".intervencoes_pontuais`: `vrp_cd_no_agua` / `vrp_iv_gid`, cada uma com índice único parcial → **no máximo 1
+    controlador por VRP**. `tipo` = `'Controlador de VRP'`; no pipeline `vw_iv.tipo = 'ctrl_vrp'` (caso novo antes de `vrp`, que
+    pegava tudo o que não era registro/macro); no front `ctrl_vrp` (`PJ_TIPOS`, cor `#d9480f`).
+  - **Nasce só pela tela `projeto_ctrl`** (card "Novo controlador de VRP" na seção Engenharia do hub, gate `pjPodeSup`/`proj_eng_pode`):
+    lista + mapa das VRPs do consórcio (livre / já tem controlador / selecionada), busca por nome, `cd_no_agua` ou DMC, ficha da
+    VRP (origem, DMC, DN, pressões, atuação) e **Vincular** → `app_proj_ctrl_criar(p_cd_no_agua | p_vrp_iv)` cria a intervenção no
+    ponto da VRP (código `CTRL-<cd_no_agua>` ou `CTRL-<id da intervenção de VRP>`, cidade/DMC/DN da VRP) e abre a Configuração
+    (`pjOpenCfg`), onde a Engenharia ajusta o escopo e libera. VRP com controlador mostra o código e a fase, com "Abrir intervenção".
+    Lista: `app_proj_ctrl_vrps(p_consorcio)`. Tela larga (≥1000 px) como a Mobilização social.
+  - **Importação de .gpkg** não cria nem altera controlador (`app_proj_intervencao_importar` recusa id de controlador). **Excluir**
+    uma "Instalação de VRP" com controlador ligado é recusado (`app_proj_intervencao_excluir`); excluir o controlador libera a VRP.
+  - **Etapas** (`etapa_modelo` tipo `ctrl_vrp`, check do tipo ampliado): **sem fase 1 e sem aprovações da Qualidade** (Liberar não
+    pede anexo). Pré-obra: **Protocolo CEMIG** (`protocolo_cemig`, natureza `os` → obrigatório como a OS para o status sair de
+    Pré-obra; texto livre, sem selo do SIGOS — `pjEhProt`, `data-eprot`; `app_proj_etapa_enviar` guarda o texto), OS SIGOS,
+    Liberação TransCon/Transbetim (`alvara`) e GASMIG (No escopo? / Não se aplica). Execução (`PJ_ARV.ctrl_vrp`, tudo em %): corte
+    e vala · eletroduto, caixa de solenoides e conexão VRP–controlador · **reaterro e recomposição numa etapa só** (sem par
+    Reaterro→Recomposição de pavimento, logo sem ensaio de compactação) · montagem hidráulica (esperas das solenoides) · poste
+    (`ativo:false` por padrão — só quando necessário) · painel/padrão · energia CEMIG · comissionamento · dados no Elipse.
+    Encerramento: só o **Databook** (PDF, sem folha, sem aprovação).
+  - Cabeçalho da intervenção mostra a VRP (`pjSpecs`, `iv.vrpCd`/`iv.vrpIv` vindos de `app_proj_intervencoes`). BI
+    `bi_producao_redes` ganhou o nome do tipo. Testado com rollback (161 VRPs, 13 de obra; duplicado recusado; protocolo com
+    letras; status configuração → pré-obra → execução) e a tela num harness local com a lista real.
 - **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
   `docs/migracao_proj_empresa_terceira.sql`).**
   - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
