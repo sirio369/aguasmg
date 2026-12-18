@@ -1,6 +1,7 @@
 -- Projetos · novo tipo de intervenção "Controlador de VRP" (2026-12-18)
 -- Sempre ligado a uma VRP que já existe: do cadastro ("2 - infra_agua".vrps, pelo cd_no_agua) ou de uma intervenção
--- "Instalação de VRP" que ainda não entrou no cadastro (pelo gid). Nasce pela tela "Novo controlador de VRP" (Engenharia),
+-- "Instalação de VRP" que ainda não entrou no cadastro (pelo gid). Nasce pela tela "Novo controlador de VRP" (Gestão Interna ›
+-- Serviços técnicos › Gestão de VRPs; quem tem a Gestão de VRPs — vrp_pode_gestao — ou a Engenharia),
 -- nunca pela importação de .gpkg. No máximo 1 controlador por VRP (índices únicos abaixo).
 -- Etapas: sem Projeto Executivo nem aprovações da Qualidade. Pré-obra = Protocolo CEMIG (nº, obrigatório como a OS),
 -- OS SIGOS, Liberação TransCon/Transbetim (alvara) e GASMIG (No escopo? / Não se aplica). Execução = 9 etapas em %.
@@ -89,7 +90,7 @@ returns jsonb language plpgsql stable security definer set search_path to 'publi
 declare v_id uuid := auth.uid();
 begin
   if v_id is null then raise exception 'nao autenticado'; end if;
-  if not "13 - projetos_obra".proj_eng_pode(v_id) then raise exception 'sem permissão (Projetos · Engenharia)'; end if;
+  if not ("13 - projetos_obra".proj_eng_pode(v_id) or public.vrp_pode_gestao()) then raise exception 'sem permissão (Gestão de VRPs ou Projetos · Engenharia)'; end if;
   return coalesce((select jsonb_agg(x order by x->>'consorcio', x->>'origem', x->>'nome') from (
     select jsonb_build_object('origem','cadastro','cd_no_agua',v.cd_no_agua,'iv_gid',null,
              'nome',coalesce(nullif(btrim(v.num_vrp),''),v.cd_no_agua),'consorcio',v.consorcio,
@@ -126,7 +127,7 @@ returns jsonb language plpgsql security definer set search_path to 'public', 'ex
 declare v_id uuid := auth.uid(); v_nome text; v_cons text; v_dn numeric; v_dmc text; v_geom geometry; v_cod text; v_gid bigint;
 begin
   if v_id is null then raise exception 'nao autenticado'; end if;
-  if not "13 - projetos_obra".proj_eng_pode(v_id) then raise exception 'sem permissão (Projetos · Engenharia)'; end if;
+  if not ("13 - projetos_obra".proj_eng_pode(v_id) or public.vrp_pode_gestao()) then raise exception 'sem permissão (Gestão de VRPs ou Projetos · Engenharia)'; end if;
   p_cd_no_agua := nullif(btrim(p_cd_no_agua), '');
   if (p_cd_no_agua is null) = (p_vrp_iv is null) then raise exception 'escolha uma VRP'; end if;
   if p_cd_no_agua is not null then

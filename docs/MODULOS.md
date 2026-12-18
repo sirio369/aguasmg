@@ -2920,11 +2920,14 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     `"7 - setorizacao".intervencoes_pontuais`: `vrp_cd_no_agua` / `vrp_iv_gid`, cada uma com índice único parcial → **no máximo 1
     controlador por VRP**. `tipo` = `'Controlador de VRP'`; no pipeline `vw_iv.tipo = 'ctrl_vrp'` (caso novo antes de `vrp`, que
     pegava tudo o que não era registro/macro); no front `ctrl_vrp` (`PJ_TIPOS`, cor `#d9480f`).
-  - **Nasce só pela tela `projeto_ctrl`** (card "Novo controlador de VRP" na seção Engenharia do hub, gate `pjPodeSup`/`proj_eng_pode`):
+  - **Nasce só pela tela `projeto_ctrl`** (card "Novo controlador de VRP" em **Gestão Interna › Serviços técnicos › Gestão de VRPs**,
+    `#apVrpGrid`; volta para `‹ Gestão Interna`; gate = Gestão de VRPs (`ME.vrp_gestao` / `vrp_pode_gestao()`, inclui `aux_acesso`)
+    **ou** Engenharia (`pjPodeEng` / `proj_eng_pode`) — não fica no hub de Projetos):
     lista + mapa das VRPs do consórcio (livre / já tem controlador / selecionada), busca por nome, `cd_no_agua` ou DMC, ficha da
     VRP (origem, DMC, DN, pressões, atuação) e **Vincular** → `app_proj_ctrl_criar(p_cd_no_agua | p_vrp_iv)` cria a intervenção no
     ponto da VRP (código `CTRL-<cd_no_agua>` ou `CTRL-<id da intervenção de VRP>`, cidade/DMC/DN da VRP) e abre a Configuração
-    (`pjOpenCfg`), onde a Engenharia ajusta o escopo e libera. VRP com controlador mostra o código e a fase, com "Abrir intervenção".
+    (`pjOpenCfg`) para a Engenharia, que ajusta o escopo e libera; quem é só da Gestão de VRPs cai no detalhe (`pjOpen(id,'projeto_ctrl')`)
+    e não libera (`app_proj_liberar` segue só Engenharia). VRP com controlador mostra o código e a fase, com "Abrir intervenção".
     Lista: `app_proj_ctrl_vrps(p_consorcio)`. Tela larga (≥1000 px) como a Mobilização social.
   - **Importação de .gpkg** não cria nem altera controlador (`app_proj_intervencao_importar` recusa id de controlador). **Excluir**
     uma "Instalação de VRP" com controlador ligado é recusado (`app_proj_intervencao_excluir`); excluir o controlador libera a VRP.

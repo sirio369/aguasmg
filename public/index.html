@@ -2962,7 +2962,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
         #pcMap{height:calc(100vh - 230px);min-height:480px}
       }
     </style>
-    <div class="bar"><button class="bk" id="pcBack">‹ Projetos</button></div>
+    <div class="bar"><button class="bk" id="pcBack">‹ Gestão Interna</button></div>
     <h1>Novo controlador de VRP</h1>
     <div class="pcfil">
       <select id="pcCons" aria-label="Consórcio"><option value="ZA1004">Águas Integradas (ZA1004)</option><option value="ZA0200">Eficiência Hídrica (ZA0200)</option></select>
@@ -4235,7 +4235,7 @@ function pjHasAdv(node){ if(node.k==='%')return (node.p||0)>0; if(node.k==='m')r
 const pjPodeSup=()=>!!(ME&&(ME.is_admin || ME.proj_sup));
 const pjPodeSetSup=()=>!!(ME&&ME.is_admin);   // só admin define quem acessa o Suporte (mini-cadeado)
 // back buttons das telas do módulo (uma vez, no load — as telas já existem no DOM)
-['pjCampoBack:projetos','pjSupBack:projetos','pjCfgBack:projeto_sup','pjRelBack:projeto_det','pjAcessoBack:projetos','pjRsBack:projetos','pcBack:projetos'].forEach(s=>{ const[id,dest]=s.split(':'); const b=$('#'+id); if(b) b.onclick=()=>irPara(dest); });
+['pjCampoBack:projetos','pjSupBack:projetos','pjCfgBack:projeto_sup','pjRelBack:projeto_det','pjAcessoBack:projetos','pjRsBack:projetos','pcBack:auxiliar_programacao'].forEach(s=>{ const[id,dest]=s.split(':'); const b=$('#'+id); if(b) b.onclick=()=>irPara(dest); });
 function pjRepAdd(node){ const last=node.f[node.f.length-1]; const c=pjZero(JSON.parse(JSON.stringify(last))); const m=last.n.match(/^(.*?)(\d+)\s*$/); c.n=m?(m[1]+(node.f.length+1)):(last.n+' '+(node.f.length+1)); node.f.push(c); node.rep=node.f.length; }
 function pjRepDel(node){ if(node.f.length>(node.min||1)){ node.f.pop(); node.rep=node.f.length; } }
 // valas de perfuração (equipe de obras): adiciona "Vala N+1" zerada (tipo a escolher) e remove QUALQUER vala sem avanço.
@@ -4417,7 +4417,6 @@ function pjHub(){
    <div class="grid" style="margin-top:10px">
      <button class="mod ${sup?'':'soon'}" data-pjgo="${sup?'projeto_sup':''}"><div class="ic">⚙️</div><div class="nm">Configuração de intervenções${sup?'':' 🔒'}</div></button>
      <button class="mod ${sup?'':'soon'}" data-pjgo="${sup?'projeto_import':''}"><div class="ic">📥</div><div class="nm">Importar intervenções${sup?'':' 🔒'}</div></button>
-     <button class="mod ${sup?'':'soon'}" data-pjgo="${sup?'projeto_ctrl':''}"><div class="ic">🎛️</div><div class="nm">Novo controlador de VRP${sup?'':' 🔒'}</div></button>
      <button class="mod" data-pjgo="projeto_prazos" title="${sup?'Editar':'Consultar'} os prazos de cada etapa"><div class="ic">⏱️</div><div class="nm">Prazos das etapas</div></button>
    </div>
    <div class="sec" style="margin-top:20px">Qualidade</div>
@@ -5662,14 +5661,15 @@ const PJ_IMP_SPEC=[
 ];
 let pjImpRows=[], _pjSql=null;
 // ---------- PROJETOS · NOVO CONTROLADOR DE VRP (2026-12-18) ----------
-// Engenharia escolhe a VRP (cadastro "2 - infra_agua".vrps pelo cd_no_agua, ou intervenção "Instalação de VRP" ainda fora
-// do cadastro) e clica Vincular → app_proj_ctrl_criar cria a intervenção no lugar da VRP e abre a Configuração dela.
+// Card em Gestão Interna › Serviços técnicos › Gestão de VRPs. Quem tem a Gestão de VRPs (ME.vrp_gestao) ou a Engenharia
+// escolhe a VRP (cadastro "2 - infra_agua".vrps pelo cd_no_agua, ou intervenção "Instalação de VRP" ainda fora do cadastro)
+// e clica Vincular → app_proj_ctrl_criar cria a intervenção no lugar da VRP e abre a Configuração (Engenharia) ou o detalhe.
 // 1 controlador por VRP (índice único no banco); a importação de .gpkg não cria nem altera controlador.
 let pcVrps=[], pcSel=null, pcMap=null, pcLayer=null, pcFit=true, pcBusy=false;
 const pcKey=v=>v.cd_no_agua||('iv'+v.iv_gid);
 const pcCod=v=>'CTRL-'+(v.cd_no_agua||v.nome);
 async function pjCtrlInit(){
-  if(!pjPodeEng()){ toast('Acesso restrito à Engenharia de Projetos'); irPara('projetos'); return; }
+  if(!(pjPodeEng()||(ME&&ME.vrp_gestao))){ toast('Acesso restrito'); irPara('auxiliar_programacao'); return; }
   pcSel=null; pcFit=true; $('#pcSide').innerHTML='<div class="pcfic">Carregando…</div>'; $('#pcResumo').textContent='';
   if(ME&&(ME.consorcio==='ZA0200'||ME.consorcio==='ZA1004')&&!pcVrps.length) $('#pcCons').value=ME.consorcio;
   pcMapInit();
@@ -5716,7 +5716,8 @@ function pcSide(L0){ const s=$('#pcSide');
   if($('#pcAbrir')) $('#pcAbrir').onclick=()=>pcAbrir(v.ctrl.gid);
   if($('#pcVinc')) $('#pcVinc').onclick=()=>pcVincular(v);
 }
-async function pcAbrir(gid){ await pjLoad(true); if(!PJ_IVS.find(i=>i.id==='pt'+gid)){ toast('Intervenção não encontrada'); return; } pjOpenCfg('pt'+gid); }
+async function pcAbrir(gid){ await pjLoad(true); if(!PJ_IVS.find(i=>i.id==='pt'+gid)){ toast('Intervenção não encontrada'); return; }
+  if(pjPodeEng()) pjOpenCfg('pt'+gid); else pjOpen('pt'+gid,'projeto_ctrl'); }   // Configuração é da Engenharia; Gestão de VRPs vê o detalhe
 async function pcVincular(v){ if(pcBusy) return; pcBusy=true; const b=$('#pcVinc'); if(b){ b.disabled=true; b.textContent='Vinculando…'; }
   try{ const {data,error}=await sb.rpc('app_proj_ctrl_criar',{p_cd_no_agua:v.cd_no_agua||null,p_vrp_iv:v.cd_no_agua?null:v.iv_gid}); if(error) throw error;
     toast('Controlador '+(data&&data.id||'')+' criado'); pcVrps=[]; await pcAbrir(data.gid); }
@@ -6737,7 +6738,7 @@ function pjCampoHtml(n){
   const w=n.n==='Recomposição de pavimento'?pjXEnsaio(n):'';
   return `<div class="pjx ${fim?'dn':''}"><div class="pjxr" data-leaf="${rid}">${pjXIc(p)}<div class="pjxn"><b>${pjEsc(n.n)}</b><small>${pjXSit(n)}${n.sub?' · '+n.sub:''}${w?` · <span class="pjxw">${w}</span>`:''}</small></div><button type="button" class="pjxb ${pjExecOk&&!fim&&!pjIsEstanq(n)?'':'m'}" data-go="${rid}" aria-expanded="false">${pjIsEstanq(n)?'Ver':(pjExecOk?(fim?'Mais opções':'Lançar'):'Ver')}</button></div>${pjXPainel(n,rid)}</div>`; }
 let pjDetVolta='projeto_campo';   // tela do "‹ Voltar" do projeto_det (pavqual quando aberto pelo Ensaio de reaterro)
-async function pjOpen(id,volta){ pjCur=id; document.querySelectorAll('details.pjfase[open]').forEach(d=>d.open=false); pjDetVolta=volta||'projeto_campo'; { const b=$('#pjDetBack'); if(b){ b.textContent=volta==='pavqual'?'‹ Ensaio de reaterro':(volta==='projeto_pend'?'‹ Pendências':volta==='projeto_plano_v'?(plt.tab==='crono'?'‹ Cronograma':'‹ Tarefas'):volta==='projeto_crono'?'‹ Cronograma':volta==='mobsoc'?'‹ Mobilização social':(volta==='projeto_resumo'?'‹ Resumo':(volta==='projeto_ramais'?'‹ Ramais':'‹ Intervenções'))); b.onclick=()=>irPara(pjDetVolta); } } irPara('projeto_det'); const el=$('#pjDet'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjAvancosLoad(iv),pjDocsLoad(iv),pjPipeLoad(iv),pjReatLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderDet(); }
+async function pjOpen(id,volta){ pjCur=id; document.querySelectorAll('details.pjfase[open]').forEach(d=>d.open=false); pjDetVolta=volta||'projeto_campo'; { const b=$('#pjDetBack'); if(b){ b.textContent=volta==='pavqual'?'‹ Ensaio de reaterro':(volta==='projeto_pend'?'‹ Pendências':volta==='projeto_plano_v'?(plt.tab==='crono'?'‹ Cronograma':'‹ Tarefas'):volta==='projeto_crono'?'‹ Cronograma':volta==='mobsoc'?'‹ Mobilização social':volta==='projeto_ctrl'?'‹ Novo controlador de VRP':(volta==='projeto_resumo'?'‹ Resumo':(volta==='projeto_ramais'?'‹ Ramais':'‹ Intervenções'))); b.onclick=()=>irPara(pjDetVolta); } } irPara('projeto_det'); const el=$('#pjDet'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjAvancosLoad(iv),pjDocsLoad(iv),pjPipeLoad(iv),pjReatLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderDet(); }
 function pjSnapOpen(d){ const s=new Set(); d.querySelectorAll('.pjdetpanel:not([hidden]),.pjlaunch.on').forEach(pnl=>{ const n=pjReg[pnl.id.slice(0,-1)]; if(n)s.add(n); }); return s; }
 // abre/fecha um bloco da árvore (campo e configuração) e o painel de uma etapa (campo: um por vez)
 function pjDetSet(d,rid,on){ const pnl=document.getElementById(rid+'D'); if(!pnl) return; pnl.hidden=!on; const row=d.querySelector('[data-det="'+rid+'"]'); if(!row) return;
@@ -8717,7 +8718,7 @@ function apInit(){
   // Gestão de VRPs — liberada pelo acesso geral do Auxiliar (quem está nesta tela pode usar)
   const grid=$('#apVrpGrid');
   if(grid){
-    grid.innerHTML=[['vrpman_serv','🧾','Gestão de serviços'],['vrpman_fichas','📇','Ficha cadastral'],['vrpman_prev','🚦','Cronograma preventivo']]
+    grid.innerHTML=[['vrpman_serv','🧾','Gestão de serviços'],['vrpman_fichas','📇','Ficha cadastral'],['vrpman_prev','🚦','Cronograma preventivo'],['projeto_ctrl','🎛️','Novo controlador de VRP']]
       .map(c=>`<button class="mod" data-g="${c[0]}"><div class="ic">${c[1]}</div><div class="nm">${c[2]}</div></button>`).join('');
     grid.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{ if(b.dataset.g==='vrpman_fichas') vmFichasBack='auxiliar_programacao'; irPara(b.dataset.g); });
   }
