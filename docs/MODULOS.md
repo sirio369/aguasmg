@@ -516,6 +516,24 @@ Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte
     satélite) fora das ZAs; redes/unidades/VRPs ficam com a cor cheia mesmo fora. A máscara é adicionada **ao mesmo grupo**
     do contorno (`cadCamadas.limite_za.addLayer(...)`), então o chip "Limite das ZAs" liga/desliga os dois juntos. Mesmo
     dado/cache do contorno (sem RPC nova, `CAD_VER` inalterado).
+- **Camadas num dropdown (2026-12-18, sw v646):** os chips de camada viraram um dropdown de seleção múltipla
+  (`.msdd` escopado em `#cadastro`; botão `#cadCamBtn` "Camadas: N selecionadas", painel `#cadFiltros` com checkbox + bolinha
+  da cor de cada camada) na mesma linha do formato + **Exportar** — uma linha só, no celular e no desktop. `cadFiltrosRender`
+  monta a lista; marcar/desmarcar só atualiza o rótulo (`cadCamRotulo`) e o mapa, sem re-renderizar (o checkbox clicado sairia do
+  DOM e o clique-fora fecharia o painel). "chip ligado" nas notas abaixo = camada marcada no dropdown.
+- **Exportar (2026-12-18, sw v645):** na linha das camadas, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
+  (`cadExportar`). Exporta o que está filtrado: **camadas com o chip ligado** (menos o Limite das ZAs) **× área visível do
+  mapa** — inclusive camada ligada abaixo do zoom mínimo (Rede/Ligações), que não aparece mas entra no arquivo. Busca direto
+  na `app_cadastro_geojson` com o bbox da tela (não usa o cache por célula, que cobre área maior). **Sem teto por camada
+  (2026-12-18, sw v647):** busca em páginas de 20.000 (`CAD_EXP_PAG`); pedaço que volta cheio é dividido em 4 e rebuscado
+  (`cadExpBuscar`, até 14 níveis), juntando por `id` (linha na divisa vem nos dois pedaços). Antes cortava em 50.000 e a
+  ZA1004 (~76 mil ligações) saía incompleta. Ligações das 2 ZAs (~135 mil) ≈ 20 consultas de ~1 s; cada uma fica longe do
+  limite de 8 s da API. Só online. **XLSX** (SheetJS, `getXLSX`): 1 aba por
+  camada com as mesmas colunas do popup + latitude/longitude (pontos) ou `geometria_wkt` (linhas). **Shapefile**: zip
+  (`jszipLib`) com `.shp/.shx/.dbf/.prj/.cpg` por camada (nome do arquivo = chave do `CAD_DEF`), **escrito no navegador**
+  sem biblioteca (`cadShpGerar` = Point/PolyLine, geometria ausente vira Null shape; `cadDbfGerar` = dBase III em UTF-8,
+  nome de campo ≤10 caracteres sem acento — `amarração`→`amarracao`, repetidos ganham número —, coluna só numérica vira N,
+  resto C até 254 bytes); coordenadas em **WGS 84 (EPSG:4326)**, como vêm da RPC. Sem RPC nova, `CAD_VER` inalterado.
 - **Marcador "Você" sempre por cima (2026-10-29, sw v302):** `cadVoce` (`cadOnGps`) vive num pane próprio
   **`cadVocePane`** (zIndex 640: acima do `overlayPane` 400, abaixo de tooltip 650/popup 700), criado no `cadInit`. Antes
   ficava no `overlayPane` junto com as camadas e era criado **antes** delas (o `cadOnGps()` do `cadInit` roda enquanto o
@@ -2793,7 +2811,7 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
 
 ---
 
-## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
+## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_ctrl` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
 
 - **Hub (2026-12-16, sw v632):** o bloco Obras ficou com Intervenções, Cronograma, Ramais, Pendências e Resumo de execução;
   os cards **Plano de ataque** e **Indicadores** (painel externo) saíram do hub, e os subtítulos (`.pjhint`) abaixo de Obras,
@@ -2896,6 +2914,50 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     Status `preobra` agora = falta a OS SIGOS.
   - Testado com rollback (11/11/2026, linha 47 / ZA0200): nome "Liberação Transbetim", vistoria "não se aplica" com a aprovação
     inativa, OS SIGOS recusa "não se aplica", lançar a OS abriu a Execução com GASMIG ainda pendente/acionável, desfazer ok.
+- **🎛️ Controlador de VRP — tipo novo (2026-12-18, sw v650, `docs/migracao_proj_ctrl_vrp.sql`).**
+  - **Sempre ligado a uma VRP que já existe:** do cadastro (`"2 - infra_agua".vrps`, pelo `cd_no_agua`) ou de uma intervenção
+    "Instalação de VRP" ainda fora do cadastro (sem VRP do cadastro a até 10 m; pelo `gid`). Colunas novas em
+    `"7 - setorizacao".intervencoes_pontuais`: `vrp_cd_no_agua` / `vrp_iv_gid`, cada uma com índice único parcial → **no máximo 1
+    controlador por VRP**. `tipo` = `'Controlador de VRP'`; no pipeline `vw_iv.tipo = 'ctrl_vrp'` (caso novo antes de `vrp`, que
+    pegava tudo o que não era registro/macro); no front `ctrl_vrp` (`PJ_TIPOS`, cor `#d9480f`).
+  - **Nasce só pela tela `projeto_ctrl`** (card "Novo controlador de VRP" em **Gestão Interna › Serviços técnicos › Gestão de VRPs**,
+    `#apVrpGrid`; volta para `‹ Gestão Interna`; gate = Gestão de VRPs (`ME.vrp_gestao` / `vrp_pode_gestao()`, inclui `aux_acesso`)
+    **ou** Engenharia (`pjPodeEng` / `proj_eng_pode`) — não fica no hub de Projetos):
+    lista + mapa das VRPs do consórcio (livre / já tem controlador / selecionada), busca por nome, `cd_no_agua` ou DMC, ficha da
+    VRP (origem, DMC, DN, pressões, atuação) e **Vincular** → `app_proj_ctrl_criar(p_cd_no_agua | p_vrp_iv)` cria a intervenção no
+    ponto da VRP (código `CTRL-<cd_no_agua>` ou `CTRL-<id da intervenção de VRP>`, cidade/DMC/DN da VRP) e abre a Configuração
+    (`pjOpenCfg`) para a Engenharia, que ajusta o escopo e libera; quem é só da Gestão de VRPs cai no detalhe (`pjOpen(id,'projeto_ctrl')`)
+    e não libera (`app_proj_liberar` segue só Engenharia). VRP com controlador mostra o código e a fase, com "Abrir intervenção".
+    Lista: `app_proj_ctrl_vrps(p_consorcio)`. Tela larga (≥1000 px) como a Mobilização social.
+  - **Importação de .gpkg** não cria nem altera controlador (`app_proj_intervencao_importar` recusa id de controlador). **Excluir**
+    uma "Instalação de VRP" com controlador ligado é recusado (`app_proj_intervencao_excluir`); excluir o controlador libera a VRP.
+  - **Etapas** (`etapa_modelo` tipo `ctrl_vrp`, check do tipo ampliado): **sem fase 1 e sem aprovações da Qualidade** (Liberar não
+    pede anexo). Pré-obra: **Protocolo CEMIG** (`protocolo_cemig`, natureza `os` → obrigatório como a OS para o status sair de
+    Pré-obra; texto livre, sem selo do SIGOS — `pjEhProt`, `data-eprot`; `app_proj_etapa_enviar` guarda o texto), OS SIGOS,
+    Liberação TransCon/Transbetim (`alvara`) e GASMIG (No escopo? / Não se aplica). Execução (`PJ_ARV.ctrl_vrp`, tudo em %): corte
+    e vala · eletroduto, caixa de solenoides e conexão VRP–controlador · **reaterro e recomposição numa etapa só** (sem par
+    Reaterro→Recomposição de pavimento, logo sem ensaio de compactação) · montagem hidráulica (esperas das solenoides) · poste
+    (`ativo:false` por padrão — só quando necessário) · painel/padrão · energia CEMIG · comissionamento · dados no Elipse.
+    Encerramento: só o **Databook** (PDF, sem folha, sem aprovação).
+  - Cabeçalho da intervenção mostra a VRP (`pjSpecs`, `iv.vrpCd`/`iv.vrpIv` vindos de `app_proj_intervencoes`). BI
+    `bi_producao_redes` ganhou o nome do tipo. Testado com rollback (161 VRPs, 13 de obra; duplicado recusado; protocolo com
+    letras; status configuração → pré-obra → execução) e a tela num harness local com a lista real.
+- **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
+  `docs/migracao_proj_empresa_terceira.sql`).**
+  - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
+    (`PJ_EMPRESAS`, `pjEmpRow`/`pjEmpSalvar`). Quem pode = responsáveis de obras (`proj_ator_pode(uid,'obra')`); os demais só veem.
+    Troca/limpeza pede confirmação. **Fica fora do pipeline:** não é etapa do `etapa_modelo`, não conta no "x de y" da fase,
+    não entra em fila/prazo/aviso e não trava nada.
+  - Banco: `"13 - projetos_obra".intervencao_empresa` (PK kind,gid; check nas 3 empresas; RLS deny-all) + histórico append-only
+    `intervencao_empresa_evento` (empresa null = removida). RPCs `app_proj_empresas()` (lista, autenticado; carregada no `pjLoad` →
+    `iv.emp = {empresa,por,em}`) e `app_proj_empresa_set(kind,gid,p_empresa)` (só HDD; null/'' limpa).
+  - **Filtro de empresa** na lista/mapa de Intervenções (Obras e Engenharia, `pjFemp`) e no **Resumo de execução › Execução**
+    (`pjRsEmp`, select; não vale na aba Medição). Só HDD tem empresa: escolher uma empresa esconde VCA/pontuais; "HDD sem empresa"
+    lista os trechos HDD ainda sem terceira.
+  - **Todos os filtros da tela de Intervenções viraram seleção múltipla** (dropdown `.msdd` de `pjFiltroDd`, que ganhou o rótulo
+    "todos" opcional): consórcio, tipo, DMC, status, "com quem está", empresa, medição e pendências. Estado em `Set`
+    (`pjFcons/pjFtipo/pjFdmc/pjFst/pjFator/pjFemp`; vazio = todos), compartilhado entre Obras e Engenharia; "com quem está" com
+    vários atores = está com **qualquer** um deles. No mapa, os DMCs/limites seguem os consórcios marcados.
 - **📎 Vários PDFs por documento do Encerramento (2026-11-18, sw v424, `docs/migracao_proj_doc_extras.sql`).** Relatório de
   Furo/Solda/Estanqueidade, Rel. de Qualidade da Pavimentação, As built e Certificado de calibração aceitam mais de um PDF.
   - O **1º PDF** segue em `intervencao_documento` ("Anexar PDF"/"Substituir 1º", sem mudança). Com ele anexado aparece **➕ Mais
@@ -3846,7 +3908,7 @@ tabela `"2 - infra_agua".vrp_ponto_critico` (1:1 com `vrps`: `vrp_id` PK/FK, `no
 VRP1620847, VRP1620852, VRP1447579/80 (não opera/reserva) e todas as de Contagem. Helper `vrp_pc_json(vrp_id)` (sem grant)
 → `{no_modelo,lat,lon,dist_m}`, devolvido como `ponto_critico` por `app_vrp_ficha` e `app_vrp_os_header` (este também
 passou a devolver `ult_pc`). **Ficha:** seção 🗺️ VRP × ponto crítico com mapa (`vmPcMapa`, VRP azul, PC vermelho, linha
-tracejada) + 🧭 navegar; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
+tracejada) + 🧭 Navegar até a VRP (`vmVrpNav`, 2026-12-18, sw v649) e 🧭 Navegar até o ponto crítico (`vmPcNav`), ambos Google Maps; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
 (`vmScrCalib`, toda OS):** pressão na jusante (obrigatória → `press_jus_fin`/`fim_jus`, com a justificativa de setpoint que
 antes ficava na Finalização) + pressão no ponto crítico (`press_pc_fin`/`fim_pc`) + **foto do manômetro no ponto crítico**
 (`fotos.manometro_pc`), com mini-mapa e navegação. PC + foto são obrigatórios quando a VRP tem ponto cadastrado; sem ponto
