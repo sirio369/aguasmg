@@ -10340,7 +10340,20 @@ function cadIrPara(x,layer){
 // Exporta o que está filtrado: camadas com o chip ligado (menos o limite das ZAs) × área visível do mapa.
 // Busca direto na app_cadastro_geojson com o bbox da tela (não usa o cache por célula, que pega área maior).
 // XLSX = 1 aba por camada; Shapefile = zip com .shp/.shx/.dbf/.prj/.cpg por camada, WGS 84 (EPSG:4326).
-const CAD_EXP_MAX=50000;   // feições por camada; passou disso → avisa para aproximar o mapa
+// Sem teto por camada (v647): a área é buscada em páginas de CAD_EXP_PAG; pedaço que volta cheio é dividido em 4 e
+// rebuscado (cadExpBuscar), juntando por id — a ZA1004 tem ~76 mil ligações e o corte antigo de 50 mil deixava parte de fora.
+const CAD_EXP_PAG=20000;   // feições por consulta (~1 s e ~4 MB nas ligações; o limite da API é 8 s por consulta)
+async function cadExpBuscar(k,w,s,e,n,ac,prof,info,nome){
+  const r=await sb.rpc('app_cadastro_geojson',{p_layer:k,p_minlon:w,p_minlat:s,p_maxlon:e,p_maxlat:n,p_limit:CAD_EXP_PAG+1});
+  if(r.error)throw r.error;
+  const fs=(r.data&&r.data.features)||[];
+  if(fs.length>CAD_EXP_PAG&&prof<14){const mx=(w+e)/2, my=(s+n)/2;   // cheio → 4 pedaços
+    for(const q of [[w,s,mx,my],[mx,s,e,my],[w,my,mx,n],[mx,my,e,n]]) await cadExpBuscar(k,q[0],q[1],q[2],q[3],ac,prof+1,info,nome);
+    return;}
+  fs.forEach(function(f){const id=f.properties&&f.properties.id;   // linha/ponto na divisa de 2 pedaços vem nos dois
+    if(id==null)ac.fs.push(f); else if(!ac.ids.has(id)){ac.ids.add(id);ac.fs.push(f);}});
+  info.textContent='Baixando '+nome+'… '+ac.fs.length.toLocaleString('pt-BR');
+}
 let cadExpRodando=false;
 async function cadExportar(){
   if(cadExpRodando)return;
@@ -10349,23 +10362,21 @@ async function cadExportar(){
   const fmt=document.getElementById('cadExpFmt').value, info=document.getElementById('cadExpInfo'), btn=document.getElementById('cadExpBtn');
   const defs=CAD_DEF.filter(function(d){return cadOn[d.k]&&!d.contorno&&!d.rpc;});
   if(!defs.length){toast('Ligue ao menos uma camada para exportar.');return;}
-  const b=cadMap.getBounds(), camadas=[], cortadas=[];
+  const b=cadMap.getBounds(), camadas=[];
   cadExpRodando=true; btn.style.opacity='.5';
   try{
     for(const d of defs){
       info.textContent='Baixando '+d.nome+'…';
-      const r=await sb.rpc('app_cadastro_geojson',{p_layer:d.k,p_minlon:b.getWest(),p_minlat:b.getSouth(),p_maxlon:b.getEast(),p_maxlat:b.getNorth(),p_limit:CAD_EXP_MAX+1});
-      if(r.error)throw r.error;
-      let fs=(r.data&&r.data.features)||[];
-      if(fs.length>CAD_EXP_MAX){fs=fs.slice(0,CAD_EXP_MAX);cortadas.push(d.nome);}
-      if(fs.length)camadas.push({d:d,fs:fs});
+      const ac={fs:[],ids:new Set()};
+      await cadExpBuscar(d.k,b.getWest(),b.getSouth(),b.getEast(),b.getNorth(),ac,0,info,d.nome);
+      if(ac.fs.length)camadas.push({d:d,fs:ac.fs});
     }
     if(!camadas.length){toast('Nenhum dado das camadas ligadas nesta área do mapa.');return;}
     info.textContent='Gerando arquivo…';
     const nome='cadastro_tecnico_'+new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','_');
     if(fmt==='shp') await cadExpShp(camadas,nome); else await cadExpXlsx(camadas,nome);
     const tot=camadas.reduce(function(s,c){return s+c.fs.length;},0);
-    toast('Exportado: '+tot.toLocaleString('pt-BR')+' feições em '+camadas.length+' camada(s)'+(cortadas.length?(' — '+cortadas.join(', ')+' passou de '+CAD_EXP_MAX.toLocaleString('pt-BR')+'; aproxime o mapa para pegar tudo'):''));
+    toast('Exportado: '+tot.toLocaleString('pt-BR')+' feições em '+camadas.length+' camada(s)');
   }catch(e){toast('Erro ao exportar: '+(e.message||e));}
   finally{cadExpRodando=false;btn.style.opacity='';info.textContent='';}
 }
