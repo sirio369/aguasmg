@@ -1529,6 +1529,14 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     </div>
     <div id="cadBuscaRes" style="font-size:13px;margin-bottom:6px"></div>
     <div id="cadFiltros" style="display:flex;gap:6px;flex-wrap:wrap;font-size:12px;margin-bottom:8px;"></div>
+    <div style="display:flex;gap:6px;align-items:center;margin-bottom:8px">
+      <select id="cadExpFmt" title="Formato da exportação" style="flex:0 0 auto;width:auto;padding:7px 10px;font-size:13px">
+        <option value="xlsx">XLSX</option>
+        <option value="shp">Shapefile</option>
+      </select>
+      <button id="cadExpBtn" type="button" style="all:unset;cursor:pointer;background:var(--acc);color:var(--acc-ink);padding:7px 14px;border-radius:10px;font-size:13px;font-weight:600">Exportar</button>
+      <span id="cadExpInfo" style="font-size:12px;color:var(--mut)"></span>
+    </div>
     <div id="cadHint" style="font-size:12px;color:var(--mut);margin-bottom:6px;min-height:16px"></div>
     <div id="cadMapa" style="height:64vh;min-height:360px;border-radius:12px;overflow:hidden;border:1px solid var(--line);"></div>
     <p class="sub" style="margin:6px 0 0">🚱 Vazamento? Ligue a camada <b>Rede</b>, toque no trecho e use <b>Isolar este trecho</b> para ver quais válvulas fechar.</p>
@@ -7982,6 +7990,7 @@ if($('#vwLista')) setView('lista');
 // wiring cadastro-busca + pesquisa + ocorrência
 if($('#cadBuscaBtn')) $('#cadBuscaBtn').addEventListener('click',cadBuscar);
 if($('#cadBuscaTermo')) $('#cadBuscaTermo').addEventListener('keydown',e=>{if(e.key==='Enter')cadBuscar();});
+if($('#cadExpBtn')) $('#cadExpBtn').addEventListener('click',cadExportar);
 if($('#pqIni')) $('#pqIni').addEventListener('click',pqIniciar);
 if($('#pqFim')) $('#pqFim').addEventListener('click',pqFinalizar);
 if($('#pqConfirmar')) $('#pqConfirmar').addEventListener('click',pqConfirmar);
@@ -10305,6 +10314,139 @@ function cadIrPara(x,layer){
   const iso=tr!=null?'<br><button type="button" class="isoBtn" style="all:unset;cursor:pointer;margin-top:7px;background:var(--bad);color:#fff;padding:6px 11px;border-radius:8px;font-weight:600;font-size:13px">Isolar este trecho</button>':'';
   if(iso) cadDestaque.on('popupopen',function(e){var b=e.popup.getElement().querySelector('.isoBtn'); if(b)b.onclick=function(){cadMap.closePopup(); isoRodar(tr, null, []);};});
   cadDestaque.bindPopup((layer==='vrps'?cadVrpTit(props):'')+(info?info+'<br>':'')+nav+iso).openPopup();
+}
+
+// ---- EXPORTAR (2026-12-18) ----
+// Exporta o que está filtrado: camadas com o chip ligado (menos o limite das ZAs) × área visível do mapa.
+// Busca direto na app_cadastro_geojson com o bbox da tela (não usa o cache por célula, que pega área maior).
+// XLSX = 1 aba por camada; Shapefile = zip com .shp/.shx/.dbf/.prj/.cpg por camada, WGS 84 (EPSG:4326).
+const CAD_EXP_MAX=50000;   // feições por camada; passou disso → avisa para aproximar o mapa
+let cadExpRodando=false;
+async function cadExportar(){
+  if(cadExpRodando)return;
+  if(!cadMap){toast('Abra o mapa antes de exportar.');return;}
+  if(!navigator.onLine){toast('⚠ Sem conexão — a exportação precisa de internet.');return;}
+  const fmt=document.getElementById('cadExpFmt').value, info=document.getElementById('cadExpInfo'), btn=document.getElementById('cadExpBtn');
+  const defs=CAD_DEF.filter(function(d){return cadOn[d.k]&&!d.contorno&&!d.rpc;});
+  if(!defs.length){toast('Ligue ao menos uma camada para exportar.');return;}
+  const b=cadMap.getBounds(), camadas=[], cortadas=[];
+  cadExpRodando=true; btn.style.opacity='.5';
+  try{
+    for(const d of defs){
+      info.textContent='Baixando '+d.nome+'…';
+      const r=await sb.rpc('app_cadastro_geojson',{p_layer:d.k,p_minlon:b.getWest(),p_minlat:b.getSouth(),p_maxlon:b.getEast(),p_maxlat:b.getNorth(),p_limit:CAD_EXP_MAX+1});
+      if(r.error)throw r.error;
+      let fs=(r.data&&r.data.features)||[];
+      if(fs.length>CAD_EXP_MAX){fs=fs.slice(0,CAD_EXP_MAX);cortadas.push(d.nome);}
+      if(fs.length)camadas.push({d:d,fs:fs});
+    }
+    if(!camadas.length){toast('Nenhum dado das camadas ligadas nesta área do mapa.');return;}
+    info.textContent='Gerando arquivo…';
+    const nome='cadastro_tecnico_'+new Date().toISOString().slice(0,16).replace(/[-:]/g,'').replace('T','_');
+    if(fmt==='shp') await cadExpShp(camadas,nome); else await cadExpXlsx(camadas,nome);
+    const tot=camadas.reduce(function(s,c){return s+c.fs.length;},0);
+    toast('Exportado: '+tot.toLocaleString('pt-BR')+' feições em '+camadas.length+' camada(s)'+(cortadas.length?(' — '+cortadas.join(', ')+' passou de '+CAD_EXP_MAX.toLocaleString('pt-BR')+'; aproxime o mapa para pegar tudo'):''));
+  }catch(e){toast('Erro ao exportar: '+(e.message||e));}
+  finally{cadExpRodando=false;btn.style.opacity='';info.textContent='';}
+}
+function cadExpCols(fs){const ks=[];fs.forEach(function(f){Object.keys(f.properties||{}).forEach(function(k){if(ks.indexOf(k)<0)ks.push(k);});});return ks;}
+function cadExpWkt(g){
+  if(!g)return '';
+  const pt=function(c){return c[0]+' '+c[1];}, ln=function(cs){return '('+cs.map(pt).join(', ')+')';};
+  switch(g.type){
+    case 'Point':return 'POINT ('+pt(g.coordinates)+')';
+    case 'MultiPoint':return 'MULTIPOINT ('+g.coordinates.map(function(c){return '('+pt(c)+')';}).join(', ')+')';
+    case 'LineString':return 'LINESTRING '+ln(g.coordinates);
+    case 'MultiLineString':return 'MULTILINESTRING ('+g.coordinates.map(ln).join(', ')+')';
+    case 'Polygon':return 'POLYGON ('+g.coordinates.map(ln).join(', ')+')';
+    default:return '';
+  }
+}
+async function cadExpXlsx(camadas,nome){
+  const XLSX=await getXLSX(), wb=XLSX.utils.book_new(), usados={};
+  camadas.forEach(function(c){
+    const ks=cadExpCols(c.fs), pontos=c.fs.every(function(f){return f.geometry&&f.geometry.type==='Point';});
+    const aoa=[ks.concat(pontos?['latitude','longitude']:['geometria_wkt'])];
+    c.fs.forEach(function(f){const p=f.properties||{}, g=f.geometry;
+      aoa.push(ks.map(function(k){return p[k]==null?'':p[k];}).concat(pontos?[g.coordinates[1],g.coordinates[0]]:[cadExpWkt(g).slice(0,32000)]));});
+    let sh=c.d.nome.replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31), i=2; while(usados[sh]){sh=c.d.nome.slice(0,28)+' '+(i++);} usados[sh]=1;
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),sh);
+  });
+  XLSX.writeFile(wb,nome+'.xlsx');
+}
+// --- Shapefile (ESRI) escrito à mão: ponto (tipo 1) e linha (PolyLine, tipo 3); geometria ausente/outra = Null shape ---
+function cadShpTipo(fs){for(const f of fs){const t=f.geometry&&f.geometry.type; if(t==='Point'||t==='MultiPoint')return 1; if(t==='LineString'||t==='MultiLineString')return 3;} return 1;}
+function cadShpGeom(g,tipo){
+  if(!g)return null;
+  if(tipo===1){const c=g.type==='Point'?g.coordinates:(g.type==='MultiPoint'?g.coordinates[0]:null); return c?[[c]]:null;}
+  if(g.type==='LineString')return [g.coordinates];
+  if(g.type==='MultiLineString')return g.coordinates.filter(function(p){return p.length>=2;});
+  return null;
+}
+function cadShpGerar(fs,tipo){
+  const geoms=fs.map(function(f){const p=cadShpGeom(f.geometry,tipo);return p&&p.length?p:null;});
+  const lens=geoms.map(function(p){if(!p)return 4; if(tipo===1)return 20; const n=p.reduce(function(s,x){return s+x.length;},0); return 44+4*p.length+16*n;});
+  const shpLen=100+lens.reduce(function(s,l){return s+8+l;},0), shxLen=100+8*fs.length;
+  const shp=new DataView(new ArrayBuffer(shpLen)), shx=new DataView(new ArrayBuffer(shxLen));
+  let bx=[Infinity,Infinity,-Infinity,-Infinity];
+  geoms.forEach(function(p){if(p)p.forEach(function(pa){pa.forEach(function(c){bx=[Math.min(bx[0],c[0]),Math.min(bx[1],c[1]),Math.max(bx[2],c[0]),Math.max(bx[3],c[1])];});});});
+  if(!isFinite(bx[0]))bx=[0,0,0,0];
+  [[shp,shpLen],[shx,shxLen]].forEach(function(a){const v=a[0]; v.setInt32(0,9994,false); v.setInt32(24,a[1]/2,false); v.setInt32(28,1000,true); v.setInt32(32,tipo,true);
+    v.setFloat64(36,bx[0],true); v.setFloat64(44,bx[1],true); v.setFloat64(52,bx[2],true); v.setFloat64(60,bx[3],true);});
+  let o=100;
+  geoms.forEach(function(p,i){
+    shx.setInt32(100+8*i,o/2,false); shx.setInt32(104+8*i,lens[i]/2,false);
+    shp.setInt32(o,i+1,false); shp.setInt32(o+4,lens[i]/2,false); o+=8;
+    if(!p){shp.setInt32(o,0,true); o+=4; return;}
+    shp.setInt32(o,tipo,true);
+    if(tipo===1){shp.setFloat64(o+4,p[0][0][0],true); shp.setFloat64(o+12,p[0][0][1],true); o+=20; return;}
+    let b=[Infinity,Infinity,-Infinity,-Infinity], n=0;
+    p.forEach(function(pa){pa.forEach(function(c){b=[Math.min(b[0],c[0]),Math.min(b[1],c[1]),Math.max(b[2],c[0]),Math.max(b[3],c[1])];});});
+    shp.setFloat64(o+4,b[0],true); shp.setFloat64(o+12,b[1],true); shp.setFloat64(o+20,b[2],true); shp.setFloat64(o+28,b[3],true);
+    shp.setInt32(o+36,p.length,true); shp.setInt32(o+40,p.reduce(function(s,x){return s+x.length;},0),true);
+    let q=o+44; p.forEach(function(pa){shp.setInt32(q,n,true); q+=4; n+=pa.length;});
+    p.forEach(function(pa){pa.forEach(function(c){shp.setFloat64(q,c[0],true); shp.setFloat64(q+8,c[1],true); q+=16;});});
+    o=q;
+  });
+  return {shp:shp.buffer, shx:shx.buffer};
+}
+// DBF (dBase III) em UTF-8 (.cpg). Nome de campo ≤10 caracteres ASCII; coluna só com número vira N, o resto C (≤254 bytes).
+function cadDbfGerar(fs){
+  const enc=new TextEncoder(), ks=cadExpCols(fs), usados={};
+  const campos=ks.map(function(k){
+    let nm=String(k).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9_]/g,'_').replace(/_+/g,'_').replace(/^_|_$/g,'').slice(0,10)||'campo';
+    let base=nm, i=2; while(usados[nm.toLowerCase()]){const s=String(i++); nm=base.slice(0,10-s.length)+s;} usados[nm.toLowerCase()]=1;
+    const vs=fs.map(function(f){const v=(f.properties||{})[k]; return v==null||v===''?null:v;});
+    const num=vs.some(function(v){return v!=null;})&&vs.every(function(v){return v==null||(typeof v==='number'&&isFinite(v));});
+    if(num){const dec=Math.min(8,vs.reduce(function(m,v){if(v==null)return m; const s=String(v); return s.indexOf('e')>=0?8:Math.max(m,(s.split('.')[1]||'').length);},0));
+      const txt=vs.map(function(v){return v==null?null:v.toFixed(dec);}); const len=Math.min(19,Math.max(1,txt.reduce(function(m,t){return t?Math.max(m,t.length):m;},1)));
+      return {nm:nm,t:'N',len:len,dec:dec,vals:txt.map(function(t){return t==null?null:enc.encode(t);})};}
+    const bs=vs.map(function(v){if(v==null)return null; let b=enc.encode(typeof v==='object'?JSON.stringify(v):String(v));
+      if(b.length>254){let s=typeof v==='object'?JSON.stringify(v):String(v); while(enc.encode(s).length>254)s=s.slice(0,-1); b=enc.encode(s);} return b;});
+    return {nm:nm,t:'C',len:Math.max(1,bs.reduce(function(m,b){return b?Math.max(m,b.length):m;},1)),dec:0,vals:bs};
+  });
+  const hdr=32+32*campos.length+1, rec=1+campos.reduce(function(s,c){return s+c.len;},0), tot=hdr+rec*fs.length+1;
+  const u=new Uint8Array(tot), v=new DataView(u.buffer), hoje=new Date();
+  u[0]=3; u[1]=hoje.getFullYear()-1900; u[2]=hoje.getMonth()+1; u[3]=hoje.getDate();
+  v.setUint32(4,fs.length,true); v.setUint16(8,hdr,true); v.setUint16(10,rec,true);
+  campos.forEach(function(c,i){const p=32+32*i; for(let j=0;j<c.nm.length;j++)u[p+j]=c.nm.charCodeAt(j); u[p+11]=c.t.charCodeAt(0); u[p+16]=c.len; u[p+17]=c.dec;});
+  u[hdr-1]=0x0D;
+  u.fill(0x20,hdr,tot-1);
+  fs.forEach(function(f,i){let p=hdr+rec*i+1;
+    campos.forEach(function(c){const b=c.vals[i]; if(b){ if(c.t==='N')u.set(b,p+c.len-b.length); else u.set(b,p);} p+=c.len;});});
+  u[tot-1]=0x1A;
+  return u.buffer;
+}
+const CAD_PRJ_4326='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+async function cadExpShp(camadas,nome){
+  const Z=await jszipLib(), zip=new Z();
+  camadas.forEach(function(c){
+    const tipo=cadShpTipo(c.fs), g=cadShpGerar(c.fs,tipo), arq=c.d.k;
+    zip.file(arq+'.shp',g.shp); zip.file(arq+'.shx',g.shx); zip.file(arq+'.dbf',cadDbfGerar(c.fs));
+    zip.file(arq+'.prj',CAD_PRJ_4326); zip.file(arq+'.cpg','UTF-8');
+  });
+  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+  const u=URL.createObjectURL(blob), a=document.createElement('a'); a.href=u; a.download=nome+'.zip'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},5000);
 }
 
 // ---- ISOLAMENTO DE TRECHO (vazamento → quais válvulas fechar) ----

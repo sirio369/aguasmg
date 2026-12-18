@@ -516,6 +516,16 @@ Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte
     satélite) fora das ZAs; redes/unidades/VRPs ficam com a cor cheia mesmo fora. A máscara é adicionada **ao mesmo grupo**
     do contorno (`cadCamadas.limite_za.addLayer(...)`), então o chip "Limite das ZAs" liga/desliga os dois juntos. Mesmo
     dado/cache do contorno (sem RPC nova, `CAD_VER` inalterado).
+- **Exportar (2026-12-18, sw v645):** abaixo dos chips, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
+  (`cadExportar`). Exporta o que está filtrado: **camadas com o chip ligado** (menos o Limite das ZAs) **× área visível do
+  mapa** — inclusive camada ligada abaixo do zoom mínimo (Rede/Ligações), que não aparece mas entra no arquivo. Busca direto
+  na `app_cadastro_geojson` com o bbox da tela e `p_limit` 50.001 (não usa o cache por célula, que cobre área maior); passou
+  de **50.000 feições** numa camada → corta e avisa para aproximar o mapa. Só online. **XLSX** (SheetJS, `getXLSX`): 1 aba por
+  camada com as mesmas colunas do popup + latitude/longitude (pontos) ou `geometria_wkt` (linhas). **Shapefile**: zip
+  (`jszipLib`) com `.shp/.shx/.dbf/.prj/.cpg` por camada (nome do arquivo = chave do `CAD_DEF`), **escrito no navegador**
+  sem biblioteca (`cadShpGerar` = Point/PolyLine, geometria ausente vira Null shape; `cadDbfGerar` = dBase III em UTF-8,
+  nome de campo ≤10 caracteres sem acento — `amarração`→`amarracao`, repetidos ganham número —, coluna só numérica vira N,
+  resto C até 254 bytes); coordenadas em **WGS 84 (EPSG:4326)**, como vêm da RPC. Sem RPC nova, `CAD_VER` inalterado.
 - **Marcador "Você" sempre por cima (2026-10-29, sw v302):** `cadVoce` (`cadOnGps`) vive num pane próprio
   **`cadVocePane`** (zIndex 640: acima do `overlayPane` 400, abaixo de tooltip 650/popup 700), criado no `cadInit`. Antes
   ficava no `overlayPane` junto com as camadas e era criado **antes** delas (o `cadOnGps()` do `cadInit` roda enquanto o
