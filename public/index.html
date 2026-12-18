@@ -12296,6 +12296,7 @@ async function finaInit(){ return spbaIni('fin'); }
 // ---------- CADASTROS (dimensões dos BIs editadas no app · docs/migracao_cadastros.sql) ----------
 // Lê por app_dim; salvar troca o cadastro inteiro pelas mesmas funções de carga que o envio de planilha usa.
 const DIMC_DEF=[
+  {k:'pendencias',nome:'Pendências',area:'fin',especial:true,tabs:{}},
   {k:'fin_plano',nome:'Plano de Contas',area:'fin',tipo:'plano',tabs:{plano:['nivel 1','Desc. Nível 1','nivel 2','Desc. Nível 2','nivel 3','Desc. Nível 3','nivel 4','Desc. Nível 4','Categoria Interna 1','Categoria Interna 2','Chave','Coordenação']}},
   {k:'fin_apropriacoes',nome:'Apropriações manuais',area:'fin',tipo:'apropriacoes',tabs:{apropriacoes:['CREDOR','APROPRIAÇÃO']}},
   {k:'pes_depara',nome:'De-para de cargo',area:'pes',tipo:'depara',tabs:{depara:['area','funcao_folha','cargo_orc','observacao']}},
@@ -12310,11 +12311,12 @@ const DIMC_DEF=[
   {k:'prod_faturado',nome:'Faturado (medições)',area:'prod',tipo:'faturado',tabs:{faturado:['consorcio_id','competencia','parcela','item_tr','quantidade','valor_faturado','n_medicao','n_nf','data_emissao_nf','observacao']}},
   {k:'prod_performance',nome:'Parâmetros da Performance',area:'prod',tipo:'performance',tabs:{tFatores:[],tLinhaBase:[],tContrato:[]}}];
 const DIMC_POR=60;
-let dimc={dims:[],dim:null,tab:'',base:null,tabs:{},cols:{},tipos:{},q:'',pag:0,sujo:false,salvando:false};
+let dimc={pre:null,plano:null,pend:null,dims:[],dim:null,tab:'',base:null,tabs:{},cols:{},tipos:{},q:'',pag:0,sujo:false,salvando:false};
 async function dimcInit(){
   spbCss();
   const c=await biCargaAcessos(true);
   dimc.dims=DIMC_DEF.filter(d=>c[d.area]);
+  dimc.plano=null;
   if(!dimc.dims.length){ toast('Acesso restrito'); irPara('home'); return; }
   dimcAbrir((dimc.dim&&dimc.dims.find(d=>d.k===dimc.dim.k))||dimc.dims[0]);
 }
@@ -12345,19 +12347,44 @@ function dimcParaBanco(dim,t,linhas,cols){
   // Financeiro: campo vazio fica fora do registro, como no envio da planilha
   return cheias.map(o=>Object.fromEntries(cols.map(k=>[k,o[k]??null]).filter(x=>dim.area!=='fin'||x[1]!==null)));
 }
-async function dimcAbrir(dim){
-  dimc.dim=dim; dimc.base=null; dimc.q=''; dimc.pag=0; dimc.sujo=false; dimc.tab=Object.keys(dim.tabs)[0];
+async function dimcAbrir(dim,pre){
+  dimc.pre=pre||null; dimc.dim=dim; dimc.base=null; dimc.q=''; dimc.pag=0; dimc.sujo=false; dimc.tab=Object.keys(dim.tabs)[0];
   dimcTopo(); $('#dimcGrade').innerHTML='<p class="sub">Carregando…</p>';
+  if(dim.especial){ dimcPendencias(); return; }
   try{ const {data,error}=await sb.rpc('app_dim',{p_dim:dim.k}); if(error) throw error; if(dimc.dim!==dim) return;
-    const x=dimcDeBanco(dim,(data&&data.tabelas)||{}); dimc.base=data||{}; dimc.tabs=x.T; dimc.cols=x.C; dimc.tipos=x.Tp; }
+    const x=dimcDeBanco(dim,(data&&data.tabelas)||{}); dimc.base=data||{}; dimc.tabs=x.T; dimc.cols=x.C; dimc.tipos=x.Tp;
+    if(dim.k==='fin_apropriacoes'&&!dimc.plano){ const pl=await sb.rpc('app_dim',{p_dim:'fin_plano'}); dimc.plano=((pl.data&&pl.data.tabelas&&pl.data.tabelas.plano)||[]).filter(o=>o['nivel 4']).map(o=>[o['nivel 4'],(o['Desc. Nível 3']||'')+' › '+(o['Desc. Nível 4']||'')]); }
+    if(dimc.pre){ dimc.tabs[dimc.tab].unshift({...dimc.pre}); dimc.sujo=true; dimc.pre=null; } }
   catch(e){ $('#dimcGrade').innerHTML='<p class="sub">⚠️ Não foi possível abrir: '+vEsc(e.message||String(e))+'</p>'; return; }
   dimcTopo(); dimcGrade();
+}
+// Pendências do Financeiro: o que o Extrato e a Consulta de Parcelas trazem e ainda não tem cadastro (app_fin_pendencias)
+async function dimcPendencias(){
+  const box=$('#dimcGrade'); box.innerHTML='<p class="sub">Carregando…</p>';
+  let P; try{ const {data,error}=await sb.rpc('app_fin_pendencias'); if(error) throw error; P=data||{}; }
+  catch(e){ box.innerHTML='<p class="sub">⚠️ Não foi possível abrir: '+vEsc(e.message||String(e))+'</p>'; return; }
+  dimc.pend=P; const E=P.extrato||[], T=P.titulos||[], C=P.contas||[];
+  const th=l=>'<tr>'+l.map(x=>'<th style="text-align:left;padding:4px 6px;white-space:nowrap">'+x+'</th>').join('')+'</tr>';
+  const tb=(l,rows)=>'<div style="overflow:auto;max-height:45vh"><table style="border-collapse:collapse;font-size:13px">'+th(l)+rows+'</table></div>';
+  const td=x=>'<td style="padding:3px 6px">'+x+'</td>';
+  const soma=L=>spbBRL(L.reduce((t,o)=>t+(+o.valor||0),0));
+  box.innerHTML=
+    '<div class="sec">Credores sem apropriação ('+spbN(E.length)+' · '+soma(E)+')</div>'
+    +'<p class="sub">Saídas do Extrato que não achamos na Consulta de Parcelas e que ninguém apropriou. Toque em Cadastrar, escolha a conta e salve.</p>'
+    +(E.length?tb(['Empresa','Histórico','Lanç.','Valor','Último',''],E.map((o,i)=>'<tr>'+td(o.empresa==11?'Águas Integradas':o.empresa==12?'Eficiência Hídrica':vEsc(o.empresa))+td(vEsc(o.historico))+td(spbN(o.qtd))+td(spbBRL(o.valor))+td(spbDia(o.ultima))+'<td><button class="btn ghost" data-cad="'+i+'" style="width:auto;padding:4px 9px">Cadastrar</button></td></tr>').join('')):'<p class="sbvz">Nenhum. ✅</p>')
+    +'<div class="sec" style="margin-top:18px">Títulos sem item de orçamento no SIENGE ('+spbN(T.length)+' · '+soma(T)+')</div>'
+    +'<p class="sub">Corrija a apropriação do título no SIENGE (Contas a Pagar › Títulos › Apropriação de obra) e envie a Consulta de Parcelas de novo.</p>'
+    +(T.length?tb(['Título','Credor','Empresa','Valor','Vencimento','Situação'],T.map(o=>'<tr>'+td(vEsc(o.titulo))+td(vEsc(o.credor))+td(o.empresa==11?'Águas Integradas':o.empresa==12?'Eficiência Hídrica':vEsc(o.empresa))+td(spbBRL(o.valor))+td(spbDia(o.vencimento))+td(vEsc(o.situacao))+'</tr>').join('')):'<p class="sbvz">Nenhum. ✅</p>')
+    +'<div class="sec" style="margin-top:18px">Contas fora do Plano de Contas ('+spbN(C.length)+')</div>'
+    +(C.length?tb(['Conta','Onde aparece','Lanç.','Valor'],C.map(o=>'<tr>'+td(vEsc(o.n4))+td(vEsc(o.origem))+td(spbN(o.qtd))+td(spbBRL(o.valor))+'</tr>').join(''))+'<p class="sub">Inclua a conta no Plano de Contas.</p>':'<p class="sbvz">Nenhuma. ✅</p>');
+  box.querySelectorAll('[data-cad]').forEach(b=>b.onclick=()=>{ const o=E[+b.dataset.cad], d=dimc.dims.find(x=>x.k==='fin_apropriacoes'); if(o&&d&&dimcPodeSair()) dimcAbrir(d,{CREDOR:o.historico,'APROPRIAÇÃO':null}); });
 }
 const dimcPodeSair=()=>!dimc.sujo||confirm('Há alterações não salvas. Descartar?');
 function dimcTopo(){
   const box=$('#dimcTopo'); if(!box) return;
   const chips=(lista,sel,attr)=>'<div style="display:flex;flex-wrap:wrap;gap:6px;margin:8px 0">'+lista.map(([k,n])=>'<button class="btn'+(k===sel?'':' ghost')+'" style="width:auto;padding:7px 11px" '+attr+'="'+vEsc(k)+'">'+vEsc(n)+'</button>').join('')+'</div>';
   const tabs=Object.keys(dimc.dim.tabs);
+  if(dimc.dim.especial){ box.innerHTML=chips(dimc.dims.map(d=>[d.k,d.nome]),dimc.dim.k,'data-dim'); box.querySelectorAll('[data-dim]').forEach(b=>b.onclick=()=>{ const d=dimc.dims.find(x=>x.k===b.dataset.dim); if(d&&d!==dimc.dim&&dimcPodeSair()) dimcAbrir(d); }); return; }
   box.innerHTML=chips(dimc.dims.map(d=>[d.k,d.nome]),dimc.dim.k,'data-dim')+(tabs.length>1?chips(tabs.map(t=>[t,t]),dimc.tab,'data-tab'):'')
     +'<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0"><input id="dimcBusca" type="search" placeholder="Procurar…" value="'+vEsc(dimc.q)+'" style="flex:1;min-width:180px;margin:0">'
     +'<button class="btn ghost" id="dimcMais" style="width:auto">+ Linha</button><button class="btn" id="dimcSalvar" style="width:auto"'+(dimc.sujo&&!dimc.salvando?'':' disabled')+'>'+(dimc.salvando?'Salvando…':'Salvar')+'</button></div>'
@@ -12376,8 +12403,9 @@ function dimcGrade(){
   const F=L.map((o,i)=>i).filter(i=>!q||cols.some(k=>String(L[i][k]??'').toLowerCase().includes(q)));
   const paginas=Math.max(1,Math.ceil(F.length/DIMC_POR)); dimc.pag=Math.min(dimc.pag,paginas-1);
   box.innerHTML='<div style="overflow:auto;max-height:65vh"><table style="border-collapse:collapse;font-size:13px"><thead><tr>'+cols.map(k=>'<th style="text-align:left;padding:4px 6px;white-space:nowrap;position:sticky;top:0;background:var(--card,#fff)">'+vEsc(k)+'</th>').join('')+'<th style="position:sticky;top:0;background:var(--card,#fff)"></th></tr></thead><tbody>'
-    +F.slice(dimc.pag*DIMC_POR,(dimc.pag+1)*DIMC_POR).map(i=>'<tr data-i="'+i+'">'+cols.map(k=>{ const v=String(L[i][k]??''); return '<td style="padding:2px"><input data-k="'+vEsc(k)+'" value="'+vEsc(v)+'" size="'+Math.min(38,Math.max(8,v.length+1))+'" style="margin:0;padding:5px 7px;width:auto"></td>'; }).join('')
+    +F.slice(dimc.pag*DIMC_POR,(dimc.pag+1)*DIMC_POR).map(i=>'<tr data-i="'+i+'">'+cols.map(k=>{ const v=String(L[i][k]??''); return '<td style="padding:2px"><input data-k="'+vEsc(k)+'"'+(dimc.dim.k==='fin_apropriacoes'&&k==='APROPRIAÇÃO'?' list="dimcPlano"':'')+' value="'+vEsc(v)+'" size="'+Math.min(38,Math.max(8,v.length+1))+'" style="margin:0;padding:5px 7px;width:auto"></td>'; }).join('')
       +'<td><button data-x title="Excluir linha" style="all:unset;cursor:pointer;padding:4px 8px">✕</button></td></tr>').join('')+'</tbody></table></div>'
+    +(dimc.dim.k==='fin_apropriacoes'&&dimc.plano?'<datalist id="dimcPlano">'+dimc.plano.map(([c,d])=>'<option value="'+vEsc(c)+'">'+vEsc(d)+'</option>').join('')+'</datalist>':'')
     +'<p class="sub" style="display:flex;gap:10px;align-items:center">'+spbN(F.length)+' linha(s)'+(paginas>1?' · <button class="btn ghost" data-p="-1" style="width:auto;padding:5px 10px">‹</button> '+(dimc.pag+1)+' de '+paginas+' <button class="btn ghost" data-p="1" style="width:auto;padding:5px 10px">›</button>':'')+'</p>';
   box.querySelectorAll('input[data-k]').forEach(el=>el.onchange=()=>{ const o=L[+el.closest('tr').dataset.i], k=el.dataset.k, v=dimcCelula(el.value,o[k],dimc.tipos[dimc.tab][k]||'t');
     if(v===undefined){ toast('Valor inválido para "'+k+'"'); el.value=o[k]??''; return; } o[k]=v; dimcSujar(); });
@@ -12390,6 +12418,7 @@ async function dimcSalvar(){
   const dados=Object.fromEntries(Object.keys(dim.tabs).map(t=>[t,dimcParaBanco(dim,t,dimc.tabs[t],dimc.cols[t])]));
   const total=Object.values(dados).reduce((n,L)=>n+L.length,0);
   if(!total&&dim.k!=='prod_faturado'){ toast('Não dá para salvar o cadastro vazio.'); return; }
+  if(dim.k==='fin_apropriacoes'&&dados.apropriacoes.some(r=>!r['APROPRIAÇÃO']||!r.CREDOR)){ toast('Toda linha precisa de credor e de apropriação.'); return; }
   const pre={fin:'app_fin',pes:'app_pes',frota:'app_frota',prod:'app_prod'}[dim.area];
   dimc.salvando=true; dimcTopo(); let id=null;
   const rpc=async(f,a)=>{ const {data,error}=await sb.rpc(f,a); if(error) throw error; return data; };
