@@ -4372,6 +4372,9 @@ usuário é `bi_leitura.lwttadkctfznidzvmury`). As permissões ficam em **grupos
 `SELECT` nas 10 views `bi_sst_*` (era login até 2026-11-05). **BI novo:** criar `bi_<area>_leitura` (nologin) com `SELECT` só
 nas views curadas dele e `grant bi_<area>_leitura to bi_leitura` — nunca dar `SELECT` em tabela crua nem em `perfil`.
 
+**Área (2026-12-11):** as views `bi_sst_*` entregam a área em MAIÚSCULAS e sem espaços nas pontas
+(`docs/migracao_sst_area_grafia.sql`, já aplicada). Se `migracao_sst_indicadores.sql` for reaplicada, rodar de novo.
+
 **Fonte do BI publicado = API HTTPS (2026-11-05, `docs/migracao_bi_api.sql`).** O serviço do Power BI recusa o certificado do
 Postgres do Supabase (CA própria) — DirectQuery/5432 exigiria gateway. O `QSMS.pbip` passou a ler em **Import** pela API:
 `GET {SbUrl}rest/v1/rpc/bi_dados?p_view=bi_sst_x&apikey={anon}&p_chave={chave}` (M: `Json.Document(Web.Contents(SbUrl,
@@ -5070,6 +5073,25 @@ ganha `|e<id:n,…>` **só** quando o dia tem avanço corrigido — linhas sem c
 Assim qualquer correção num dia validado (valor, horário, só a observação, ou mudança de dia — os dois dias) deixa a linha **mudou**; lançamento **excluído** também (o id sai da linha → "avanço removido" no detalhe; se era o 1º avanço da obra a linha sai do dia → "saiu");
 `fisc_val_resumo` passou a guardar `obs` e `ed` do avanço e o detalhe do "mudou" (`fscMudou`) lista o avanço **alterado** (avanço/
 horário/observação antes → agora) com quem corrigiu e o motivo (`fscAvEd`, também no detalhe do dia).
+
+**"Mudou" só por dado de campo (2026-12-17, sem sw, `docs/migracao_fisc_hash_sem_pct.sql`):** o hash da obra deixou de levar o
+**% da obra no dia** — `fisc_proj_pct` recalcula o % de um dia passado pela árvore **atual** menos os avanços posteriores, então
+qualquer mudança no modelo da árvore (estanqueidade pelo Relatório em 11/12, etapas unificadas/retiradas) mudava o % de todos os dias
+e deixava 80 de 90 obras e 68 dias em "mudou depois de validado" sem ninguém ter lançado nada. Agora o hash da obra é
+`fisc_proj_hash(avancos, concluida)` = ids dos avanços do dia + edições (`id:n`) + conclusão, e o hash do **dia** (`fisc_dia_hash` ao
+validar e `app_fisc_mes` no calendário) **ignora obra sem avanço no dia** (`fisc_sem_avanco`), que entrava e saía do dia quando mudava
+o início/conclusão da obra. O % segue aparecendo calculado como hoje; a Fiscalização vê o % do snapshot. Os hashes gravados foram
+refeitos na fórmula nova a partir do que foi validado (`fisc_linha_val.antes` e `fisc_dia.snapshot`; dia cujo hash antigo o snapshot
+não reproduz ficou como estava — 6, validações órfãs). Backups `"12 - retaguarda"._bkp_fisc_linha_val_20261217` /
+`_bkp_fisc_dia_hash_20261217`. Testado com rollback: 68 → 26 dias "mudou"; os 26 têm lançamento novo/apagado/editado ou avanço que
+passou de uma intervenção para outra (HDD unificadas). **Cuidado:** não volte a pôr no hash nada derivado (%, metragem acumulada,
+status) — só o que o campo lançou naquele dia.
+
+**Obra em configuração com avanço (2026-12-17, sem sw, `docs/migracao_fisc_obra_cfg.sql`):** `fisc_projetos` listava só obra
+em andamento/concluída (`status` run/done ou `concluida_em`); obra que voltava para **em configuração** (cadeado fechado, `cfg`)
+sumia do Consolidador com os avanços já feitos (CON-08-AL-13-F06, CON-06-AL-14-F02/F05 em 13–20/10 ZA1004). Agora obra fora de
+andamento entra **só nos dias em que tem avanço** (nos outros dias não aparece nem como "sem avanço"). Assim o conteúdo do dia não
+muda quando a Engenharia abre/fecha o cadeado.
 
 **Cuidados:** o feed é independente do `rdo_eventos` (RDO e Vitrine ainda têm a dupla leitura — migrar depois). Se o
 corte da Fiscalização mudar no BI, mudar `sigos_fisc_corte()` (vale aqui também). Nova fonte de execução = novo CTE em
@@ -6204,11 +6226,18 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
 
+### QSMS campo — fotos extras nos checklists (2026-12-17, sw v640)
+
+- Checklist Segurança, reaterro e recomposição ganham **Fotos extras (opcional)**: **Adicionar pela câmera** ou **da galeria** (várias de uma vez), até 20 por lançamento (`SST_EXTRA_MAX`), com **Remover** por foto. Vale no rascunho e na fila offline.
+- Vão como anexos `foto_extra_N`; as RPCs já gravam todo anexo `foto_*` em `fotos` — **sem migração**. Aparecem no detalhe da gestão e, nos checklists do POP-022, no PDF ("Foto extra").
+
 ### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
 
 - O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
 
-### Gestão Financeira: Orçamento Aprovado num arquivo só (2026-12-17, sw v642)
+- 2026-12-17 (sw v642): **BI** vira módulo próprio na Home, na seção **Em desenvolvimento** (gate `dev_acesso`, como Piloto e Pesquisa - Rastreador; sem acesso o card aparece com 🔒). Sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). Enquanto estiver em desenvolvimento, quem não tem `dev_acesso` não entra nos BIs pelo app. Dentro do BI, cada painel segue o próprio acesso. Sem SQL.
+
+### Gestão Financeira: Orçamento Aprovado num arquivo só (2026-12-17, sw v643)
 
 - Carga dos BIs › Custos troca os campos Orçamento Consolidado e Orçamento Detalhado por **Orçamento Aprovado** (o .xlsx como está). Sem SQL novo: a tela grava os mesmos tipos `orcamento` (aba Final) e `orcamento_det` (abas Mão de Obra, Locação, Despesas e Material, colunas R1…R60).
 - Mão de obra e locação: cada mês é repartido entre as parcelas do custo; a conta N4 é a "Mão de Obra" / "Equipamentos" do mesmo nível 3 na aba Final. A contingência sem mês vai para o último mês.
