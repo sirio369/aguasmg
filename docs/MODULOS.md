@@ -3911,6 +3911,25 @@ Gestão (admin **ou** `perfil.vrp_gestao_acesso`, via `vrp_pode_gestao`) — `ap
 /`_set`/`app_vrp_prev_vrp_set`/`app_vrp_prev_farol`. **Trigger** `trg_vrp_os` → `sup_notificar` (programada
 → o usuário atribuído; retorno/pendência → a gestão). `app_me` expõe `vrp_gestao`.
 
+**OS com escopo VRP + controlador (2026-12-18, sw v654, `docs/migracao_vrp_os_escopo.sql` — OPEX do controlador, parte 1 de 3):**
+a OS continua presa à VRP (`vrp_id`) e ganha **`vrp_os.escopo`** (`vrp_ctrl` = VRP + controlador · `vrp` = só VRP, legado/padrão ·
+`ctrl` = só controlador) + **`controlador_id`** (o painel atendido; obrigatório quando o escopo inclui o controlador — check
+`vrp_os_escopo_ctrl_ck`). O controlador vem do **vínculo ativo** da VRP (`vrp_controlador_vinculo.vrp_cd_no_agua = vrps.cd_no_agua`,
+ver §8 › Controlador de VRP). Helpers internos sem grant: `vrp_ctrl_ativo(vrp_id, full)` (código, fabricante/modelo, nº de série,
+chip, desde; com `full` também componentes ativos e trocados) e `vrp_ctrl_hist(vrp_id)` (painéis anteriores = vínculos encerrados).
+RPC nova `app_vrp_ctrl_ativo(p_vrp_id | p_pendencia_id)` (gestão). `app_vrp_os_programar` e `app_vrp_pendencia_gerar_os` ganharam
+`p_escopo` (drop+create, §0.6): escopo com controlador exige controlador em operação, e **substituição só com escopo `vrp`** (a
+substituição do controlador é a parte 3). `app_vrp_os_programaveis` devolve `ctrl` (código); `_listar`/`_minhas`/`_ver`/`_ficha`
+(histórico) devolvem `escopo` (+ controlador); `app_vrp_os_header` devolve `escopo` da OS programada e `controlador` (com
+componentes); `app_vrp_ficha` devolve `controlador` e `controladores_anteriores`. **Front:** no Programar e no Gerar OS da
+pendência aparece o segmento **"Atender · controlador CTRL-x"** (VRP + controlador / Só VRP / Só controlador) só quando a VRP tem
+controlador em operação (padrão VRP + controlador); cards de OS, Meus serviços, tela da OS e histórico da ficha mostram o escopo
+quando não é só VRP (`vmEscTxt`); a ficha ganhou a seção **Controlador** (`vmFichaCtrlHtml`: código, desde, fabricante/modelo,
+nº de série, chip, componentes, componentes trocados, controladores anteriores) e a linha "Controlador" da grade mostra o código;
+o cabeçalho da OS em campo mostra "Atender" e o controlador. **Ainda não:** telas Painel/Componentes no formulário de campo (parte 2
+— até lá uma OS "Só controlador" abre o mesmo formulário da VRP) e substituição do controlador + preventiva de ciclo único (parte 3).
+Decisões do usuário: preventiva em **ciclo único** VRP + controlador; painel retirado vai para **baixa**; o módulo continua "Gestão de VRPs".
+
 **Hub (2026-12-16, sw v633):** tela `vrpman` com título **VRPs** e só 2 cards, sem rótulo de seção nem texto: **Meus serviços**
 (ex-"Minhas OS / Executar", `vrpman_campo`, título "Meus serviços") e **Ficha cadastral**. A **Visita primária** (`vrp`) saiu do
 hub e ficou sem entrada no app (tela e RPCs `app_vrp_visita_*` seguem no código/banco).

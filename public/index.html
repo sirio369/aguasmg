@@ -9468,6 +9468,16 @@ const VM_INT_SERV={filtro:'Limpeza de filtro',piloto:'Limpeza de piloto',vaz:'Co
 function vmSlug(s){ return String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,''); }
 const VM_PENDLBL={tomada_mont:'Tomada de pressão a montante',tomada_jus:'Tomada de pressão a jusante',civil:'Adequação civil na caixa da VRP',acesso:'Acesso externo / entorno',vazamento:'Vazamento após o serviço',nao_liberada:'VRP não liberada — necessita nova visita',substituicao:'Necessita SUBSTITUIÇÃO da VRP'};
 const VM_STLBL={concluida:'Concluído',concluida_pendencia:'Concluído c/ pendência',improdutiva:'Improdutivo',programada:'Programada'};
+// Escopo da OS (2026-12-18): o gestor escolhe o que será atendido na VRP — VRP + controlador, só VRP (legado) ou só controlador.
+const VM_ESC={vrp_ctrl:'VRP + controlador',vrp:'Só VRP',ctrl:'Só controlador'};
+const vmEscCod=o=>{ const c=o&&o.controlador; return c?(typeof c==='string'?c:(c.codigo||'')):''; };
+const vmEscTxt=o=>(o&&o.escopo&&o.escopo!=='vrp')?(' · '+VM_ESC[o.escopo]+(vmEscCod(o)?(' '+vmEscCod(o)):'')):'';
+// segmento "Atender" do Programar / Gerar OS: só aparece quando a VRP tem controlador em operação
+function vmEscPaint(box, ctrl, st){
+  st.esc=ctrl?'vrp_ctrl':'vrp';
+  box.innerHTML=ctrl?`<label>Atender · controlador ${vEsc(ctrl)}</label><div class="vmseg">${Object.keys(VM_ESC).map(k=>`<button data-e="${k}" class="${k===st.esc?'on':''}">${VM_ESC[k]}</button>`).join('')}</div>`:'';
+  box.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{ st.esc=b.dataset.e; box.querySelectorAll('[data-e]').forEach(x=>x.classList.toggle('on',x===b)); });
+}
 const VM_STAGE={programada:'Início — Aberta e atribuída a um colaborador; aguardando execução em campo.',concluida:'Fim — Serviço concluído, VRP liberada e sem pendências.',concluida_pendencia:'Fim — Serviço concluído, mas com pendência técnica aberta (gera uma OS corretiva).',improdutiva:'Fim — Visita improdutiva: VRP não localizada ou caixa inacessível.'};
 const VM_STCLR={concluida:'var(--ok)',concluida_pendencia:'var(--warn)',improdutiva:'var(--mut)',programada:'var(--mut)'};
 let vmVrpCache=[], vmExec=null, vmEnviando=false;
@@ -9502,7 +9512,7 @@ function vmOsRowCampo(o){
   const prog=o.programada_para?(' · '+vmFmtDate(o.programada_para)):'';
   return `<button class="vmrow" data-abrir="${o.vrp_id}" data-origem="${o.origem}">
     <div class="vt"><span class="vn">${o.os_numero}</span><span class="vv">${vEsc(vmVrpId(o))}</span><span class="vmst ${o.status}" style="margin-left:auto">${VM_STLBL[o.status]||o.status}</span></div>
-    <div class="vl">${vmConsLbl(o.consorcio)}${o.dmc?(' · DMC '+o.dmc):''} · ${o.origem}${prog}</div></button>`;
+    <div class="vl">${vmConsLbl(o.consorcio)}${o.dmc?(' · DMC '+o.dmc):''} · ${o.origem}${vmEscTxt(o)}${prog}</div></button>`;
 }
 function vmCampoMapRender(minhas){
   const el=document.getElementById('vmCampoMap'); if(!el||!window.L) return;
@@ -9569,12 +9579,14 @@ function vmHeaderHtml(){
     ['DMC', H.dmc||'—'],
     ['Diâmetro', H.diametro?('DN '+H.diametro):'—'],
     ['Modelo', H.modelo||'—'],
+    ['Controlador', H.controlador?(H.controlador.codigo+([H.controlador.fabricante,H.controlador.modelo].filter(Boolean).length?(' · '+[H.controlador.fabricante,H.controlador.modelo].filter(Boolean).join(' ')):'')):'—'],
     ['Pressão projeto', 'mont '+vmN(H.proj_mont)+' / jus '+vmN(H.proj_jus)+' mca'],
     ['Última ajustada', 'mont '+vmN(H.ult_mont)+' / jus '+vmN(H.ult_jus)+' mca'+(H.ult_pc!=null?(' · PC '+vmN(H.ult_pc)):'')],
     ['Ponto crítico', H.ponto_critico?(('nó '+(H.ponto_critico.no_modelo||'—'))+(H.ponto_critico.dist_m!=null?(' · '+H.ponto_critico.dist_m+' m da VRP'):'')):(H.ponto_critico_ref||'não cadastrado')]
   ];
   return `<div class="vmhd"><div class="os">OS ${H.os_numero}${vmExec.improd?' · improdutivo':' · em execução'}</div>
     <h2>${vEsc(vmVrpId(H))}</h2>
+    ${H.escopo&&H.escopo!=='vrp'?`<div class="r"><span>Atender</span><b>${VM_ESC[H.escopo]}${H.controlador?(' · '+vEsc(H.controlador.codigo)):''}</b></div>`:''}
     <div class="r"><span>${vmConsLbl(H.consorcio)}${H.dmc?(' · DMC '+H.dmc):''}</span><b>${ME&&ME.nome?vEsc(ME.nome):''}</b></div>
     ${(()=>{ const sp=vmAlvoJus(); return `<div class="vmpb" style="margin-top:8px;${sp!=null?'background:var(--ok-bg);border-color:var(--ok);color:var(--ok)':''}">🎯 <b>Setpoint da VRP (jusante): ${sp!=null?(vmN(sp)+' mca'):(H.origem==='substituicao'?'informe o projeto da VRP nova':'não cadastrado')}</b>${H.proj_mont!=null&&H.origem!=='substituicao'?(' · montante de projeto '+vmN(H.proj_mont)+' mca'):''}</div>`; })()}
     <details><summary>▾ dados do cadastro (autofill)</summary>${rows.map(r=>`<div class="r"><span>${r[0]}</span><b>${vEsc(String(r[1]))}</b></div>`).join('')}</details>
@@ -9857,14 +9869,14 @@ async function vmFichaOpen(vrpId){
   catch(e){ f.innerHTML=`<div class="vmfcard"><div class="vmfbody"><div class="banner bad">Erro: ${e.message||e}</div><button class="vmbtn sec" id="vmfX" style="margin-top:10px">Fechar</button></div></div>`; f.querySelector('#vmfX').onclick=()=>f.classList.remove('on'); return; }
   vmFichaData=d;
   const c=d.cadastro||{}, u=d.ultima||{}, prev=d.preventiva||{}, hist=d.historico||[], visitas=d.visitas||[], pend=(d.pendencias||[]);
-  const cad=[['Diâmetro', c.diametro?('DN '+c.diametro):'—'],['Atuação', c.atuacao||'—'],['Proj. montante', vmN(c.pres_max)+' mca'],['Proj. jusante (setpoint)', vmN(c.pres_saida)+' mca'],['Pressão mínima', vmN(c.pres_min)+' mca'],['Cota', c.cota!=null?(c.cota+' m'):'—'],['Modelo', (u&&u.modelo)||'—'],['Controlador', (u&&u.tem_controlador!=null)?(u.tem_controlador?'Sim':'Não'):'—'],['Ponto crítico', d.ponto_critico?('nó '+(d.ponto_critico.no_modelo||'—')+(d.ponto_critico.dist_m!=null?(' · '+d.ponto_critico.dist_m+' m da VRP'):'')):((u&&u.ponto_critico_ref)||'não cadastrado')],['Nó de água', c.cd_no_agua||'—']];
+  const cad=[['Diâmetro', c.diametro?('DN '+c.diametro):'—'],['Atuação', c.atuacao||'—'],['Proj. montante', vmN(c.pres_max)+' mca'],['Proj. jusante (setpoint)', vmN(c.pres_saida)+' mca'],['Pressão mínima', vmN(c.pres_min)+' mca'],['Cota', c.cota!=null?(c.cota+' m'):'—'],['Modelo', (u&&u.modelo)||'—'],['Controlador', d.controlador?(d.controlador.codigo+' · em operação'):((u&&u.tem_controlador!=null)?(u.tem_controlador?'Sim':'Não'):'—')],['Ponto crítico', d.ponto_critico?('nó '+(d.ponto_critico.no_modelo||'—')+(d.ponto_critico.dist_m!=null?(' · '+d.ponto_critico.dist_m+' m da VRP'):'')):((u&&u.ponto_critico_ref)||'não cadastrado')],['Nó de água', c.cd_no_agua||'—']];
   // mescla OS (novo) + visitas primárias (antigo) em ordem cronológica decrescente
   const items=[];
   hist.forEach(o=>items.push({t:'os',d:o.executado_em||o.aberto_em,o}));
   visitas.forEach(x=>items.push({t:'vis',d:x.visitado_em,x}));
   items.sort((a,b)=>String(b.d||'').localeCompare(String(a.d||'')));
   const histHtml=items.length?items.map(it=>{
-    if(it.t==='os'){ const o=it.o; return `<button class="vmfhist" data-os="${o.os_id}"><div style="min-width:0"><span style="font-family:ui-monospace,monospace;font-size:11.5px">${o.os_numero}</span> <span class="vmst ${o.status}">${VM_STLBL[o.status]||o.status}</span><div class="vl">${o.executado_em?relFmtData(o.executado_em):(o.programada_para?('programada '+vmFmtDate(o.programada_para)):'')} · ${o.origem}${o.os_sigos?(' · SIGOS '+o.os_sigos+sgxS(o.os_sigos)):''}</div></div><span class="sub">ver ›</span></button>`; }
+    if(it.t==='os'){ const o=it.o; return `<button class="vmfhist" data-os="${o.os_id}"><div style="min-width:0"><span style="font-family:ui-monospace,monospace;font-size:11.5px">${o.os_numero}</span> <span class="vmst ${o.status}">${VM_STLBL[o.status]||o.status}</span><div class="vl">${o.executado_em?relFmtData(o.executado_em):(o.programada_para?('programada '+vmFmtDate(o.programada_para)):'')} · ${o.origem}${vmEscTxt(o)}${o.os_sigos?(' · SIGOS '+o.os_sigos+sgxS(o.os_sigos)):''}</div></div><span class="sub">ver ›</span></button>`; }
     const x=it.x; const sl=(typeof VRP_SIT!=='undefined'&&VRP_SIT[x.situacao])?VRP_SIT[x.situacao].lbl:(x.situacao||'visita');
     return `<button class="vmfhist" data-vis="${x.id}"><div style="min-width:0"><span class="vmst" style="background:var(--acc);color:var(--acc-ink)">Visita primária</span><div class="vl">${x.visitado_em?relFmtData(x.visitado_em):''}${x.visitado_por?(' · '+vEsc(x.visitado_por)):''} · ${vEsc(sl)}</div></div><span class="sub">ver ›</span></button>`;
   }).join(''):'<p class="sub">Sem serviços registrados.</p>';
@@ -9884,6 +9896,7 @@ async function vmFichaOpen(vrpId){
     <div class="vmfbody">
       ${spHtml}
       <div class="vmfsec">📇 Ficha cadastral</div><div class="vmfgrid">${cad.map(r=>`<div class="vmfkv"><span>${r[0]}</span><b>${vEsc(String(r[1]))}</b></div>`).join('')}</div>
+      ${vmFichaCtrlHtml(d)}
       <div class="vmfsec">🗺️ VRP × ponto crítico</div>
       ${d.ponto_critico?'':'<p class="sub" style="margin:0 0 6px">Ponto crítico não cadastrado para esta VRP.</p>'}
       <div id="vmFichaMap" style="height:240px;border-radius:10px"></div>
@@ -9901,6 +9914,22 @@ async function vmFichaOpen(vrpId){
   f.querySelectorAll('[data-vis]').forEach(b=>b.onclick=()=>{ const x=(vmFichaData.visitas||[]).find(v=>String(v.id)===b.dataset.vis); if(x) vmVisitaReport(x, vmFichaData.cadastro||{}); });
 }
 let vmFichaData=null;
+// Ficha: controlador em operação (vínculo ativo), componentes, trocas e painéis anteriores
+function vmFichaCtrlHtml(d){
+  const k=d.controlador, ant=d.controladores_anteriores||[];
+  if(!k&&!ant.length) return '';
+  const kv=(l,v)=>`<div class="vmfkv"><span>${vEsc(l)}</span><b>${vEsc(String(v==null||v===''?'—':v))}</b></div>`, dt=x=>x?vmFmtDate(String(x).slice(0,10)):'—';
+  let h='<div class="vmfsec">🎛️ Controlador</div>';
+  if(k){
+    h+=`<div class="vmfgrid">${kv('Código',k.codigo)}${kv('Em operação desde',dt(k.desde))}${kv('Fabricante / modelo',[k.fabricante,k.modelo].filter(Boolean).join(' '))}${kv('Nº de série',k.n_serie)}${kv('Chip',k.chip)}</div>`;
+    const comp=k.componentes||[];
+    h+=`<div class="sub" style="margin:8px 0 4px">Componentes (${comp.length})</div>`+(comp.length?comp.map(c=>kv(c.tipo_nome+(c.descricao?(' · '+c.descricao):''),c.n_serie||'sem nº de série')).join(''):'<p class="sub">Sem componentes cadastrados.</p>');
+    const tr=k.trocas||[];
+    if(tr.length) h+=`<div class="sub" style="margin:8px 0 4px">Componentes trocados (${tr.length})</div>`+tr.map(c=>kv(c.tipo_nome+(c.n_serie?(' · '+c.n_serie):''),'retirado '+dt(c.removido_em)+(c.motivo?(' · '+c.motivo):''))).join('');
+  } else h+='<p class="sub" style="margin:0 0 6px">Sem controlador em operação.</p>';
+  if(ant.length) h+=`<div class="sub" style="margin:8px 0 4px">Controladores anteriores</div>`+ant.map(a=>kv(a.codigo+(a.modelo?(' · '+a.modelo):''),dt(a.inicio)+' a '+dt(a.fim)+(a.motivo?(' · '+a.motivo):''))).join('');
+  return h;
+}
 // Relatório de visita primária (vrp_visita antigo), reusa REL_CSS
 function vmVisitaReport(u, c){
   if(!document.getElementById('relStyle')){ const st=document.createElement('style'); st.id='relStyle'; st.textContent=REL_CSS; document.head.appendChild(st); }
@@ -10106,7 +10135,7 @@ function vmGOsCard(o){
   return `<div style="border:1px solid var(--line);border-radius:12px;margin-bottom:7px;background:var(--card);overflow:hidden">
     <div class="vmosmain" data-os="${o.os_id}" title="${stage}" style="cursor:pointer;padding:10px 12px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-family:ui-monospace,monospace;font-size:12px;color:var(--mut)">${o.os_numero}</span><b style="font-size:15px">${vEsc(vmVrpId(o))}</b><span class="vmst ${o.status}" title="${stage}" style="margin-left:auto">${VM_STLBL[o.status]||o.status} ⓘ</span></div>
-      <div style="font-size:11.5px;color:var(--mut);margin-top:3px">${vmConsLbl(o.consorcio)}${o.dmc?(' · DMC '+o.dmc):''} · ${o.origem}${o.os_sigos?(' · SIGOS '+o.os_sigos+sgxS(o.os_sigos)):''}</div>
+      <div style="font-size:11.5px;color:var(--mut);margin-top:3px">${vmConsLbl(o.consorcio)}${o.dmc?(' · DMC '+o.dmc):''} · ${o.origem}${vmEscTxt(o)}${o.os_sigos?(' · SIGOS '+o.os_sigos+sgxS(o.os_sigos)):''}</div>
       <div style="font-size:11.5px;color:var(--mut);margin-top:2px">${prog?'Programado para':'Executado por'}: <b>${quem}</b>${prog&&o.programada_para?(' · '+vmFmtFullDate(o.programada_para)):''}</div>
     </div>
     ${prog?`<div style="padding:0 12px 10px"><button class="vmtbtn" data-desprog="${o.os_id}" style="border-color:var(--bad);color:var(--bad)">Desprogramar</button></div>`:''}
@@ -10138,7 +10167,7 @@ async function vmOsView(osId){
   const kv=(l,v)=>`<div class="vmdkv"><span>${l}</span><b>${vEsc(String(v==null||v===''?'—':v))}</b></div>`;
   const podeEditar=!!(ME&&(ME.vrp_gestao||ME.is_admin)) && d.status!=='programada';
   let h=`<h1 style="margin-bottom:2px">${vEsc(vmVrpId(d))} — ${d.os_numero}${podeEditar?'<button class="vmpencil" id="vmEditBtn" title="Corrigir o que foi lançado">✏️</button>':''}</h1>
-   <div class="sub" style="margin-top:0">${vmConsLbl(d.consorcio)}${d.dmc?(' · DMC '+d.dmc):''} · ${d.origem} · ${d.executor?vEsc(d.executor):'—'}</div>
+   <div class="sub" style="margin-top:0">${vmConsLbl(d.consorcio)}${d.dmc?(' · DMC '+d.dmc):''} · ${d.origem}${vmEscTxt(d)} · ${d.executor?vEsc(d.executor):'—'}</div>
    <span class="vmst ${d.status}">${VM_STLBL[d.status]||d.status}</span>
    <div class="vmsigrow"><span class="k">OS SIGOS</span><b>${d.os_sigos||'—'}</b>${sgxS(d.os_sigos)}<button class="vmtbtn" id="vmSigBtn" style="margin-left:auto">${d.os_sigos?'Editar':'＋ Adicionar'}</button></div>
    <button class="vmtbtn" id="vmFichaBtn2" style="margin-bottom:6px">Ver ficha da VRP</button>`;
@@ -10338,9 +10367,12 @@ async function vmProgramar(vrpId, vrpNum){
       <div><label>OS SIGOS <span style="color:var(--bad)">*</span></label><input class="vmin" id="vmPgSig" inputmode="numeric" autocomplete="off" placeholder="nº da OS no SIGOS (ex.: 00127516560801)" style="width:100%"></div>
       <div><label>Usuário de campo (recebe a OS)</label><select class="vmsel" id="vmPgColab" style="width:100%">${vmColabOpts()}</select></div>
       <div><label>Data programada</label><input class="vmin" type="date" id="vmPgData"></div>
-      <div><label>Tipo de serviço</label><div class="vmseg" id="vmPgOrig"><button data-o="preventiva" class="on">Preventiva</button><button data-o="corretiva">Corretiva</button><button data-o="substituicao">Substituição</button></div></div></div>
+      <div><label>Tipo de serviço</label><div class="vmseg" id="vmPgOrig"><button data-o="preventiva" class="on">Preventiva</button><button data-o="corretiva">Corretiva</button><button data-o="substituicao">Substituição</button></div></div>
+      <div id="vmPgEsc"></div></div>
     <div class="vmmf"><button class="vmbtn sec" id="vmPgCancel">Cancelar</button><button class="vmbtn" id="vmPgOk">Programar</button></div></div>`);
-  let orig='preventiva';
+  let orig='preventiva'; const est={esc:'vrp'}; const escBox=m.querySelector('#vmPgEsc');
+  if(vrpId){ sb.rpc('app_vrp_ctrl_ativo',{p_vrp_id:vrpId}).then(r=>{ if(!r.error&&r.data) vmEscPaint(escBox,r.data.codigo,est); }).catch(()=>{}); }
+  else { const inp=m.querySelector('#vmPgVrp'); if(inp) inp.addEventListener('input',()=>{ const txt=(inp.value||'').trim(); const fo=elig.find(f=>((f.cd_no_agua||f.num_vrp||('VRP '+f.vrp_id))===txt||f.num_vrp===txt)); vmEscPaint(escBox,fo&&fo.ctrl,est); }); }
   m.querySelectorAll('#vmPgOrig button').forEach(b=>b.onclick=()=>{orig=b.dataset.o;m.querySelectorAll('#vmPgOrig button').forEach(x=>x.classList.toggle('on',x===b));});
   m.querySelector('#vmPgCancel').onclick=vmModalClose;
   m.querySelector('#vmPgOk').onclick=async()=>{
@@ -10350,8 +10382,9 @@ async function vmProgramar(vrpId, vrpNum){
     const sig=((m.querySelector('#vmPgSig')||{}).value||'').trim();
     if(!sig) return toast('Informe o número da OS SIGOS');
     if(!vmSigOk(sig)) return toast('OS SIGOS fora do padrão (14 dígitos, ex.: 00127516560801)');
+    if(orig==='substituicao'&&est.esc!=='vrp') return toast('Substituição do controlador ainda não está disponível — escolha Só VRP');
     const uid=(m.querySelector('#vmPgColab')||{}).value||null; const data=(m.querySelector('#vmPgData')||{}).value||null;
-    try{ const r=await sb.rpc('app_vrp_os_programar',{p_vrp_id:vid,p_atribuido_uuid:uid,p_data:data,p_origem:orig,p_os_sigos:sig}); if(r.error)throw r.error;
+    try{ const r=await sb.rpc('app_vrp_os_programar',{p_vrp_id:vid,p_atribuido_uuid:uid,p_data:data,p_origem:orig,p_os_sigos:sig,p_escopo:est.esc}); if(r.error)throw r.error;
       vmModalClose(); toast('✓ OS '+((r.data&&r.data.os_numero)||'')+' programada'); if(vmG.tab==='prev')vmGLoadPrev(); else vmGLoadOs();
     }catch(e){ toast('⚠ '+(e.message||e)); } };
 }
@@ -10371,16 +10404,19 @@ async function vmGerarCorr(pendId, after){
       <div><label>Tipo de OS</label><div class="vmseg" id="vmGcOrig"><button data-o="corretiva" class="on">Corretiva</button><button data-o="preventiva">Preventiva</button><button data-o="substituicao">Substituição</button></div></div>
       <div><label>OS SIGOS <span style="color:var(--bad)">*</span></label><input class="vmin" id="vmGcSig" inputmode="numeric" autocomplete="off" placeholder="nº da OS no SIGOS (ex.: 00127516560801)" style="width:100%"></div>
       <div><label>Usuário de campo (recebe a OS)</label><select class="vmsel" id="vmGcColab" style="width:100%">${vmColabOpts()}</select></div>
-      <div><label>Data programada</label><input class="vmin" type="date" id="vmGcData"></div></div>
+      <div><label>Data programada</label><input class="vmin" type="date" id="vmGcData"></div>
+      <div id="vmGcEsc"></div></div>
     <div class="vmmf"><button class="vmbtn sec" id="vmGcCancel">Cancelar</button><button class="vmbtn" id="vmGcOk">Gerar e notificar</button></div></div>`);
-  let orig='corretiva';
+  let orig='corretiva'; const est={esc:'vrp'};
+  sb.rpc('app_vrp_ctrl_ativo',{p_pendencia_id:pendId}).then(r=>{ if(!r.error&&r.data) vmEscPaint(m.querySelector('#vmGcEsc'),r.data.codigo,est); }).catch(()=>{});
   m.querySelectorAll('#vmGcOrig button').forEach(b=>b.onclick=()=>{orig=b.dataset.o;m.querySelectorAll('#vmGcOrig button').forEach(x=>x.classList.toggle('on',x===b));});
   m.querySelector('#vmGcCancel').onclick=vmModalClose;
   m.querySelector('#vmGcOk').onclick=async()=>{ const uid=(m.querySelector('#vmGcColab')||{}).value||null; const data=(m.querySelector('#vmGcData')||{}).value||null;
     const sig=((m.querySelector('#vmGcSig')||{}).value||'').trim();
     if(!sig) return toast('Informe o número da OS SIGOS');
     if(!vmSigOk(sig)) return toast('OS SIGOS fora do padrão (14 dígitos, ex.: 00127516560801)');
-    try{ const r=await sb.rpc('app_vrp_pendencia_gerar_os',{p_pendencia_id:pendId,p_atribuido_uuid:uid,p_data:data,p_origem:orig,p_os_sigos:sig}); if(r.error)throw r.error;
+    if(orig==='substituicao'&&est.esc!=='vrp') return toast('Substituição do controlador ainda não está disponível — escolha Só VRP');
+    try{ const r=await sb.rpc('app_vrp_pendencia_gerar_os',{p_pendencia_id:pendId,p_atribuido_uuid:uid,p_data:data,p_origem:orig,p_os_sigos:sig,p_escopo:est.esc}); if(r.error)throw r.error;
       vmModalClose(); const n=(r.data&&r.data.pendencias_cobertas)||1; toast('✓ OS '+((r.data&&r.data.os_numero)||'')+' gerada'+(n>1?(' ('+n+' pendências)'):'')); (after||vmGLoadPend)();
     }catch(e){ toast('⚠ '+(e.message||e)); } };
 }
