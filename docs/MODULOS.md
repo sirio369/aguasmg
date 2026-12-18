@@ -524,8 +524,11 @@ Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte
 - **Exportar (2026-12-18, sw v645):** na linha das camadas, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
   (`cadExportar`). Exporta o que está filtrado: **camadas com o chip ligado** (menos o Limite das ZAs) **× área visível do
   mapa** — inclusive camada ligada abaixo do zoom mínimo (Rede/Ligações), que não aparece mas entra no arquivo. Busca direto
-  na `app_cadastro_geojson` com o bbox da tela e `p_limit` 50.001 (não usa o cache por célula, que cobre área maior); passou
-  de **50.000 feições** numa camada → corta e avisa para aproximar o mapa. Só online. **XLSX** (SheetJS, `getXLSX`): 1 aba por
+  na `app_cadastro_geojson` com o bbox da tela (não usa o cache por célula, que cobre área maior). **Sem teto por camada
+  (2026-12-18, sw v647):** busca em páginas de 20.000 (`CAD_EXP_PAG`); pedaço que volta cheio é dividido em 4 e rebuscado
+  (`cadExpBuscar`, até 14 níveis), juntando por `id` (linha na divisa vem nos dois pedaços). Antes cortava em 50.000 e a
+  ZA1004 (~76 mil ligações) saía incompleta. Ligações das 2 ZAs (~135 mil) ≈ 20 consultas de ~1 s; cada uma fica longe do
+  limite de 8 s da API. Só online. **XLSX** (SheetJS, `getXLSX`): 1 aba por
   camada com as mesmas colunas do popup + latitude/longitude (pontos) ou `geometria_wkt` (linhas). **Shapefile**: zip
   (`jszipLib`) com `.shp/.shx/.dbf/.prj/.cpg` por camada (nome do arquivo = chave do `CAD_DEF`), **escrito no navegador**
   sem biblioteca (`cadShpGerar` = Point/PolyLine, geometria ausente vira Null shape; `cadDbfGerar` = dBase III em UTF-8,
