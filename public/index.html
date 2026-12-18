@@ -5676,7 +5676,7 @@ let pjImpRows=[], _pjSql=null;
 // ---------- PROJETOS · NOVO CONTROLADOR DE VRP (2026-12-18) ----------
 // Card em Gestão Interna › Serviços técnicos › Gestão de VRPs. Quem tem a Gestão de VRPs (ME.vrp_gestao) ou a Engenharia
 // escolhe a VRP (cadastro "2 - infra_agua".vrps pelo cd_no_agua, ou intervenção "Instalação de VRP" ainda fora do cadastro)
-// e clica Vincular → app_proj_ctrl_criar cria a intervenção no lugar da VRP e abre a Configuração (Engenharia) ou o detalhe.
+// e clica Vincular → app_proj_ctrl_criar cria a intervenção no lugar da VRP já configurada e liberada (árvore padrão) e abre o detalhe.
 // A obra (ICTRL-<VRP>) é a instalação; o controlador (CTRL-0001…) nasce no Encerramento dela, com o vínculo à VRP.
 // VRP ocupada = controlador em operação (vínculo ativo) ou obra de controlador ainda sem controlador cadastrado.
 let pcVrps=[], pcSel=null, pcMap=null, pcLayer=null, pcFit=true, pcBusy=false;
@@ -5734,11 +5734,12 @@ function pcSide(L0){ const s=$('#pcSide');
   if($('#pcAbrir')) $('#pcAbrir').onclick=()=>pcAbrir(ob.gid);
   if($('#pcVinc')) $('#pcVinc').onclick=()=>pcVincular(v);
 }
+// A obra já nasce configurada e liberada (app_proj_ctrl_criar com a árvore padrão): Vincular e Abrir obra vão direto ao detalhe
 async function pcAbrir(gid){ await pjLoad(true); if(!PJ_IVS.find(i=>i.id==='pt'+gid)){ toast('Intervenção não encontrada'); return; }
-  if(pjPodeEng()) pjOpenCfg('pt'+gid,'projeto_ctrl'); else pjOpen('pt'+gid,'projeto_ctrl'); }   // Configuração é da Engenharia; Gestão de VRPs vê o detalhe
+  pjOpen('pt'+gid,'projeto_ctrl'); }
 async function pcVincular(v){ if(pcBusy) return; pcBusy=true; const b=$('#pcVinc'); if(b){ b.disabled=true; b.textContent='Vinculando…'; }
-  try{ const {data,error}=await sb.rpc('app_proj_ctrl_criar',{p_cd_no_agua:v.cd_no_agua||null,p_vrp_iv:v.cd_no_agua?null:v.iv_gid}); if(error) throw error;
-    toast('Obra '+(data&&data.id||'')+' criada'); pcVrps=[]; await pcAbrir(data.gid); }
+  try{ const {data,error}=await sb.rpc('app_proj_ctrl_criar',{p_cd_no_agua:v.cd_no_agua||null,p_vrp_iv:v.cd_no_agua?null:v.iv_gid,p_arv:PJ_ARV.ctrl_vrp()}); if(error) throw error;
+    toast('Obra '+(data&&data.id||'')+' criada e liberada'); pcVrps=[]; await pcAbrir(data.gid); }
   catch(e){ toast(String((e&&e.message)||e)); if(b){ b.disabled=false; b.textContent='Vincular'; } }
   finally{ pcBusy=false; } }
 if($('#pcCons')) $('#pcCons').onchange=()=>{ pcSel=null; pcFit=true; pcRender(); };
