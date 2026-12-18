@@ -197,7 +197,10 @@ hr.sep{border:none;border-top:1px solid var(--line);margin:16px 0}
 .pickb input{display:none}
 .pickb:active{transform:scale(.98)}
 /* ---------- MÓDULO PROJETOS / INTERVENÇÕES ---------- */
-#projetos{--t-ctrl_vrp:#d9480f;--t-macro_impl:#0e639c;--t-vrp_impl:#8a5a00;--t-rede_vca:#6a4bb3;--t-rede_hdd:#0a7d5e;--t-valvula:#c026a3}
+.pjcqm{max-width:640px;width:100%} .pjcqg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px} .pjcqg label{display:flex;flex-direction:column;font-size:12.5px;color:var(--mut);gap:3px} .pjcqg input{margin:0}
+  .pjcqh{font-size:12.5px;font-weight:600;color:var(--mut);margin:12px 0 4px} .pjcq{display:grid;grid-template-columns:150px 1fr 1fr 28px;gap:6px;margin-bottom:6px;align-items:center} .pjcq select,.pjcq input{margin:0;min-width:0;font-size:13.5px;padding:7px 8px}
+  .pjcq .x{border:0;background:none;color:var(--mut);cursor:pointer;font-size:14px} @media(max-width:560px){ .pjcqg{grid-template-columns:1fr} .pjcq{grid-template-columns:1fr 1fr 28px} .pjcq select{grid-column:1/-1} }
+  #projetos{--t-ctrl_vrp:#d9480f;--t-macro_impl:#0e639c;--t-vrp_impl:#8a5a00;--t-rede_vca:#6a4bb3;--t-rede_hdd:#0a7d5e;--t-valvula:#c026a3}
 .pjbl{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:8px 0} .pjbl .pjcount{margin:0} .pjbusca{flex:1 1 260px;min-width:0;width:auto;box-sizing:border-box;margin:0;font-size:16px;padding:9px 12px}
 .pjfilt{display:flex;gap:8px;margin:12px 0 10px}
 .pjfilt select{flex:1;font-size:14px;padding:9px 10px}
@@ -4245,7 +4248,7 @@ function pjHasAdv(node){ if(node.k==='%')return (node.p||0)>0; if(node.k==='m')r
 const pjPodeSup=()=>!!(ME&&(ME.is_admin || ME.proj_sup));
 const pjPodeSetSup=()=>!!(ME&&ME.is_admin);   // só admin define quem acessa o Suporte (mini-cadeado)
 // back buttons das telas do módulo (uma vez, no load — as telas já existem no DOM)
-['pjCampoBack:projetos','pjSupBack:projetos','pjCfgBack:projeto_sup','pjRelBack:projeto_det','pjAcessoBack:projetos','pjRsBack:projetos','pcBack:auxiliar_programacao'].forEach(s=>{ const[id,dest]=s.split(':'); const b=$('#'+id); if(b) b.onclick=()=>irPara(dest); });
+['pjCampoBack:projetos','pjSupBack:projetos','pjRelBack:projeto_det','pjAcessoBack:projetos','pjRsBack:projetos','pcBack:auxiliar_programacao'].forEach(s=>{ const[id,dest]=s.split(':'); const b=$('#'+id); if(b) b.onclick=()=>irPara(dest); });
 function pjRepAdd(node){ const last=node.f[node.f.length-1]; const c=pjZero(JSON.parse(JSON.stringify(last))); const m=last.n.match(/^(.*?)(\d+)\s*$/); c.n=m?(m[1]+(node.f.length+1)):(last.n+' '+(node.f.length+1)); node.f.push(c); node.rep=node.f.length; }
 function pjRepDel(node){ if(node.f.length>(node.min||1)){ node.f.pop(); node.rep=node.f.length; } }
 // valas de perfuração (equipe de obras): adiciona "Vala N+1" zerada (tipo a escolher) e remove QUALQUER vala sem avanço.
@@ -4520,7 +4523,7 @@ function pjPdSit(it,its){
   if(!it.ativo) return ['fora','fora do escopo'];
   if(it.status==='nao_aplica') return ['ok','não se aplica'];
   if(it.feito){ if(it.natureza==='aprovacao') return ['ok','aprovado'];
-    if(it.natureza==='os') return ['ok',it.chave==='protocolo_cemig'?'protocolo informado':'OS lançada'];
+    if(it.natureza==='os') return ['ok',it.chave==='protocolo_cemig'?'protocolo informado':it.chave==='ctrl_cadastro'?'controlador cadastrado':'OS lançada'];
     return ['ok',its.some(a=>a.natureza==='aprovacao'&&a.aprova===it.chave&&a.ativo)?'aprovado':'concluído']; }
   if(it.natureza==='aprovacao') return it.status==='aguardando'?['and','aguardando aprovação']:(it.status==='reprovado'?['pend','reprovado · aguarda correção']:['pend','aguarda o documento']);
   if(it.status==='correcao') return ['pend','em correção'];
@@ -5674,10 +5677,13 @@ let pjImpRows=[], _pjSql=null;
 // Card em Gestão Interna › Serviços técnicos › Gestão de VRPs. Quem tem a Gestão de VRPs (ME.vrp_gestao) ou a Engenharia
 // escolhe a VRP (cadastro "2 - infra_agua".vrps pelo cd_no_agua, ou intervenção "Instalação de VRP" ainda fora do cadastro)
 // e clica Vincular → app_proj_ctrl_criar cria a intervenção no lugar da VRP e abre a Configuração (Engenharia) ou o detalhe.
-// 1 controlador por VRP (índice único no banco); a importação de .gpkg não cria nem altera controlador.
+// A obra (ICTRL-<VRP>) é a instalação; o controlador (CTRL-0001…) nasce no Encerramento dela, com o vínculo à VRP.
+// VRP ocupada = controlador em operação (vínculo ativo) ou obra de controlador ainda sem controlador cadastrado.
 let pcVrps=[], pcSel=null, pcMap=null, pcLayer=null, pcFit=true, pcBusy=false;
 const pcKey=v=>v.cd_no_agua||('iv'+v.iv_gid);
-const pcCod=v=>'CTRL-'+(v.cd_no_agua||v.nome);
+const pcCod=v=>'ICTRL-'+(v.cd_no_agua||v.nome);
+const pcOcup=v=>!!(v.ctrl||(v.obra&&v.obra.aberta));
+const pcRot=v=>v.ctrl?'em operação':(v.obra&&v.obra.aberta?'obra em andamento':'');
 async function pjCtrlInit(){
   if(!(pjPodeEng()||(ME&&ME.vrp_gestao))){ toast('Acesso restrito'); irPara('auxiliar_programacao'); return; }
   pcSel=null; pcFit=true; $('#pcSide').innerHTML='<div class="pcfic">Carregando…</div>'; $('#pcResumo').textContent='';
@@ -5695,23 +5701,24 @@ function pcMapInit(){
 function pcLista(){ const c=$('#pcCons').value, q=pjBNorm($('#pcQ').value).replace(/ /g,'');
   return pcVrps.filter(v=>v.consorcio===c&&(!q||pjBNorm([v.nome,v.cd_no_agua,v.dmc].join(' ')).replace(/ /g,'').includes(q))); }
 function pcRender(){
-  const c=$('#pcCons').value, todos=pcVrps.filter(v=>v.consorcio===c), com=todos.filter(v=>v.ctrl).length, L0=pcLista();
-  $('#pcResumo').textContent=todos.length+' VRPs · '+com+' com controlador · '+(todos.length-com)+' livres'+(L0.length!==todos.length?' · '+L0.length+' na busca':'');
+  const c=$('#pcCons').value, todos=pcVrps.filter(v=>v.consorcio===c), com=todos.filter(pcOcup).length, L0=pcLista();
+  $('#pcResumo').textContent=todos.length+' VRPs · '+com+' com controlador ou obra · '+(todos.length-com)+' livres'+(L0.length!==todos.length?' · '+L0.length+' na busca':'');
   pcLayer.clearLayers(); const pts=[];
   L0.forEach(v=>{ if(v.lat==null||v.lon==null) return; const sel=pcSel&&pcKey(pcSel)===pcKey(v);
-    const m=L.circleMarker([v.lat,v.lon],{radius:sel?9:6,weight:2,color:'#fff',fillOpacity:1,fillColor:sel?'#0e639c':(v.ctrl?'#9aa0a6':'#2f9e44')})
-      .bindTooltip(pjEsc(v.nome)+(v.ctrl?' · com controlador':''),{direction:'top'}).on('click',()=>{ pcSel=v; pcRender(); });
+    const m=L.circleMarker([v.lat,v.lon],{radius:sel?9:6,weight:2,color:'#fff',fillOpacity:1,fillColor:sel?'#0e639c':(pcOcup(v)?'#9aa0a6':'#2f9e44')})
+      .bindTooltip(pjEsc(v.nome)+(pcOcup(v)?' · '+pcRot(v):''),{direction:'top'}).on('click',()=>{ pcSel=v; pcRender(); });
     m.addTo(pcLayer); if(sel) m.bringToFront(); pts.push([v.lat,v.lon]); });
   if(pcFit&&pts.length){ pcFit=false; setTimeout(()=>{ pcMap.invalidateSize(); pcMap.fitBounds(pts,{padding:[30,30],maxZoom:15}); },80); }
   pcSide(L0);
 }
 function pcSide(L0){ const s=$('#pcSide');
   if(!pcSel){
-    const ord=L0.slice().sort((a,b)=>(!!a.ctrl-!!b.ctrl)||String(a.nome).localeCompare(String(b.nome),'pt-BR',{numeric:true}));
-    s.innerHTML='<div class="pclst">'+(ord.length?ord.map(v=>`<button type="button" class="pcrow${v.ctrl?' tem':''}" data-pck="${pjEsc(pcKey(v))}"><span>${pjEsc(v.nome)}<span class="s">${pjEsc([v.cd_no_agua&&v.cd_no_agua!==v.nome?v.cd_no_agua:'',v.dmc].filter(Boolean).join(' · ')||'—')}</span></span><span class="t">${v.ctrl?'com controlador':(v.origem==='obra'?'obra':'')}</span></button>`).join(''):'<div class="pcfic">Nenhuma VRP encontrada.</div>')+'</div>';
+    const ord=L0.slice().sort((a,b)=>(pcOcup(a)-pcOcup(b))||String(a.nome).localeCompare(String(b.nome),'pt-BR',{numeric:true}));
+    s.innerHTML='<div class="pclst">'+(ord.length?ord.map(v=>`<button type="button" class="pcrow${pcOcup(v)?' tem':''}" data-pck="${pjEsc(pcKey(v))}"><span>${pjEsc(v.nome)}<span class="s">${pjEsc([v.cd_no_agua&&v.cd_no_agua!==v.nome?v.cd_no_agua:'',v.dmc].filter(Boolean).join(' · ')||'—')}</span></span><span class="t">${pcRot(v)||(v.origem==='obra'?'obra':'')}</span></button>`).join(''):'<div class="pcfic">Nenhuma VRP encontrada.</div>')+'</div>';
     s.querySelectorAll('[data-pck]').forEach(b=>b.onclick=()=>{ pcSel=pcVrps.find(v=>pcKey(v)===b.dataset.pck)||null; pcRender(); if(pcSel&&pcSel.lat!=null) pcMap.panTo([pcSel.lat,pcSel.lon]); });
     return; }
-  const v=pcSel, n=x=>x==null||x===''?'—':pjEsc(x), st=v.ctrl?(PJ_PST[v.ctrl.status]||PJ_PST.configuracao):null;
+  const v=pcSel, n=x=>x==null||x===''?'—':pjEsc(x), ob=v.obra, st=ob?(PJ_PST[ob.status]||PJ_PST.configuracao):null;
+  const obTx=ob?`Obra <b>${pjEsc(ob.id||'')}</b> · ${st[0]}${ob.status&&ob.status.startsWith('exec')?' '+Math.round(+ob.pct||0)+'%':''}`:'';
   s.innerHTML=`<div class="pcfic"><button type="button" class="bk" id="pcLista">‹ Lista</button><h3>${pjEsc(v.nome)}</h3>
     <table class="pcf">
       <tr><td>Origem</td><td>${v.origem==='obra'?'Instalação de VRP (obra, fora do cadastro)':'Cadastro técnico'}</td></tr>
@@ -5719,18 +5726,19 @@ function pcSide(L0){ const s=$('#pcSide');
       <tr><td>DMC</td><td>${n(v.dmc)}</td></tr><tr><td>DN</td><td>${n(v.dn)}</td></tr>
       ${v.origem==='cadastro'?`<tr><td>Pressão de saída</td><td>${v.pres_saida!=null?pjEsc(v.pres_saida)+' mca':'—'}</td></tr><tr><td>Pressão de montante</td><td>${v.pres_max!=null?pjEsc(v.pres_max)+' mca':'—'}</td></tr><tr><td>Atuação</td><td>${n(v.atuacao)}</td></tr>`:''}
     </table>
-    ${v.ctrl?`<div class="pcbox">Já tem controlador<br><b>${pjEsc(v.ctrl.id||'')}</b> · ${st[0]}${v.ctrl.status&&v.ctrl.status.startsWith('exec')?' '+Math.round(+v.ctrl.pct||0)+'%':''}</div><button class="btn ghost" id="pcAbrir" style="margin-top:10px">Abrir intervenção</button>`
-      :`<div class="pccod">Código<b class="pjmono">${pjEsc(pcCod(v))}</b></div><button class="btn" id="pcVinc" style="margin-top:12px">Vincular</button>`}
+    ${v.ctrl?`<div class="pcbox">Controlador em operação<br><b class="pjmono">${pjEsc(v.ctrl.codigo)}</b> desde ${pjDDMM(v.ctrl.desde)}${ob?'<br>'+obTx:''}</div>${ob?'<button class="btn ghost" id="pcAbrir" style="margin-top:10px">Abrir obra</button>':''}`
+      :(ob&&ob.aberta)?`<div class="pcbox">Obra em andamento<br>${obTx}</div><button class="btn ghost" id="pcAbrir" style="margin-top:10px">Abrir obra</button>`
+      :`<div class="pccod">Código da obra<b class="pjmono">${pjEsc(pcCod(v))}</b></div><button class="btn" id="pcVinc" style="margin-top:12px">Vincular</button>`}
   </div>`;
   $('#pcLista').onclick=()=>{ pcSel=null; pcRender(); };
-  if($('#pcAbrir')) $('#pcAbrir').onclick=()=>pcAbrir(v.ctrl.gid);
+  if($('#pcAbrir')) $('#pcAbrir').onclick=()=>pcAbrir(ob.gid);
   if($('#pcVinc')) $('#pcVinc').onclick=()=>pcVincular(v);
 }
 async function pcAbrir(gid){ await pjLoad(true); if(!PJ_IVS.find(i=>i.id==='pt'+gid)){ toast('Intervenção não encontrada'); return; }
-  if(pjPodeEng()) pjOpenCfg('pt'+gid); else pjOpen('pt'+gid,'projeto_ctrl'); }   // Configuração é da Engenharia; Gestão de VRPs vê o detalhe
+  if(pjPodeEng()) pjOpenCfg('pt'+gid,'projeto_ctrl'); else pjOpen('pt'+gid,'projeto_ctrl'); }   // Configuração é da Engenharia; Gestão de VRPs vê o detalhe
 async function pcVincular(v){ if(pcBusy) return; pcBusy=true; const b=$('#pcVinc'); if(b){ b.disabled=true; b.textContent='Vinculando…'; }
   try{ const {data,error}=await sb.rpc('app_proj_ctrl_criar',{p_cd_no_agua:v.cd_no_agua||null,p_vrp_iv:v.cd_no_agua?null:v.iv_gid}); if(error) throw error;
-    toast('Controlador '+(data&&data.id||'')+' criado'); pcVrps=[]; await pcAbrir(data.gid); }
+    toast('Obra '+(data&&data.id||'')+' criada'); pcVrps=[]; await pcAbrir(data.gid); }
   catch(e){ toast(String((e&&e.message)||e)); if(b){ b.disabled=false; b.textContent='Vincular'; } }
   finally{ pcBusy=false; } }
 if($('#pcCons')) $('#pcCons').onchange=()=>{ pcSel=null; pcFit=true; pcRender(); };
@@ -6243,6 +6251,7 @@ async function pjPipeLoad(iv,quiet){ if(!iv||iv.gid==null) return null;
     // asbuilt_m vem só na lista (app_proj_pipeline_resumo); aqui sai da etapa as_built — senão a seção de medição mostra "sem as built"
     { const ab=(data.itens||[]).find(x=>x.chave==='as_built'); res.asbuilt_m=ab&&ab.valor!=null&&ab.valor!==''?ab.valor:null; }
     iv.pipe=res; iv.locked=!!data.liberado;
+    if(iv.tipo==='ctrl_vrp') await pjCtrlEqLoad(iv);
     if(!quiet||(pjCur===iv.id&&pjPipeCur&&pjPipeCur.gid===iv.gid&&pjPipeCur.kind===iv.kind)) pjPipeCur=data;
     return data;
   }catch(e){ if(!quiet) toast('Erro ao carregar as etapas: '+(e.message||e)); return null; } }
@@ -6305,7 +6314,10 @@ function pjEtapasHtml(iv,ctx,exec){ const P=pjPipeCur||{}, itens=P.itens||[], ev
 // situação em uma frase: [classe do marcador, ícone, texto]. ap = aprovação da mesma linha (ou null)
 // Controlador de VRP: o Protocolo CEMIG é natureza 'os' no banco (obrigatório como a OS), mas é texto livre e não é OS do SIGOS
 const pjEhProt=it=>!!it&&it.chave==='protocolo_cemig';
-function pjEtapaFrase(it,ap,lib){ const env=pjEhProt(it)?'o nº do protocolo':({doc:'o documento',link:'o link',os:'o número da OS'}[it.natureza]||'o item'), at=a=>(PJ_ATOR[a]||['',''])[1];
+// Controlador de VRP: "Cadastro do controlador" (Encerramento) também é natureza 'os' no banco; o valor é o código do controlador
+// e só se grava pelo formulário (app_proj_ctrl_comissionar) — é a passagem do equipamento para a operação (OPEX)
+const pjEhCtrlCad=it=>!!it&&it.chave==='ctrl_cadastro';
+function pjEtapaFrase(it,ap,lib){ const env=pjEhProt(it)?'o nº do protocolo':pjEhCtrlCad(it)?'o cadastro do controlador':({doc:'o documento',link:'o link',os:'o número da OS'}[it.natureza]||'o item'), at=a=>(PJ_ATOR[a]||['',''])[1];
   const quando=x=>(x.por_nome?' por '+pjEsc(x.por_nome):'')+(x.status_em?' em '+pjDDMM(x.status_em):'');
   if(!it.ativo) return ['off','–',pjEtapaSit(it)[0]==='não se aplica'?'Não se aplica':'Fora do escopo'];
   if(it.status==='nao_aplica') return ['off','–','Não se aplica'];
@@ -6341,7 +6353,8 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
   extras.forEach(x=>arqs.push(chip(x,podeExtra?`<button type="button" class="x" data-exrem="${x.id}" data-exch="${it.chave}" title="Remover este PDF" aria-label="Remover este PDF">✕</button>`:'')));
   if(dl&&dl.natureza==='link'&&dl.valor) arqs.push(`<span class="pjarq"><a href="${pjEsc(dl.valor)}" target="_blank" rel="noopener">🔗 <span>Abrir pasta da vistoria</span></a></span>`);
   if(it.chave==='as_built'&&doc&&!na) notas.push(it.valor?`Metragem do as built <b class="pjmono">${pjMetrFmt(it.valor)} m</b>`:'<span class="bad">Falta a metragem do as built</span>');
-  if(it.natureza==='os'&&it.valor) notas.push(pjEhProt(it)?`Protocolo <b class="pjmono">${pjEsc(it.valor)}</b>`:`OS SIGOS <b class="pjmono">${pjEsc(it.valor)}</b>${sgxS(it.valor)}`);
+  if(pjEhCtrlCad(it)) notas.push(...pjCtrlEqNotas(it));
+  else if(it.natureza==='os'&&it.valor) notas.push(pjEhProt(it)?`Protocolo <b class="pjmono">${pjEsc(it.valor)}</b>`:`OS SIGOS <b class="pjmono">${pjEsc(it.valor)}</b>${sgxS(it.valor)}`);
   if(!it.ativo&&it.justificativa) notas.push('Motivo: '+pjEsc(it.justificativa));
   if(it.status==='correcao') apsDoc.filter(x=>x.status==='reprovado'&&x.comentario).forEach(x=>notas.push(`<span class="bad">Motivo: ${pjEsc(x.comentario)}${x.por_nome?' — '+pjEsc(x.por_nome):''}</span>`));
   [it,ap].forEach(x=>{ if(x&&x.comentario&&!(x===ap&&x.status==='reprovado')) notas.push('💬 '+pjEsc(x.comentario)+(x.por_nome?' — '+pjEsc(x.por_nome):'')); });
@@ -6358,7 +6371,9 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
     if(doc&&it.fase===5) mais.push(`<button class="btn ghost pjmini" data-exadd="${it.chave}">Adicionar mais PDFs</button><input type="file" accept="application/pdf" multiple hidden data-exfile="${it.chave}">`);
     if(doc&&cfg&&!lib&&pjPodeEng()) mais.push(`<button class="btn ghost pjmini bad" data-eremover="${it.chave}">Remover PDF</button>`); }
   if(ed&&it.natureza==='link') (refaz?main:mais).push(`<input type="url" data-elink="${it.chave}" placeholder="https://… (pasta no SharePoint)" value="${pjEsc(it.valor||'')}"><button class="btn ${refaz?'':'ghost '}pjmini" data-esalvar="${it.chave}">Salvar link</button>`);
-  if(it.ativo&&pode&&it.aberta&&pjEhProt(it)) (it.valor?mais:main).push(`<input type="text" data-eprot="${it.chave}" placeholder="nº do protocolo" value="${pjEsc(it.valor||'')}"><button class="btn ${it.valor?'ghost ':''}pjmini" data-esalvar="${it.chave}">Salvar protocolo</button>`);
+  if(it.ativo&&pode&&it.aberta&&pjEhCtrlCad(it)){ const eq=pjCtrlEqCur&&pjCtrlEqCur.controlador;
+    if(!(eq&&eq.opex)) (it.valor?mais:main).push(`<button class="btn ${it.valor?'ghost ':''}pjmini" data-ectrl="1">${it.valor?'Corrigir cadastro':'Cadastrar controlador'}</button>`); }
+  else if(it.ativo&&pode&&it.aberta&&pjEhProt(it)) (it.valor?mais:main).push(`<input type="text" data-eprot="${it.chave}" placeholder="nº do protocolo" value="${pjEsc(it.valor||'')}"><button class="btn ${it.valor?'ghost ':''}pjmini" data-esalvar="${it.chave}">Salvar protocolo</button>`);
   else if(it.ativo&&pode&&it.aberta&&it.natureza==='os') (it.valor?mais:main).push(`<input type="text" inputmode="numeric" data-eos="${it.chave}" placeholder="nº da OS" value="${pjEsc(it.valor||'')}"><button class="btn ${it.valor?'ghost ':''}pjmini" data-esalvar="${it.chave}">Salvar OS</button>`);
   // "Não se aplica" (Obras): itens da pré-obra, menos a OS SIGOS — conta como feito; dá para desfazer
   // + Relatório de Solda (2026-12-10): trecho HDD sem solda → "não se aplica" (some do PDF consolidado, como todo item sem anexo)
@@ -6381,6 +6396,43 @@ function pjEtapaRow(iv,it,ap,ctx,ev){ const cfg=ctx==='cfg', P=pjPipeCur||{}, li
     ${(acX.length||hs)?`<details class="pjmais"><summary>${acX.length?'Mais opções':'Histórico'}</summary>${acX.length?`<div class="pjet-a">${acX.join('')}</div>`:''}${hs?`<div class="pjhistet">${acX.length?'<b>Histórico</b>':''}${hs}</div>`:''}</details>`:''}</div>
     ${((acM.length&&!larg)||tog)?`<div class="pjet-a pjet-m">${larg?'':acM.join('')}${tog}</div>`:''}</div>`;
 }
+// ---------- CONTROLADOR DE VRP · CADASTRO DO EQUIPAMENTO (Encerramento → operação, 2026-12-18, docs/migracao_proj_ctrl_vrp_equip.sql) ----------
+// A obra é a instalação numa VRP; o controlador é o painel (ID próprio CTRL-0001…, nº de série, chip, componentes) e pode mudar
+// de VRP no futuro. Com o comissionamento em 100%, Obras cadastra o painel e os componentes → nasce o controlador + o vínculo
+// ativo com a VRP (passagem para a operação). Corrigir = mesmo formulário, enquanto o controlador não tiver manutenção (OPEX).
+let pjCtrlEqCur=null;
+async function pjCtrlEqLoad(iv){ try{ const {data,error}=await sb.rpc('app_proj_ctrl_dados',{p_gid:iv.gid}); if(error) throw error; pjCtrlEqCur={gid:iv.gid,...data}; }
+  catch(e){ pjCtrlEqCur={gid:iv.gid,tipos:[],controlador:null}; } }
+function pjCtrlEqNotas(it){ const eq=pjCtrlEqCur&&pjCtrlEqCur.controlador; if(!eq) return [];
+  const comp=(eq.componentes||[]).map(k=>pjEsc(k.tipo==='outro'&&k.descricao?k.descricao:k.tipo_nome)+(k.n_serie?' <span class="pjmono">'+pjEsc(k.n_serie)+'</span>':'')).join(' · ');
+  return [`Controlador <b class="pjmono">${pjEsc(eq.codigo)}</b> · ${pjEsc([eq.fabricante,eq.modelo].filter(Boolean).join(' '))} · nº de série <span class="pjmono">${pjEsc(eq.n_serie)}</span>${eq.chip?' · chip <span class="pjmono">'+pjEsc(eq.chip)+'</span>':''}`,
+    comp?'Componentes: '+comp:'', eq.opex?'Em operação — correções pela Gestão de VRPs':''].filter(Boolean); }
+function pjCtrlEqModal(iv){ const D=pjCtrlEqCur||{}, eq=D.controlador, tipos=D.tipos||[];
+  const comp0=eq&&eq.componentes&&eq.componentes.length?eq.componentes:tipos.filter(x=>x.chave!=='outro').map(x=>({tipo:x.chave,n_serie:'',descricao:''}));
+  const optT=v=>tipos.map(x=>`<option value="${x.chave}"${x.chave===v?' selected':''}>${pjEsc(x.nome)}</option>`).join('');
+  const linha=k=>`<div class="pjcq"><select data-cqt aria-label="Componente">${optT(k.tipo)}</select><input type="text" data-cqd placeholder="Descrição / modelo" value="${pjEsc(k.descricao||'')}"><input type="text" data-cqs placeholder="Nº de série" value="${pjEsc(k.n_serie||'')}"><button type="button" class="x" data-cqx aria-label="Remover componente">✕</button></div>`;
+  const m=vmModal(`<div class="vmmcard pjcqm"><div class="vmmh">${eq?'Corrigir cadastro · '+pjEsc(eq.codigo):'Cadastro do controlador'}</div>
+    <div class="vmmb"><div class="pjcqg">
+      <label>Fabricante<input type="text" id="pjCqFab" value="${pjEsc((eq&&eq.fabricante)||'')}"></label>
+      <label>Modelo *<input type="text" id="pjCqMod" value="${pjEsc((eq&&eq.modelo)||'')}"></label>
+      <label>Nº de série do painel *<input type="text" id="pjCqNs" value="${pjEsc((eq&&eq.n_serie)||'')}"></label>
+      <label>Chip (linha ou ICCID)<input type="text" id="pjCqChip" value="${pjEsc((eq&&eq.chip)||'')}"></label></div>
+      <div class="pjcqh">Componentes</div><div id="pjCqLst">${comp0.map(linha).join('')}</div>
+      <button type="button" class="btn ghost pjmini" id="pjCqAdd">Adicionar componente</button></div>
+    <div class="vmmf"><button class="vmbtn sec" id="pjCqNo" style="flex:1">Cancelar</button><button class="vmbtn" id="pjCqOk" style="flex:1">${eq?'Salvar correção':'Cadastrar e passar para a operação'}</button></div></div>`);
+  const lst=m.querySelector('#pjCqLst'), wx=()=>lst.querySelectorAll('[data-cqx]').forEach(b=>b.onclick=()=>b.closest('.pjcq').remove());
+  wx(); m.querySelector('#pjCqAdd').onclick=()=>{ lst.insertAdjacentHTML('beforeend',linha({tipo:'outro'})); wx(); };
+  m.querySelector('#pjCqNo').onclick=vmModalClose;
+  const ok=m.querySelector('#pjCqOk'), val=id=>(m.querySelector(id).value||'').trim();
+  ok.onclick=async()=>{ const comp=[...lst.querySelectorAll('.pjcq')].map(r=>({tipo:r.querySelector('[data-cqt]').value,descricao:r.querySelector('[data-cqd]').value.trim(),n_serie:r.querySelector('[data-cqs]').value.trim()}));
+    const dados={fabricante:val('#pjCqFab'),modelo:val('#pjCqMod'),n_serie:val('#pjCqNs'),chip:val('#pjCqChip'),componentes:comp};
+    if(!dados.modelo){ toast('Informe o modelo do painel'); return; } if(!dados.n_serie){ toast('Informe o nº de série do painel'); return; }
+    if(!comp.length){ toast('Informe os componentes do painel'); return; }
+    ok.classList.add('dis');
+    try{ const {data,error}=await sb.rpc('app_proj_ctrl_comissionar',{p_gid:iv.gid,p_dados:dados}); if(error) throw error;
+      vmModalClose(); toast(eq?'Cadastro corrigido':'Controlador '+data.codigo+' cadastrado — em operação'); await pjPipeRefresh(iv); }
+    catch(e){ ok.classList.remove('dis'); toast('Erro: '+(e.message||e)); } };
+}
 // ---------- EMPRESA RESPONSÁVEL (terceira) — Pré-obra das HDD (2026-12-18, docs/migracao_proj_empresa_terceira.sql) ----------
 // Obras informa qual terceira executa o trecho. Fica fora do pipeline (não conta no "x de y" e não trava nada); filtra a lista e o Resumo.
 const PJ_EMPRESAS=['TechDrill','KGC','Conexão'];
@@ -6401,6 +6453,7 @@ async function pjEmpSalvar(iv,emp,sel){ const ant=pjEmpDe(iv);
   catch(e){ toast('Erro: '+(e.message||e)); if(sel){ sel.value=ant; sel.disabled=false; } } }
 function pjWireEtapas(d,iv){
   d.querySelectorAll('[data-pjemp]').forEach(s=>s.onchange=()=>pjEmpSalvar(iv,s.value,s));
+  d.querySelectorAll('[data-ectrl]').forEach(b=>b.onclick=()=>pjCtrlEqModal(iv));
   pjMedWire(d,iv); pjPgWire(d,iv); { const mb=d.querySelector('#pjMobBody'); if(mb) pjMobWire(mb,iv); }
   d.querySelectorAll('[data-eopen]').forEach(b=>b.onclick=e=>{ e.preventDefault(); try{ window.open(SBASE+b.dataset.eopen,'_blank'); }catch(_){} });
   d.querySelectorAll('[data-eanexar]').forEach(b=>b.onclick=()=>{ const ch=b.dataset.eanexar, it=pjPipeItem(ch);
@@ -6522,9 +6575,9 @@ function pjAvaliarModal(kind,gid,chave,nome,aprovado,after){
 async function pjLiberar(iv,on){
   try{ clearTimeout(pjSaveT[iv.kind+'|'+iv.gid]);
     const {error}=await sb.rpc('app_proj_liberar',{p_kind:iv.kind,p_gid:iv.gid,p_on:on,p_arv:iv.arv}); if(error) throw error;
-    iv.locked=on; toast(on?'🔓 Liberada — os documentos foram para a aprovação da Qualidade':'🔒 Configuração reaberta'); await pjPipeRefresh(iv);
+    iv.locked=on; toast(on?(iv.tipo==='ctrl_vrp'?'🔓 Liberada':'🔓 Liberada — os documentos foram para a aprovação da Qualidade'):'🔒 Configuração reaberta'); await pjPipeRefresh(iv);
   }catch(e){ toast('Erro: '+(e.message||e)); } }
-async function pjOpenCfg(id){ pjCur=id; irPara('projeto_cfg'); const el=$('#pjCfg'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; const del=$('#pjCfgDel'); if(del) del.classList.add('hidden'); window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjDocsLoad(iv),pjPipeLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderCfg(); }
+async function pjOpenCfg(id,volta){ pjCur=id; { const b=$('#pjCfgBack'); if(b){ const v=volta||'projeto_sup'; b.textContent=v==='projeto_ctrl'?'‹ Novo controlador de VRP':'‹ Engenharia'; b.onclick=()=>irPara(v); } } irPara('projeto_cfg'); const el=$('#pjCfg'); if(el) el.innerHTML='<p class="sub">Carregando…</p>'; const del=$('#pjCfgDel'); if(del) del.classList.add('hidden'); window.scrollTo(0,0); const iv=PJ_IVS.find(i=>i.id===id); pjPipeCur=null; await Promise.all([pjDocsLoad(iv),pjPipeLoad(iv),pjProgLoad(iv)]); if(pjCur===id) pjRenderCfg(); }
 // Visão 3D — abre o visor externo das VRPs num overlay com iframe (?embed=1 tira cabeçalho/rodapé)
 function pjOpen3d(iv){
   let ov=document.getElementById('pj3d');
@@ -6549,7 +6602,7 @@ function pjRenderCfg(keep){
   // Liberar = inicia o pipeline (documentos de projeto → Qualidade). Exige os documentos ativos da fase 1 com folha (legado não exige).
   const lockCard=iv.locked
     ? `<div class="pjlockcard lib"><div class="ico">🔓</div><div class="tx"><b>Liberada</b> <span class="pjpill ${sc}">${sl}</span><span>Configuração congelada. Reabra só se precisar mudar etapas, escopo ou quantidades — o que já foi feito fica guardado.</span></div>${eng&&!pjMedNumDe(iv)?'<button class="btn ghost" id="pjUnlock">Reabrir configuração</button>':''}${pjMedNumDe(iv)?`<span class="pjhint" style="margin:0">Na ${pjMedTxt(pjMedNumDe(iv))} — o cadeado não pode ser reaberto</span>`:''}</div>`
-    : `<div class="pjlockcard cfg"><div class="ico">🔒</div><div class="tx"><b>Em configuração</b><span>${(falta.length&&!pp.legado)?'Para liberar, anexe (com o tamanho da folha): <b>'+falta.join(', ')+'</b>':'Pronta para liberar — os documentos de projeto vão para a aprovação da Qualidade.'}</span></div>${eng?`<button class="btn" id="pjLock" ${(falta.length&&!pp.legado)?'disabled':''}>Liberar</button>`:''}</div>`;
+    : `<div class="pjlockcard cfg"><div class="ico">🔒</div><div class="tx"><b>Em configuração</b><span>${(falta.length&&!pp.legado)?'Para liberar, anexe (com o tamanho da folha): <b>'+falta.join(', ')+'</b>':(iv.tipo==='ctrl_vrp'?'Pronta para liberar.':'Pronta para liberar — os documentos de projeto vão para a aprovação da Qualidade.')}</span></div>${eng?`<button class="btn" id="pjLock" ${(falta.length&&!pp.legado)?'disabled':''}>Liberar</button>`:''}</div>`;
   $('#pjCfg').innerHTML=`<div class="tp" style="color:${t.c};font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.03em">${t.n}</div>
    <h1>${iv.local}</h1><p class="pjmono" style="margin:2px 0 0">${iv.cod} · ${iv.cons}${iv.resp&&iv.resp!=='—'?' · '+iv.resp:''}</p>${pjEndHtml(iv)}
    ${pjSpecs(iv)}
