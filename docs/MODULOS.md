@@ -6297,4 +6297,27 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
 
+### Gestão Financeira: Orçamento Aprovado num arquivo só (2026-12-17, sw v642)
+
+- Carga dos BIs › Custos troca os campos Orçamento Consolidado e Orçamento Detalhado por **Orçamento Aprovado** (o .xlsx como está). Sem SQL novo: a tela grava os mesmos tipos `orcamento` (aba Final) e `orcamento_det` (abas Mão de Obra, Locação, Despesas e Material, colunas R1…R60).
+- Mão de obra e locação: cada mês é repartido entre as parcelas do custo; a conta N4 é a "Mão de Obra" / "Equipamentos" do mesmo nível 3 na aba Final. A contingência sem mês vai para o último mês.
+- A carga é recusada se o detalhe não somar igual à aba Final por consórcio × conta × mês.
+- Conferido com os arquivos antigos (17/12): Consolidado 0 divergências em 5.898 chaves; Detalhado só difere na grafia "Pacote de Dados"/"Pacote de dados"; total R$ 100.118.168,40.
+
+- O mesmo envio atualiza o orçamento de **Pessoas** (aba Mão de Obra) e de **Frota** (aba Locação); os campos antigos `Base_Orcamento.xlsx` e `Orcamento_Equipamentos.xlsx` saíram. Posição/veículo comum conta uma vez (Consórcio Real). Cada área grava com a própria permissão de carga; se uma falhar, o aviso diz qual.
+- Conferido (17/12): Pessoas 2.849 linhas e Frota 2.827 linhas + 16 áreas, iguais às bases atuais.
+
+### Cadastros editáveis no app (2026-12-17, sw v643) · `docs/migracao_cadastros.sql`
+
+- BI › **Cadastros** (ao lado de Carga dos BIs): Plano de Contas, Apropriações manuais, De-para de cargo, De-para de equipamentos, Parâmetros da Produção, Meta, Faturado e Parâmetros da Performance. Cada um aparece para quem pode carregar a área.
+- SQL novo só de leitura (`app_dim`). Salvar usa as funções de carga existentes e troca o cadastro inteiro; se outra pessoa gravou nesse meio-tempo, a tela recusa. **Aplicar o SQL antes do merge.**
+- Os campos de envio de planilha continuam (carga inicial).
+
 - 2026-12-17 (sw v642): **BI** vira módulo próprio na Home, na seção **Em desenvolvimento** (gate `dev_acesso`, como Piloto e Pesquisa - Rastreador; sem acesso o card aparece com 🔒). Sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). Enquanto estiver em desenvolvimento, quem não tem `dev_acesso` não entra nos BIs pelo app. Dentro do BI, cada painel segue o próprio acesso. Sem SQL.
+
+### Pendências do Financeiro (2026-12-18, sw v644) · `docs/migracao_fin_pendencias.sql`
+
+- BI › Cadastros › **Pendências**: (1) credores do Extrato sem apropriação, com botão **Cadastrar** que abre Apropriações manuais com o credor já preenchido e a conta numa lista do Plano de Contas; (2) títulos da Consulta de Parcelas sem item de orçamento (corrigir no SIENGE e reenviar); (3) contas usadas que não estão no Plano de Contas.
+- SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
+- Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
+
