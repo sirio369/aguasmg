@@ -2942,6 +2942,12 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   - Cabeçalho da intervenção mostra a VRP (`pjSpecs`, `iv.vrpCd`/`iv.vrpIv` vindos de `app_proj_intervencoes`). BI
     `bi_producao_redes` ganhou o nome do tipo. Testado com rollback (161 VRPs, 13 de obra; duplicado recusado; protocolo com
     letras; status configuração → pré-obra → execução) e a tela num harness local com a lista real.
+- **🎛️ Controlador de VRP — Vincular já libera e abre a intervenção (2026-12-18, sw v655, `docs/migracao_proj_ctrl_vincular_liberado.sql`).**
+  `app_proj_ctrl_criar` ganhou `p_arv` (drop+create): a tela `projeto_ctrl` manda a árvore padrão do tipo (`PJ_ARV.ctrl_vrp()`) e a
+  função grava o estado já **travado/liberado** (`locked=true`, `liberado_em`) e o evento `liberado`, no mesmo passo — sem passar pela
+  Configuração, mesmo quando quem vincula é só da Gestão de VRPs (decisão do usuário). Vincular e "Abrir obra" vão direto ao
+  detalhe (`pjOpen(…,'projeto_ctrl')`, back "‹ Novo controlador de VRP"). Sem `p_arv` a função cria a obra em configuração, como antes.
+  Ajustes de escopo depois seguem pela Configuração da Engenharia (reabrir → ajustar → liberar).
 - **🎛️ Controlador de VRP — equipamento com ID próprio + vínculo com a VRP (2026-12-18, sw v652,
   `docs/migracao_proj_ctrl_vrp_equip.sql`).** CAPEX (Projetos) × OPEX (Gestão de VRPs):
   - **A obra** (intervenção tipo `Controlador de VRP`) é a **instalação numa VRP** e não muda de lugar. Código `ICTRL-<cd_no_agua>`
