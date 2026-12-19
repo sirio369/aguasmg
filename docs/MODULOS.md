@@ -19,6 +19,11 @@
 3. **`node --check` no bloco de script e no `sw.js`** antes de commitar (não há build que pegue erro).
 4. **Backend:** DDL via `apply_migration`; teste RPC com **rollback E2E** antes de expor; `grant execute`
    a `authenticated`, `revoke` de `anon`/`public`; `notify pgrst, 'reload schema'`.
+   Função nova em `public` nasce executável por **PUBLIC** (logo pelo `anon`); `create or replace` **mantém** os
+   grants que já existiam, então esquecer o `revoke` na criação deixa a função aberta para sempre. Também vale
+   para helper interno (`revoke ... from public, anon, authenticated`). Auditoria só leitura:
+   `qa/auditoria_funcoes_anon.sql` (19/12/2026: só `bi_dados` aberta de propósito; reforço em
+   `docs/migracao_rpc_anon_reforco.sql`).
 5. **Nada de segredos no frontend** (`service_role`, `vapid_private`). RLS + RPCs `SECURITY DEFINER`.
 6. **PostgREST e overload de RPC:** adicionar/retirar um parâmetro de uma RPC **cria outra função**
    (overload) — o PostgREST fica ambíguo. Para alterar assinatura: **`drop function ...(assinatura antiga)`
