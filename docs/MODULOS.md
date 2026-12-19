@@ -2982,7 +2982,7 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
   - `app_proj_intervencao_excluir`: recusa a obra cujo controlador já foi cadastrado e a "Instalação de VRP" com controlador em operação.
   - Formulário do cadastro com até 640 px no computador (`.vmmcard.pjcqm` — a regra precisa dos dois nomes, senão o `max-width:400px` do `.vmmcard` vence; sw v653).
   - **OPEX na Gestão de VRPs:** escopo da OS e ficha com o controlador (sw v654) e perguntas do painel + troca de componentes na OS
-    de campo (sw v656) — ver §15. **Falta:** substituição do painel (fecha o vínculo, abre outro) e preventiva de ciclo único.
+    de campo (sw v656), substituição do painel e preventiva de ciclo único (sw v657) — ver §15.
 - **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
   `docs/migracao_proj_empresa_terceira.sql`).**
   - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
@@ -3936,7 +3936,7 @@ pendência aparece o segmento **"Atender · controlador CTRL-x"** (VRP + control
 controlador em operação (padrão VRP + controlador); cards de OS, Meus serviços, tela da OS e histórico da ficha mostram o escopo
 quando não é só VRP (`vmEscTxt`); a ficha ganhou a seção **Controlador** (`vmFichaCtrlHtml`: código, desde, fabricante/modelo,
 nº de série, chip, componentes, componentes trocados, controladores anteriores) e a linha "Controlador" da grade mostra o código;
-o cabeçalho da OS em campo mostra "Atender" e o controlador. **Ainda não:** substituição do controlador + preventiva de ciclo único (parte 3).
+o cabeçalho da OS em campo mostra "Atender" e o controlador. Substituição do controlador e preventiva de ciclo único: parte 3, abaixo.
 Decisões do usuário: preventiva em **ciclo único** VRP + controlador; painel retirado vai para **baixa**; o módulo continua "Gestão de VRPs".
 
 **Perguntas do controlador na OS de campo (2026-12-19, sw v656, `docs/migracao_vrp_os_ctrl_campo.sql` — OPEX parte 2 de 3):**
@@ -3965,6 +3965,32 @@ Decisões do usuário: preventiva em **ciclo único** VRP + controlador; painel 
   partes abertas da VRP (`vmEscDePartes`: só controlador → Só controlador; as duas → VRP + controlador).
 - **Resumo, tela da OS e PDF:** seções Painel do controlador e Componentes trocados (`vmCtrlItens`), "Controlador em operação" na
   Finalização, campo "Atender" no PDF, fotos do painel e dos componentes novos; OS só controlador esconde as seções da VRP.
+
+**Substituição do controlador + preventiva de ciclo único (2026-12-19, sw v657, `docs/migracao_vrp_ctrl_subst_prev.sql` — OPEX parte 3 de 3):**
+- **Programar / Gerar OS:** "Substituição" aceita Só controlador e VRP + controlador (antes recusava). A pendência de substituição
+  da VRP só é ligada à OS quando o escopo inclui a VRP. **Preventiva com controlador em operação = sempre VRP + controlador**:
+  o segmento "Atender" mostra só essa opção quando o tipo é Preventiva (`vmEscPaint` guarda `st.orig/st.ctrl/st.box` e repinta ao
+  trocar o tipo) e `app_vrp_os_programar`/`app_vrp_pendencia_gerar_os` recusam outro escopo.
+- **Etapas** (`vmFlow`): substituição Só controlador = Chegada › **Painel retirado** › **Painel novo** › Finalizar; substituição
+  VRP + controlador = Chegada › VRP anterior › VRP nova › Pressões › Painel retirado › Painel novo › Calibração › Finalizar;
+  substituição só VRP como antes. `vmEscExec()` passou a valer também na substituição. OS Só controlador não mostra o setpoint da VRP.
+- **Painel retirado** (`vmScrCtrlAnt`): dados do painel atual, aviso de baixa, motivo (obrigatório, `ans.ctrl_sub_motivo`) e foto
+  `ctrl_removido`. **Painel novo** (`vmScrCtrlNovo`, estado `vmExec.cnovo`): fabricante, modelo*, nº de série*, chip e componentes
+  (começa com os tipos do painel atual; tipo/descrição/nº de série, adicionar/remover; "Outro" exige descrição; tipos de
+  `app_vrp_os_header.ctrl_tipos`) e foto `ctrl_novo`.
+- **Gravação:** `respostas.ctrl = {codigo, painel:{}, trocas:[], sub_motivo, novo:{fabricante, modelo, n_serie, chip, componentes}}`.
+  `app_vrp_os_concluir` (mesma assinatura), em OS de substituição com o controlador no escopo e concluída: encerra o vínculo do painel
+  antigo (`motivo_fim` = "substituído na OS …: motivo"), marca o painel antigo **`baixado`** (decisão: não volta para estoque),
+  cria o controlador novo (`CTRL-xxxx`, `origem_kind='vrp_os'`) com vínculo ativo na mesma VRP e componentes `origem='opex'` /
+  `instalado_os`, e grava o código novo em `respostas.ctrl.novo.codigo` (também devolvido em `controlador_novo`). Trocas de
+  componente não valem na substituição. O recadastro da VRP só roda quando o escopo inclui a VRP.
+- **Tela da OS e PDF:** seções "Substituição do controlador" (motivo, painel retirado → baixado, painel novo com código/modelo/nº de
+  série/chip, fotos) e "Componentes do painel novo" (`vmCtrlItens(d).sub`, nomes dos tipos em `VM_CTRL_TIPOS`); o bloco
+  "Substituição (anterior → nova)" da VRP só aparece quando o escopo inclui a VRP. A ficha mostra o painel antigo em
+  "controladores anteriores" (`vrp_ctrl_hist`).
+- **Ciclo da preventiva** (`vrp_prev_ultima(vrp)`, usada em `app_vrp_prev_farol` e no CTE `ult` de `app_vrp_ficha`): conta a
+  última OS concluída que **não** é Só controlador e, depois que o controlador entrou em operação, só as que atenderam VRP +
+  controlador (OS só VRP antes do vínculo continuam valendo).
 
 **Hub (2026-12-16, sw v633):** tela `vrpman` com título **VRPs** e só 2 cards, sem rótulo de seção nem texto: **Meus serviços**
 (ex-"Minhas OS / Executar", `vrpman_campo`, título "Meus serviços") e **Ficha cadastral**. A **Visita primária** (`vrp`) saiu do
