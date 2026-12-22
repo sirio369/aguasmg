@@ -6433,3 +6433,4 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
+- 2026-12-22 (sw v661): o card **BI** sai de Em desenvolvimento e vai para **Suporte**; o gate `dev_acesso` deixa de valer e o card aparece para quem vê ou carrega algum BI (cada painel segue o próprio acesso). Sem SQL.
