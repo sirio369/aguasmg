@@ -6217,8 +6217,10 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
 - Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
-- **Ficha em 3 fases:** 1 Cadastro do imóvel; 2 Execução (as 5 etapas com as fotos, ensaio e observação; só com o cadastro completo); 3 As built e OS SIGOS (só depois do **reaterro**, ou se já houver valor lançado: `rmPos`). O filtro "Sem OS SIGOS" virou "Executados sem OS SIGOS".
-- **Evidências:** o painel de Projetos › Ramais mostra as fotos das etapas, o ensaio e o as built (só leitura). No campo, as etapas aparecem **travadas** antes do cadastro completo. A etapa "Pavimento" passou a se chamar **Recomposição**.
+- **Duas visões (pedido de 22/12/2026), mesma base (`app_proj_ramais_exec`):**
+  - **Campo** (`ramal_exec`, `rx*`): alternador **Lista | Mapa**, sem cartões; lista de 60 em 60, do mais perto para o mais longe. Tocar no imóvel abre só aquele ramal (`rm.exec`), com o trabalho do encanador: 1 Cadastro do imóvel → 2 Execução (5 etapas com foto; libera com o cadastro completo) → 3 As built (depois do reaterro, `rmPos`). **Sem OS SIGOS e sem histórico.** Situações em `RX_SIT`; concluído = 5 etapas + as built.
+  - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
+- A etapa "Pavimento" passou a se chamar **Recomposição**. No campo, as etapas aparecem **travadas** antes do cadastro completo.
 
 ### Cabeçalho da intervenção (app v520, só front)
 
