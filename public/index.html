@@ -23415,7 +23415,7 @@ function frotaBlocks(){
       {id:'veiculos',ic:'🚗',lbl:'Veículos'},
       {id:'condutores',ic:'🪪',lbl:'Condutores'},
       {id:'equipamentos',ic:'🔧',lbl:'Equipamentos'},
-      {id:'lavagem_fila',ic:'🧼',lbl:'Lavagens a agendar'},
+      {id:'lavagem_fila',ic:'🧼',lbl:'Lavagens'},
       {id:'manutencao_fila',ic:'🔧',lbl:'Manutenções a agendar'},
       {id:'preventiva',ic:'🗓️',lbl:'Manutenção preventiva'},
       {id:'registros_adm',ic:'🚨',lbl:'Multas, ocorrências e avarias'},
@@ -23714,7 +23714,7 @@ async function condRenderLavagem(){
     : '<p class="sub" style="margin-top:2px">A equipe administrativa vai aprovar e te avisar a data, horário e local pra você levar o veículo.</p><button class="btn" id="lavfSalvar" style="margin-top:10px">Solicitar lavagem</button>';
   h+='<div class="sec" style="margin-top:16px">Histórico</div>';
   h+= condMinhasLavagens.length ? condMinhasLavagens.map(l=>{
-    return `<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px">${statusBadge(LAVAGEM_STATUS_LABEL,l.status)}<span class="sub">${fmtData(l.solicitado_em)}</span></div>${l.status==='agendada'?`<div class="sub" style="margin-top:2px">${fmtData(l.data_agendada)}${l.horario_agendado?(' às '+String(l.horario_agendado).slice(0,5)):''}${l.local_agendado?(' — '+l.local_agendado):''}</div><button class="btn ghost" data-lavrealizar="${l.id}" style="margin-top:8px;padding:8px;font-size:13px">Registrar execução</button>`:''}</div>`;
+    return `<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px">${statusBadge(LAVAGEM_STATUS_LABEL,l.status)}<span class="sub">${fmtData(l.solicitado_em)}</span></div>${l.status==='agendada'?`<div class="sub" style="margin-top:2px">${fmtData(l.data_agendada)}${l.horario_agendado?(' às '+String(l.horario_agendado).slice(0,5)):''}${l.local_agendado?(' — '+l.local_agendado):''}</div><button class="btn ghost" data-lavrealizar="${l.id}" style="margin-top:8px;padding:8px;font-size:13px">Já levei — confirmar lavagem</button>`:''}</div>`;
   }).join('') : '<p class="sub" style="margin-top:8px">Nenhuma lavagem ainda.</p>';
   $('#condView').innerHTML=h;
   $('#condVoltar').addEventListener('click',()=>irPara('frota'));
@@ -24279,9 +24279,23 @@ async function frotasRenderLavagemFila(){
   catch(e){ $('#frotasView').innerHTML='<div class="banner bad">Erro: '+(e.message||e)+'</div>'; return; }
   let h='<button class="bk" id="frVoltar" style="margin:0 0 6px">‹ Frota</button><div class="sec">Lavagens a agendar</div>';
   h+= fila.length ? fila.map(l=>`<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:8px"><b>${l.placa}</b><div class="sub" style="margin-top:2px">Solicitado por ${l.condutor||''} em ${fmtData(l.solicitado_em)}</div><button class="btn ghost" data-lavagendar="${l.id}" style="margin-top:8px;padding:8px;font-size:13px">Agendar</button></div>`).join('') : '<p class="sub">Nenhuma lavagem pendente de agendamento.</p>';
+  h+='<div id="lavHist"></div>';
   $('#frotasView').innerHTML=h;
+  frotasLavagemHist();
   $('#frVoltar').addEventListener('click',()=>irPara('frota'));
   $('#frotasView').querySelectorAll('[data-lavagendar]').forEach(b=>b.addEventListener('click',()=>{frLavagemSel=b.dataset.lavagendar;frotasSub='lavagem_agendar';frotasRender();}));
+}
+// agendadas (aguardando a pessoa levar) e histórico das concluídas — docs/migracao_frota_lavagem_agenda.sql
+async function frotasLavagemHist(){
+  let L=[];
+  try{ const {data,error}=await sb.rpc('app_frota_lavagem_historico'); if(error) throw error; L=data||[]; }
+  catch(e){ const x=$('#lavHist'); if(x) x.innerHTML='<div class="banner bad">Histórico: '+vEsc(e.message||e)+'</div>'; return; }
+  const box=$('#lavHist'); if(!box) return;
+  const hora=l=>l.horario_agendado?(' às '+String(l.horario_agendado).slice(0,5)):'';
+  const card=l=>`<div style="background:var(--card);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin-top:8px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${vEsc(l.placa||'')}</b>${statusBadge(LAVAGEM_STATUS_LABEL,l.status)}</div><div class="sub" style="margin-top:2px">${vEsc(l.condutor||'')}${l.solicitado_em?(' · pedido em '+fmtData(l.solicitado_em)):''}</div>${l.data_agendada?`<div class="sub">Agendada: ${fmtData(l.data_agendada)}${hora(l)}${l.local_agendado?(' — '+vEsc(l.local_agendado)):''}${l.agendado_por?(' · por '+vEsc(l.agendado_por)):''}</div>`:''}${l.status==='realizada'?`<div class="sub">Concluída: ${fmtData(l.realizado_em||l.data)}${l.valor!=null?(' · R$ '+Number(l.valor).toLocaleString('pt-BR',{minimumFractionDigits:2})):''}${l.foto?` · <a href="${vEsc(fotoURL(l.foto))}" target="_blank" rel="noopener">foto</a>`:''}</div>`:''}</div>`;
+  const ag=L.filter(l=>l.status==='agendada'), hi=L.filter(l=>l.status!=='agendada');
+  box.innerHTML='<div class="sec" style="margin-top:16px">Agendadas — aguardando levar ('+ag.length+')</div>'+(ag.map(card).join('')||'<p class="sub">Nenhuma.</p>')
+    +'<div class="sec" style="margin-top:16px">Histórico</div>'+(hi.map(card).join('')||'<p class="sub">Nenhuma lavagem concluída ainda.</p>');
 }
 function frotasRenderLavagemAgendar(){
   const h=`<button class="bk" id="frVoltar" style="margin:0 0 6px">‹ Lavagens a agendar</button>
