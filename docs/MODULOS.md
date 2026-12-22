@@ -6213,6 +6213,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Mapa da tela de ramais (v576):** além da rede nova (azul) e dos trechos antigos substituídos (vermelho tracejado), mostra em lilás fosco as **demais redes existentes do cadastro técnico até 80 m** (`app_proj_ramal_ligacoes.existente`, com trecho, Ø, material e distância à rede nova no tooltip), para julgar a relação — ex.: rede da outra calçada logo fora dos 5 m.
 
+### Fase 8 — lista automática na carga diária e ficha em 3 fases (`docs/migracao_proj_ramais_8.sql`, app v660)
+
+- **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
+- Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
+- **Ficha em 3 fases:** 1 Cadastro do imóvel; 2 Execução (as 5 etapas com as fotos, ensaio e observação; só com o cadastro completo); 3 As built e OS SIGOS (só depois do **reaterro**, ou se já houver valor lançado: `rmPos`). O filtro "Sem OS SIGOS" virou "Executados sem OS SIGOS".
+- **Evidências:** o painel de Projetos › Ramais mostra as fotos das etapas, o ensaio e o as built (só leitura). No campo, as etapas aparecem **travadas** antes do cadastro completo. A etapa "Pavimento" passou a se chamar **Recomposição**.
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
