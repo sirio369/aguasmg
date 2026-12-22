@@ -6213,6 +6213,15 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Mapa da tela de ramais (v576):** além da rede nova (azul) e dos trechos antigos substituídos (vermelho tracejado), mostra em lilás fosco as **demais redes existentes do cadastro técnico até 80 m** (`app_proj_ramal_ligacoes.existente`, com trecho, Ø, material e distância à rede nova no tooltip), para julgar a relação — ex.: rede da outra calçada logo fora dos 5 m.
 
+### Fase 8 — lista automática na carga diária e ficha em 3 fases (`docs/migracao_proj_ramais_8.sql`, app v660)
+
+- **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
+- Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
+- **Duas visões (pedido de 22/12/2026), mesma base (`app_proj_ramais_exec`):**
+  - **Campo** (`ramal_exec`, `rx*`): alternador **Lista | Mapa**, sem cartões; lista de 60 em 60, do mais perto para o mais longe. Tocar no imóvel abre só aquele ramal (`rm.exec`), com o trabalho do encanador: 1 Cadastro do imóvel → 2 Execução (5 etapas com foto; libera com o cadastro completo) → 3 As built (depois do reaterro, `rmPos`). **Sem OS SIGOS e sem histórico.** Situações em `RX_SIT`; concluído = 5 etapas + as built.
+  - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
+- A etapa "Pavimento" passou a se chamar **Recomposição**. No campo, as etapas aparecem **travadas** antes do cadastro completo.
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
