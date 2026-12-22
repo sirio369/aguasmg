@@ -6433,3 +6433,4 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
+- 2026-12-22 (sw v659): **Frota › Lavagem**: a equipe de frotas vê, em "Lavagens", o que há a agendar, as agendadas aguardando levar e o histórico; é avisada quando a pessoa confirma que levou; lembretes em dias úteis às 08h (quem agendou, da véspera até confirmar; frotas, enquanto houver pedido sem data). SQL pendente: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge).
