@@ -6222,6 +6222,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
 - A etapa "Pavimento" passou a se chamar **Recomposição**. No campo, as etapas aparecem **travadas** antes do cadastro completo.
 
+- **Cuidado (22/12/2026, `docs/migracao_proj_pipeline_resumo_rapido.sql`):** `app_proj_pipeline_resumo` levava ~7 s porque o `proj_calc` era recalculado a cada uso da coluna; com `as materialized` leva ~0,9 s. Função STABLE cara usada em várias colunas = sempre CTE `as materialized`. Se ela estoura os 8 s, `iv.pipe` fica nulo e o app mostra "Execução fechada".
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
