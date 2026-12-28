@@ -6090,7 +6090,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
-- **Entradas:** módulo Almoxarifado › 📊 Indicadores, e tela BI. **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+- **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v685; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
 - **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
@@ -6512,3 +6512,16 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Inconsistências:** o botão da tela abre `index.html?ir=rh_val` (Validação gestor), que mantém o acesso próprio.
 - **Página:** `redes()` no lugar de recarregar a cada filtro; `BIS.x.busca()` diz se o filtro exige dado novo; `barras(…,{em})` aceita texto por barra; cada barra pode ter a sua chave de filtro (`k`).
 - **Cuidados:** mudou `HC_PAG`, `hch*`, `hcp*` ou `rhan*` no `index.html`? Mude também em `bi.html` enquanto as duas telas existirem. Mudou uma das quatro RPCs? Rode a migração de novo.
+
+## 44. Módulo BI — Estoque e Almoxarifado (2026-12-28, sw v685) · `docs/migracao_bi_modulo_almox.sql`
+
+5ª etapa. Junta num BI só o **BI Almoxarifado** (§28) e a área **Estoque** da Gestão de Suprimentos. 9 subtelas: Visão Geral, Consumo, EPI, Equipamentos e Ferramentas, Pendências, Estoque, Concentração e Obras, Itens em estoque e Qualidade do estoque. As regras de cálculo são as das telas atuais.
+
+- **Dados:** `app_bi_almox(p_tela, p_pecas[])`. Cada subtela do almoxarifado recebe só as listas que mostra; a Visão Geral vem **sem nome nem cargo**. As 4 de estoque recebem a peça `est` (itens, posições e cargas). Usa `"9 - suprimentos".almox_bi_dados()` e `estoque_bi_dados()`, cópias de `app_almox_bi` e `app_sup_bi_estoque` sem a checagem antiga, geradas pela migração.
+- **Seed do acesso:** as 5 primeiras → `almox_bi_pode`; as 3 últimas → `sup_bi_pode`; **Estoque** → os dois grupos, porque ela existe hoje nas duas telas antigas.
+- **O que é novo:** valor e itens em estoque ao longo do tempo (última posição conhecida de cada obra em cada data), tabela por área na Visão Geral, vencimento de EPI e de preventiva no gráfico, itens abaixo do estoque mínimo.
+- **Diferenças para as telas antigas, de propósito:** a lista de saldo por item fica só em Itens em estoque; a árvore consórcio › grupo › família virou tabela com filtro por clique (o subtotal aparece nos indicadores).
+- **Cuidados:**
+  - Em posse, em aberto e situação de equipamento são sempre a foto de hoje: o app não guarda a situação de datas passadas. Os gráficos dessas telas mostram **de quando** são os itens de hoje.
+  - Mudou `ALM_PAG`, `SPE_PAG` ou uma das duas RPCs? Mude também em `bi.html` e rode a migração de novo.
+  - `al.de[subtela]` guarda as listas de cada subtela em separado. Não junte: a Visão Geral vem sem nomes.
