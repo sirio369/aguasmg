@@ -3072,6 +3072,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
+  - **Filtros encavalados (2026-12-28, sw v664):** a grade `.pjf6` (Intervenções e Engenharia · Configuração) tem 5 colunas no
+    computador (2 linhas) e 2 no celular; Mapa/Lista ocupa 2 colunas. O encavalamento vinha do `pavCss()`: ele injetava `.msdd-btn` com
+    `min-width:180px` para o app inteiro depois de abrir uma tela de pavimento ou o Relatório diário. As regras `.msdd` dele agora
+    valem só em `#pavprog`. **Cuidado:** CSS injetado por tela deve ser sempre escopado pelo id da tela.
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
