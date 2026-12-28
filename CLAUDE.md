@@ -112,7 +112,7 @@ pwa/
   `app_me` (objeto `ME`: `is_admin`, `is_almoxarife`, `pode_aprovar`, `funcao`, `equipes`). `funcao='qsms'` é
   legado e não libera nada; o acesso à gestão QSMS é `ME.qsms` (admin, `perfil.qsms_acesso` ou cargo de QSMS).
 - **Aprovação/notificação é única pro app inteiro** (não crie hierarquia paralela por módulo):
-  `perfil.aprovador_uuid`/`aprovador2_uuid` (config. no ⚙️ Usuários — na home ou em Suprimentos) + `sup_aprovadores_de(uid)`
+  `perfil.aprovador_uuid`/`aprovador2_uuid` (config. em Administração › Colaboradores) + `sup_aprovadores_de(uid)`
   + `sup_notificar(...)` disparado por **trigger** na tabela de negócio (nunca inline na RPC). Ver
   docs/MODULOS.md §0.9 e §6.4 (segundo módulo a reaproveitar isso, depois de Suprimentos).
 - **Storage:** `fotos-campo` é **público** (só foto operacional); foto/documento com **dado pessoal** (`cnh/`, `pessoas/`,
@@ -675,10 +675,10 @@ tabela `sup_acesso_area` + RPCs `app_sup_area_listar`/`_set` + `ME.sup_areas`; f
 /`supAreaGate`. `sup_e_almox` virou aditivo (admin/almoxarife OU qualquer área concedida). Detalhe em
 `docs/MODULOS.md §5`.
 
-- **Configurações (admin)** — `supAbrirConfig(from)`, roda dentro de `<main id="suprimentos">`. Duas
-  portas: ⚙️ **na home** (`#homeCfg`, `homeGate()` → `ME.is_admin`) abre **👤 Usuários** (acesso, cargo,
-  aprovadores, consórcio) com **filtros** no topo (acesso / cargo / consórcio / 1º aprovador); ⚙️ **dentro
-  de EPI / Uniforme** (`#supCfg`) abre **🦺 Cargos e cesta de EPI**. Detalhe em `docs/MODULOS.md §5.6`.
+- **Cargos e cesta de EPI (admin)** — `supAbrirConfig()`, aberta pela ⚙️ **dentro de EPI / Uniforme** (`#supCfg`), roda dentro
+  de `<main id="suprimentos">`. A ⚙️ da home e a antiga tela "Usuários" saíram em 2026-12-27 (sw v667): acesso, cargo,
+  aprovadores e consórcio são editados só em **Administração › Colaboradores** (filtros por situação, consórcio, modalidade,
+  acesso, cargo e 1º aprovador, com "Sem …" para achar o campo em branco). Detalhe em `docs/MODULOS.md §5.6`.
 
 - **Insumos** — fluxo: solicitar → aprovar → **segregar** (almoxarife, existe/parcial/falta, gera
   código) → **retirar** (código). Tabelas `sup_solicitacao`/`_item`, `sup_material` (catálogo),
