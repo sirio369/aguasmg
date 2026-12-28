@@ -66,13 +66,17 @@ begin
                coalesce(sum(valor) filter (where data >= v_ini + interval '2 months'), 0) b
           from "20 - financeiro".orcamento('orcamento')
          where data >= v_ini + interval '1 month' and data < v_ini + interval '3 months' group by 1, 2) o left join pl on pl.n4 = o.n4), '[]'::jsonb),
-    -- saldo do banco (conta + aplicação, sem contas de passagem), data do extrato e o que já entrou no mês anterior, fora resgates
-    'saldo', coalesce((select jsonb_agg(jsonb_build_array(x.e, x.saldo, x.ate, x.rec) order by x.e) from (
+    -- saldo do banco (conta + aplicação, sem contas de passagem), data do extrato, aportes que entraram no mês anterior e data da última entrada
+    'saldo', coalesce((select jsonb_agg(jsonb_build_array(x.e, x.saldo, x.ate, x.rec, x.ent) order by x.e) from (
         select left(l.d ->> 'Empresa', 2)::int e, sum(coalesce((l.d ->> 'Entradas')::numeric, 0) - coalesce((l.d ->> 'Saidas')::numeric, 0)) saldo, max((l.d ->> 'Data')::date) ate,
                coalesce(sum((l.d ->> 'Entradas')::numeric) filter (where (l.d ->> 'Data')::date >= v_ini - interval '1 month' and (l.d ->> 'Data')::date < v_ini
-                 and l.d ->> 'Conta' !~* 'aplic' and coalesce(l.d ->> 'Historico', '') !~* 'aplica|resgat'), 0) rec
+                 and l.d ->> 'Conta' !~* 'aplic' and l.d ->> 'Historico' ~ '(05406235|21704420)'), 0) rec,   -- CNPJ das consorciadas
+               max((l.d ->> 'Data')::date) filter (where (l.d ->> 'Entradas')::numeric > 0 and (l.d ->> 'Data')::date >= v_ini - interval '1 month') ent
           from "20 - financeiro".linhas('extrato') l
          where left(l.d ->> 'Empresa', 2) in ('11', '12') and l.d ->> 'Conta' !~* '^(rea |transitoria|c-transito|mutuo|muuo)' group by 1) x), '[]'::jsonb),
+    -- folha lançada (paga ou não), para avisar que a projeção de mão de obra pode repetir
+    'fol', coalesce((select jsonb_agg(distinct jsonb_build_array(p.cod_empresa, p.data_status)) from "20 - financeiro".parcelas() p
+        where p.documento = 'FOL' and p.cod_empresa in (11, 12) and p.data_status between v_ini - interval '1 month' and v_fim), '[]'::jsonb),
     'contas_mo', coalesce((select jsonb_agg(jsonb_build_array(n4, n3j, n4j) order by n4) from pl where mo), '[]'::jsonb)) into r;
   return r;
 end $$;
