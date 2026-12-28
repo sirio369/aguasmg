@@ -5366,7 +5366,7 @@ function rmtRender(){ const b=$('#rmtTb'); if(!b||!rmtL) return; const F=rmtF, V
         ${osC(r,'os_sigos','substituição')}${osC(r,'os_recomp','recomposição')}
         <td>${rmCad(r)?'Completo':`<small>Falta ${pjEsc(r.cad_falta)}</small>`}</td>
         ${RM_ET.map(([k,n])=>{ const x=r.etapas[k], f=x&&(x.fotos||[]); return `<td class="c">${x?`${f[0]?`<a href="${SBASE+pjEsc(f[0])}" target="_blank" rel="noopener" title="Abrir a foto: ${n}">${pjDDMM(x.em)}</a>`:pjDDMM(x.em)}<small>${f.length} foto${f.length===1?'':'s'}</small>`:'—'}</td>`; }).join('')}
-        <td class="c">${rmAsb(r)?'Sim':'—'}</td></tr>`; }).join('')}</tbody></table></div>${V.length>F.n?'<button type="button" class="btn ghost" id="rmtMais" style="margin:10px 0 0">Mostrar mais 100</button>':''}`:'<p class="sub">Nenhum ramal nesse filtro.</p>'}`;
+        <td class="c">${rmAsb(r)?'Completo':(rmAsN(r)?rmAsN(r)+' de 4':'—')}</td></tr>`; }).join('')}</tbody></table></div>${V.length>F.n?'<button type="button" class="btn ghost" id="rmtMais" style="margin:10px 0 0">Mostrar mais 100</button>':''}`:'<p class="sub">Nenhum ramal nesse filtro.</p>'}`;
   $('#rmtX').onclick=()=>rmtXlsx(V); const m=$('#rmtMais'); if(m) m.onclick=()=>{ const w=$('.rmtw'), y=w.scrollTop; F.n+=100; rmtRender(); $('.rmtw').scrollTop=y; };
   b.querySelectorAll('[data-rmtab]').forEach(x=>x.onclick=()=>{ const it=rmtL.find(z=>z.r.id===+x.dataset.rmtab); F.y=$('.rmtw').scrollTop; pjRmOpen(it.iv.id,'lista',it.r.id); });
   b.querySelectorAll('[data-rmtos]').forEach(i=>i.onchange=()=>rmtOsSalva(i)); }
@@ -5400,8 +5400,9 @@ const rmPode=()=>!!(rm&&pjAberta(rm.iv,4)&&pjPodeObras());
 const rmN=r=>RM_ET.filter(([k])=>r.etapas[k]).length;
 const rmEnsDef=r=>!!(r.etapas.reaterro&&!r.etapas.recomposicao&&!r.ensaio);
 // fase 8: campo (rm.exec) = só o trabalho do encanador, sem OS; gestão (Projetos › Ramais) = dados do campo + OS SIGOS
-const rmAsb=r=>['a1','a2','a3','p1'].some(k=>(r[k]||'').trim());
-const rmPos=r=>!!(r.etapas.reaterro||r.etapas.recomposicao||rmAsb(r));
+// as built: as 4 medidas são obrigatórias para concluir; abre junto com a execução (cadastro completo ou etapa já registrada)
+const RM_AS=['a1','a2','a3','p1'], rmAsN=r=>RM_AS.filter(k=>(r[k]||'').trim()).length, rmAsb=r=>rmAsN(r)===4;
+const rmLib=r=>rmCad(r)||rmN(r)>0;
 const rmOsTxt=r=>[rm&&rm.exec?'':(r.os_sigos?'OS '+r.os_sigos:'Sem OS SIGOS'),r.matricula?'matr. '+r.matricula:'',r.num_imovel?'nº '+r.num_imovel:''].filter(Boolean).join(' · ');
 // resumo a partir da lista aberta (a faixa da intervenção e a lista de redes usam o mesmo objeto)
 function pjRmResumo(){ const L=rm.lista.filter(rmAtivo), n=L.map(rmN), e={}; RM_ET.forEach(([k])=>e[k]=L.filter(r=>r.etapas[k]).length);
@@ -5480,7 +5481,7 @@ const rmProx=r=>{ const p=(RM_ET.find(([k])=>!r.etapas[k])||[])[0]; return p==='
 const rmEnsSt=r=>!r.etapas.reaterro||r.etapas.recomposicao||rmEnsOk(r)?'':(!r.ensaio?'Ensaio a definir':r.ensaio.status==='reprovado'?'Reprovado no ensaio':'Aguardando ensaio');
 // CAMPO (v662; v666 = uso no sol): 1 Cadastro › 2 Execução › 3 As built, de cima para baixo.
 // O passo concluído vira resumo (Editar / Ver etapas: rm.abre). Foto que falta = botão da largura da tela (rxFt); feita = miniatura.
-// O as built é livre: pode ser preenchido a qualquer momento, sem depender do cadastro nem do reaterro (o banco nunca travou).
+// O as built abre junto com a execução (rmLib), sem depender do reaterro; o ramal só conclui com as 4 medidas (rmAsb).
 const RX_CAM='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="4"/></svg>';
 const rxFin=(at,al)=>`<input class="rmin" type="file" accept="image/*" capture="environment" ${at} aria-label="${al}">`;
 const rxFt=(t,at,bz,al)=>`<label class="rxf ft ${bz?'busy':''}"><span class="q">${RX_CAM}</span><span class="t"><b>${bz?'Salvando…':t}</b></span>${rxFin(at,al)}</label>`;
@@ -5498,7 +5499,7 @@ function rxFicha(r){ const pode=rmPode(), ed=pjPodeObras()&&rmAtivo(r), cad=rmCa
       +`<div class="rmg">${perg?'':c('hidrometro','Nº do HD',{w:1,at:`autocapitalize="characters" spellcheck="false"${hd?'':' class="fal"'}`})+(hdDif?`<div style="grid-column:1/-1;margin-top:-10px">${hdDif}</div>`:'')}${c('num_imovel','Nº do imóvel',{w:1})}</div>`
     :`<div class="rxr">${RM_CF.map(([k])=>r['foto_'+k]?rmFoto(r['foto_'+k]):'').join('')}<span>HD ${pjEsc(r.hidrometro||'—')}${r.num_imovel?' · nº '+pjEsc(r.num_imovel):''}</span></div>${hdDif}`,cad&&ed?alt('cad','Editar','Fechar'):'');
   // 2 · execução: as etapas na ordem; só a próxima é botão
-  let p2; const lib=cad||n>0, tudo=n===RM_ET.length;
+  let p2; const lib=rmLib(r), tudo=n===RM_ET.length;
   if(!lib) p2=passo(2,'Execução','tr','Libera com o cadastro completo');
   else { const prox=rmProx(r), ult=(RM_ET.filter(([k])=>r.etapas[k]).pop()||[])[0];
     pjExecOk=pode; const ens=pjReatBox({rot:'r'+r.id,rea:{p:r.etapas.reaterro?100:0},rec:{p:r.etapas.recomposicao?100:0},req:r.ensaio});
@@ -5510,8 +5511,8 @@ function rxFicha(r){ const pode=rmPode(), ed=pjPodeObras()&&rmAtivo(r), cad=rmCa
     p2=passo(2,'Execução',tudo?'ok':'on',tudo?'':n+' de '+RM_ET.length+' etapas',tudo&&!ab.has('exe')?`<div class="rxr">${RM_ET.map(([k])=>((r.etapas[k].fotos||[])[0]?rmFoto(r.etapas[k].fotos[0]):'')).join('')}</div>`:`${lin}
       ${pode&&cad&&prox?`<details class="pjmais"><summary>Registrar ${RM_N[prox].toLowerCase()} com outra data ou foto da galeria</summary><div class="rmg" style="margin-top:8px"><input type="hidden" data-rmx="et" value="${prox}"><label class="w">Quando foi feito<input type="datetime-local" data-rmx="dt" step="300"></label><label class="w">Fotos (até 5)<input type="file" accept="image/*" multiple data-rmx="ft"></label><label class="w">Observação<textarea rows="2" maxlength="300" data-rmx="ob"></textarea></label></div><p class="pjlerr" role="alert"></p><button class="btn" data-rmxsv style="margin:0">Salvar etapa</button></details>`:''}
       <div class="rmg">${c('obs','Observação do ramal',{ta:1,w:1})}</div>`,tudo?alt('exe','Ver etapas','Fechar'):''); }
-  // 3 · as built (livre); só ganha destaque de "passo da vez" quando as etapas acabam
-  const nA=['a1','a2','a3','p1'].filter(k=>(r[k]||'').trim()).length, p3=passo(3,'As built',nA===4?'ok':(tudo?'on':''),nA&&nA<4?nA+' de 4 medidas':'',`<div class="rmg">${c('a1','A1')+c('a2','A2')+c('a3','A3')+c('p1','P1')}</div>`);
+  // 3 · as built: junto com a execução
+  const p3=!lib?passo(3,'As built','tr','Libera com o cadastro completo'):passo(3,'As built',rmAsb(r)?'ok':'on',rmAsb(r)?'':`<span data-rxas>${rmAsN(r)} de 4 medidas</span>`,`<div class="rmg">${c('a1','A1')+c('a2','A2')+c('a3','A3')+c('p1','P1')}</div>`);
   const nome=r.cli&&r.cli.nome;
   return `<div class="rmc" data-rmc="${r.id}"><div class="rmh"><b>Ramal ${r.num}</b><span class="os">${pjEsc(rmOsTxt(r))}</span><span class="pjhint" style="margin:0" data-rmst>${rxSt(r)}</span></div>
     <div data-rmf="${r.id}">${nome||loc?`<div class="rxid">${nome?`<b>${pjEsc(nome)}</b>`:''}${loc?`<a class="btn ghost" href="${pjNavUrl(loc)}" target="_blank" rel="noopener">Navegar</a>`:''}</div>`:''}
@@ -5535,8 +5536,8 @@ function pjRmFicha(r){ const edOs=pjPodeObras()&&rmAtivo(r);
     ${cad||fe.length?`<h4>2 · Execução da substituição · ${fe.length} de ${RM_ET.length} etapas</h4>${RM_ET.map(([k,nm])=>{ const e=r.etapas[k]; if(!e) return `<div class="rmet"><div class="t"><b>${nm}</b><small>Sem foto registrada</small></div></div>`; return `<div class="rmet"><div class="t"><b>${nm}</b><small>${rmDH(e.em)} · ${pjEsc(e.por||'—')}${e.ret?' · lançado em '+rmDH(e.reg):''}</small>${e.obs?`<div style="font-size:12.5px">“${pjEsc(e.obs)}”</div>`:''}<div class="rmph">${(e.fotos||[]).map(rmFoto).join('')}</div></div></div>`; }).join('')}
     ${ens?`<h4>Ensaio de compactação</h4>${ens}`:''}
     <div class="rmg" style="margin-top:8px">${c('obs','Observação',{w:1})}</div>`:''}
-    ${rmPos(r)?`<h4>3 · As built</h4>
-    <div class="rmg">${c('a1','A1')+c('a2','A2')+c('a3','A3')+c('p1','P1')}</div>`:(cad?'<p class="pjhint" style="margin:8px 0 0">O as built aparece depois do reaterro.</p>':'')}
+    ${rmLib(r)||rmAsN(r)?`<h4>3 · As built${rmAsb(r)?'':' · '+rmAsN(r)+' de 4 medidas'}</h4>
+    <div class="rmg">${c('a1','A1')+c('a2','A2')+c('a3','A3')+c('p1','P1')}</div>`:''}
     <h4>Ordens de serviço SIGOS</h4>
     <div class="rmg">${c('os_sigos','OS da substituição',{os:1,w:1})}${c('os_recomp','OS da recomposição',{os:1,w:1})}</div>
     <p class="pjhint" style="margin:6px 0 0">${rmFim(r)?'<b style="color:var(--ok)">✓ Finalizado</b>: as duas OS constam executadas no SIGOS.':'Fica <b>finalizado</b> quando as duas OS constarem executadas no SIGOS.'}</p>
@@ -5654,11 +5655,13 @@ function pjRmWire(b){ const me=rm, acha=id=>me.lista.find(x=>x.id===+id);
       if(k==='os_sigos'&&v){ const ou=me.lista.find(x=>x!==r&&(x.os_sigos||'').trim()===v); if(ou&&!confirm('A OS '+v+' já está no Ramal '+ou.num+'. Usar também no Ramal '+r.num+'?')){ i.value=r[k]||''; return; } }
       const antes=r[k]; r[k]=v||null; if(sv) sv.textContent='Salvando…';   // já vale na tela (outro cartão/etapa pode redesenhar a ficha enquanto salva)
       const cad0=rmCad(r);
+      const as0=rmAsN({...r,[k]:antes})===4;
       try{ const {error}=await sb.rpc('app_proj_ramal_dados',{p_id:r.id,p_dados:{[k]:v}}); if(error) throw error; if(sv) sv.textContent='Salvo.'; else toast('Salvo');
         const se=f.querySelector('[data-rmsel="'+k+'"]'); if(se) se.innerHTML=sgxS(r[k]);
         if((k==='os_sigos'||k==='os_recomp')&&r.sg){ const sk=k==='os_sigos'?'os':'rec'; r.sg[sk]=null;
           if(v) try{ const {data}=await sb.rpc('app_sigos_os_status',{p_os:[v]}); const o=data&&data.os&&data.os[v]; if(o&&r[k]===v) r.sg[sk]={sit:o.sit,st:o.st,ex:o.ex}; }catch(_){} }
         rmCadCalc(r); if(rm===me&&rmCad(r)!==cad0){ toast(rmCad(r)?'Ramal '+r.num+': cadastro completo — execução liberada':'Ramal '+r.num+': cadastro do imóvel incompleto'); pjRmCardAtual(r.id); return; }
+        if(rm===me&&me.exec&&RM_AS.includes(k)){ if(rmAsb(r)!==as0){ pjRmCardAtual(r.id); return; } const x=f.querySelector('[data-rxas]'); if(x) x.textContent=rmAsN(r)+' de 4 medidas'; }
         if(rm===me&&me.exec&&k==='hidrometro'){ pjRmCardAtual(r.id); return; } }
       catch(e){ if(r[k]===(v||null)) r[k]=antes; if(sv) sv.textContent='Não salvou este campo: '+(e.message||e); toast('Não salvou: '+(e.message||e)); }
       const os=document.querySelector('#rmLista [data-rmc="'+r.id+'"] .rmh .os'); if(os){ os.textContent=rmOsTxt(r); const st=os.parentNode.querySelector('[data-rmst]'); if(st) st.textContent=rm&&rm.exec?rxSt(r):rmSt(r); } if(rm===me) pjRmTopo(); });
