@@ -6489,3 +6489,15 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - As funções `prd*` de cálculo foram copiadas do `index.html`: enquanto as duas telas existirem, mudou uma, mude a outra.
   - Mudou `app_prod_bi` ou `app_prod_perf`? Rode `migracao_bi_modulo_prod.sql` de novo para refazer as cópias.
   - O.S. executada sem data entra no acumulado, mas não em nenhum período do gráfico.
+
+## 43. Módulo BI — Gestão de Pessoas com a Análise do ponto (2026-12-28, sw v670) · `docs/migracao_bi_modulo_pes.sql`
+
+4ª etapa. Entram em `bi.html` 7 subtelas: Visão Geral, Pessoas, Rotatividade, Ponto, **Horas e CLT**, **Inconsistências do ponto** e Qualidade dos Dados. As duas em negrito são as abas da Análise do ponto do RH (§22). As regras de cálculo são as das telas atuais, sem mudança.
+
+- **Dados:** `app_bi_pes(p_tela, p_pecas[], p_ini, p_fim, p_cons, p_area, p_func)`. Peças: `base` (cadastro × orçamento **sem nomes**, Visão Geral), `nome` (com nomes), `horas` (ponto por mês), `lim` (primeiro e último dia de ponto), `dias` (ponto dia a dia) e `trat` (andamento das inconsistências). Cada subtela só recebe as peças dela. Usa cópias de `app_pes_bi`, `app_pes_horas`, `app_rh_ponto_dias` e `app_rh_analise` sem a checagem antiga, geradas pela migração no schema `18 - rh`.
+- **Seed do acesso:** Horas e CLT e Inconsistências → quem tem a tela Análise do ponto (`rh_tela(uid,'analise')`); as outras 5 → quem já abre o BI de Pessoas (`dev_acesso` **e** `pes_bi_pode`).
+- **Ponto:** o filtro **Visão** troca entre Adesão e faltas e Horas e jornada (as duas páginas da tela antiga).
+- **Horas e CLT:** o ponto é buscado mês a mês; o servidor já olha 13 dias para trás, então o DSR e as sequências não quebram na virada do mês.
+- **Inconsistências:** o botão da tela abre `index.html?ir=rh_val` (Validação gestor), que mantém o acesso próprio.
+- **Página:** `redes()` no lugar de recarregar a cada filtro; `BIS.x.busca()` diz se o filtro exige dado novo; `barras(…,{em})` aceita texto por barra; cada barra pode ter a sua chave de filtro (`k`).
+- **Cuidados:** mudou `HC_PAG`, `hch*`, `hcp*` ou `rhan*` no `index.html`? Mude também em `bi.html` enquanto as duas telas existirem. Mudou uma das quatro RPCs? Rode a migração de novo.
