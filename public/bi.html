@@ -586,7 +586,10 @@ function apAbre(d){ ap.hoje=d.hoje; ap.lista=d.lista||[]; ap.ok=true; ap.sujo=fa
 // ----- a conta -----
 function apCalc(cfg,d){
   const ini=cfg.mes, fim=fimMes(ini), F=new Set(cfg.feriados.map(f=>f[0]).filter(Boolean)), de=cfg.jan.map((_,i)=>i?mais(cfg.jan[i-1],1):ini), A=cfg.ap, ordem=cfg.jan.every((j,i)=>j>=de[i])&&cfg.jan[5]===fim&&A[0]<A[1]&&A[1]<A[2];
-  const ult=apAnt(mais(ini,-1),F), bco=new Map((d.saldo||[]).map(x=>[x[0],{v:+x[1],ate:x[2],rec:+x[3],ent:x[4]||''}])), ate=[...bco.values()].map(x=>x.ate).sort()[0]||'';
+  const ult=apAnt(mais(ini,-1),F), bco=new Map((d.saldo||[]).map(x=>[x[0],{v:+x[1],ate:x[2],rec:+x[3],ent:x[4]||''}]));
+  // cfg.banco = saldo digitado (extrato do banco, quando o do SIENGE está incompleto): v saldo, d data; rec e ent = aportes que entraram e última entrada
+  AP_ES.forEach(e=>{ const m=(cfg.banco||{})[e]; if(m) bco.set(e,{...(bco.get(e)||{rec:0,ent:''}),v:+m.v,ate:m.d,man:1,...(m.rec!=null?{rec:+m.rec,ent:m.ent||''}:{})}); });
+  const ate=[...bco.values()].map(x=>x.ate).sort()[0]||'';
   // aporte anterior: até 3 dias antes da última entrada do extrato vale só o que entrou; depois disso ainda é esperado (ant, em R)
   // vence antes do mês e ainda não venceu: sai do saldo inicial. Vencida: paga na data das Premissas
   const auto=(v,st)=>{ if(v<ini&&st!=='Vencida'){ const u=apProx(v,F); return u>ult?ult:u; } if(v<cfg.venc) return cfg.venc; const u=apProx(v,F); return u>fim?apAnt(fim,F):u; }, jan=p=>p<ini?-2:cfg.jan.findIndex((j,i)=>p>=de[i]&&p<=j);
@@ -605,10 +608,10 @@ function apCalc(cfg,d){
     const nec=z(); if(ordem){ nec[A[0]-1]=ate(A[1]); nec[A[1]-1]=ate(A[2])-ate(A[1]); nec[A[2]-1]=tot-ate(A[2]); }
     const sol=nec.map((v,i)=>cfg.sol[e][i]??v), sal=[]; desp.forEach((v,i)=>sal.push((i?sal[i-1]:so)-v+sol[i]));
     const od=[0,1].map(i=>soma(contas,c=>c.o[i])), res=od.map(v=>v*cfg.reserva), on=[], os=[]; let s=sal[5]; od.forEach((v,i)=>{ on.push(Math.max(0,v+res[i]-s)); s=s-v+on[i]; os.push(s); });
-    R[e]={contas,desp,tit,prev,nec,sol,sal,saldo:so,sp,falta,rec:b.rec,bco:b.v,bcoAte:b.ate,rc,dzP,dzM,T,nT:soma(nec,v=>v),sT:soma(sol,v=>v),od,on,os,res,fora:soma(M.filter(x=>x.w===-1),x=>x.va)}; });
+    R[e]={contas,desp,tit,prev,nec,sol,sal,saldo:so,sp,falta,rec:b.rec,bco:b.v,bcoAte:b.ate,bcoMan:!!b.man,rc,dzP,dzM,T,nT:soma(nec,v=>v),sT:soma(sol,v=>v),od,on,os,res,fora:soma(M.filter(x=>x.w===-1),x=>x.va)}; });
   const div=AP_ES.map(e=>{ const v=A.map(i=>R[e].sol[i-1]); return {e,v,b:v.map(x=>x*cfg.part[e])}; });
   const naoUtil=A.map((i,n)=>[n+1,cfg.jan[i-1]]).filter(x=>x[1]&&!apUtil(x[1],F)), janU=apJanUtil(cfg.jan,A,F);
-  return {L,R,div,de,naoUtil,janU,resolve:naoUtil.length>0&&A.every(i=>apUtil(janU[i-1],F)),ordem,ini,fim,min:cfg.data<ini?cfg.data:ini,ate,sd:ate>=ini?mais(ate,1):ini,folha:AP_ES.filter(e=>L.some(x=>x.mo&&x.e===e&&x.s==='S'&&(d.fol||[]).some(f=>f[0]===e&&f[1]>=mais(x.venc,-5)&&f[1]<=mais(x.venc,5)))),semItem:L.filter(x=>!x.n4&&x.s==='N')}; }
+  return {L,R,div,de,naoUtil,janU,resolve:naoUtil.length>0&&A.every(i=>apUtil(janU[i-1],F)),ordem,ini,fim,min:cfg.data<ini?cfg.data:ini,ate,sd:ate>=ini?mais(ate,1):ini,folha:AP_ES.filter(e=>L.some(x=>x.mo&&x.e===e&&x.s==='S'&&(d.fol||[]).some(f=>f[0]===e&&f[1]>=mais(x.venc,-5)&&f[1]<=mais(x.venc,5)))),semItem:L.filter(x=>!x.n4&&x.s==='N'&&(cfg.lin[x.k]||{}).s!=='N')}; }
 const apC=()=>apCalc(ap.cfg,ap.dados.get(ap.cfg.mes));
 // ----- tela -----
 const apN=v=>Math.abs(v)<.005?'–':(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace('-','−'), apTd=(v,c='')=>`<td class="n ${c}${v<-.004?' neg':''}">${apN(v)}</td>`;
@@ -628,7 +631,7 @@ function apRes(c,e){ const r=c.R[e], P=desl(c.ini,1), Q=desl(c.ini,2), cab=[...a
     +ln('Solicitação de Aporte',r.sol.map((v,i)=>`<td class="n">${apIn('sol.'+e+'.'+i,v,`aria-label="Solicitação de aporte em ${dia(ap.cfg.jan[i])}"${ap.cfg.sol[e][i]!=null?' data-man title="Digitado. Apague para voltar ao calculado."':' title="Calculado. Digite para mudar."'}`)}</td>`).join(''),apTd(r.sT),w(r.on),'z1')
     +ln('Saldo',w(r.sal),apTd(r.sal[5]),w(r.os),'z1')+(ap.cfg.reserva?ln('Reserva sobre despesas',w([0,0,0,0,0,0]),'<td></td>',w(r.res)):'');
   const li=(n,x,cl='')=>`<tr class="${cl}"><td>${n}</td><td class="n">${x}</td></tr>`, vesp=dia(mais(c.sd,-1)), man=(v,t)=>v!=null?' data-man title="Digitado. Apague para voltar ao calculado."':` title="${t}"`;
-  const sld=li('Saldo no banco'+(r.bcoAte?' em '+dia(r.bcoAte)+' (extrato)':''),apN(r.bco))+(r.rec?li('Aportes que entraram em '+apMA(desl(c.ini,-1))+' (já no saldo)',apN(r.rec),'rec'):'')+li('(+) Aportes ainda fora do extrato',apIn('receb.'+e,r.rc,'aria-label="Aportes fora do extrato"'+man((ap.cfg.receb||{})[e],'Aportes anteriores ainda não alcançados pelo extrato. Digite para mudar.')))+li('(−) Contas a pagar até '+vesp,apN(-r.dzP))+li('(−) Mão de obra até '+vesp,apN(-r.dzM))+li('Saldo previsto em '+dia(c.sd),apIn('saldo.'+e,r.saldo,'aria-label="Saldo previsto"'+man(ap.cfg.saldo[e],'Calculado. Digite para mudar.')),'z1');
+  const sld=li('Saldo no banco'+(r.bcoAte?' em '+dia(r.bcoAte)+(r.bcoMan?' (digitado)':' (extrato)'):''),apIn('banco.'+e,r.bco,'aria-label="Saldo no banco"'+man(r.bcoMan||null,'Do extrato do SIENGE. Digite para usar o saldo do banco de hoje.')))+(r.rec?li('Aportes que entraram em '+apMA(desl(c.ini,-1))+' (já no saldo)',apN(r.rec),'rec'):'')+li('(+) Aportes ainda fora do extrato',apIn('receb.'+e,r.rc,'aria-label="Aportes fora do extrato"'+man((ap.cfg.receb||{})[e],'Aportes anteriores ainda não alcançados pelo extrato. Digite para mudar.')))+li('(−) Contas a pagar até '+vesp,apN(-r.dzP))+li('(−) Mão de obra até '+vesp,apN(-r.dzM))+li('Saldo previsto em '+dia(c.sd),apIn('saldo.'+e,r.saldo,'aria-label="Saldo previsto"'+man(ap.cfg.saldo[e],'Calculado. Digite para mudar.')),'z1');
   return card(12,'Saldo previsto em '+dia(c.sd),apTb(['',['Valor']],sld,'aps'))+card(12,'Resumo do aporte',apTb(['',...cab],topo,'fx'))
     +card(12,'Despesas por conta',apTb([N3,N4,...cab],apOrd('apconta',r.contas,[x=>x.n3j,x=>x.n4j,...[0,1,2,3,4,5].map(i=>x=>x.w[i]),x=>soma(x.w,v=>v),x=>x.o[0],x=>x.o[1]]).map(x=>`<tr>${apTx(x.n3j)}${apTx(x.n4j)}${w(x.w)}${apTd(soma(x.w,v=>v),'fz')}${w(x.o)}</tr>`).join('')+`<tr class="tot"><td>Total</td><td></td>${w(r.desp)}${apTd(r.T)}${w(r.od)}</tr>`,'','apconta')); }
 // lista do Plano de Contas, agrupada pelo nível 3
@@ -667,13 +670,13 @@ async function apMuda(t){ const k=t.dataset.ap, p=k.split('.'), g=ap.cfg, num=()
   if(k==='n'){ await apTroca(+t.value); return; }
   if(p[0]==='fb'){ ap.fb[p[1]]=t.value; ap.max=100; apDes(); return; }
   if(k==='acao'||k==='dt'||k==='ct'){ ap[k]=t.value; apDes(); return; }
-  if(k==='mes'){ if(!/^\d{4}-\d\d$/.test(t.value)||t.value===g.mes.slice(0,7)){ apDes(); return; } Object.assign(g,apDatas(t.value+'-01',ap.hoje),{sol:{11:{},12:{}},saldo:{11:null,12:null},receb:{11:null,12:null}}); ap.sujo=true; await apEspera('Buscando a base do mês…',apCarrega); return; }
+  if(k==='mes'){ if(!/^\d{4}-\d\d$/.test(t.value)||t.value===g.mes.slice(0,7)){ apDes(); return; } Object.assign(g,apDatas(t.value+'-01',ap.hoje),{sol:{11:{},12:{}},saldo:{11:null,12:null},receb:{11:null,12:null},banco:{}}); ap.sujo=true; await apEspera('Buscando a base do mês…',apCarrega); return; }
   let v;
   if(p[0]==='lin'){ const id=k.slice(6), x0=apC(), x=x0.L.find(l=>l.k===id); if(!x) return;
     if(p[1]==='d'){ v=dt(); if(v&&(v<x0.min||v>fimMes(g.mes))){ alert2('A data de pagamento precisa ficar entre '+dia(x0.min)+' e '+dia(fimMes(g.mes))+'.'); apDes(); return; } apLin(id,'d',v===x.auto?null:v); }
     else if(p[1]==='v'){ if((v=num())===undefined){ apDes(); return; } apLin(id,'v',v==null||Math.abs(v-x.calc)<.005?null:v); } else if(p[1]==='c') apLin(id,'c',t.value?+t.value:null); else apLin(id,'s',t.value===x.s0?null:t.value); }
-  else if(['sol','saldo','receb','part','reserva','mo'].includes(p[0])){ if((v=num())===undefined||((p[0]==='part'||p[0]==='reserva')&&(v<0||v>100))){ apDes(); return; }
-    if(p[0]==='sol'){ if(v==null) delete g.sol[p[1]][p[2]]; else g.sol[p[1]][p[2]]=v; } else if(p[0]==='saldo') g.saldo[p[1]]=v; else if(p[0]==='receb') g.receb={...g.receb,[p[1]]:v}; else if(p[0]==='part') g.part[p[1]]=(v??50)/100; else if(p[0]==='reserva') g.reserva=(v||0)/100;
+  else if(['sol','saldo','receb','banco','part','reserva','mo'].includes(p[0])){ if((v=num())===undefined||((p[0]==='part'||p[0]==='reserva')&&(v<0||v>100))){ apDes(); return; }
+    if(p[0]==='sol'){ if(v==null) delete g.sol[p[1]][p[2]]; else g.sol[p[1]][p[2]]=v; } else if(p[0]==='saldo') g.saldo[p[1]]=v; else if(p[0]==='banco'){ g.banco={...g.banco}; if(v==null) delete g.banco[p[1]]; else g.banco[p[1]]={...g.banco[p[1]],v,d:ap.hoje}; } else if(p[0]==='receb') g.receb={...g.receb,[p[1]]:v}; else if(p[0]==='part') g.part[p[1]]=(v??50)/100; else if(p[0]==='reserva') g.reserva=(v||0)/100;
     else { g.mo=g.mo.filter(x=>!(x[0]===+p[1]&&x[1]===+p[2])); if(v) g.mo.push([+p[1],+p[2],v]); } }
   else if(k==='venc'){ if(dt()) g.venc=dt(); } else if(p[0]==='ap') g.ap[+p[1]]=+t.value; else if(p[0]==='jan'){ if(dt()) g.jan[+p[1]]=dt(); }
   else if(p[0]==='fer'){ const f=[0,1,2,3].map(i=>g.feriados[i]||null); f[+p[1]]=dt()?[dt(),'']:null; g.feriados=f.filter(Boolean); }
@@ -739,7 +742,7 @@ function apXlsx(E,n,cfg,d){
   wB.autoFilter=`A4:Z${u}`;
   // saldo previsto: o que vence antes do mês sai do saldo do banco
   put(wP,'B37','Saldo previsto em '+dia(c.sd),{b:1}); ['Composição','CAI','CEH'].forEach((t,i)=>put(wP,cl(i+2)+38,t,H)); const vs=dia(mais(c.sd,-1));
-  ['Saldo no banco'+(c.ate?' em '+dia(c.ate)+' (extrato)':''),'(+) Aportes ainda fora do extrato','(−) Contas a pagar até '+vs,'(−) Mão de obra até '+vs,'Saldo previsto em '+dia(c.sd)].forEach((t,i)=>put(wP,'B'+(39+i),t,i===4?{b:1,bg:AZ}:{}));
+  ['Saldo no banco'+(c.ate?' em '+dia(c.ate)+(AP_ES.some(e=>c.R[e].bcoMan)?' (extrato do banco)':' (extrato)'):''),'(+) Aportes ainda fora do extrato','(−) Contas a pagar até '+vs,'(−) Mão de obra até '+vs,'Saldo previsto em '+dia(c.sd)].forEach((t,i)=>put(wP,'B'+(39+i),t,i===4?{b:1,bg:AZ}:{}));
   AP_ES.forEach((e,i)=>{ const k=cl(i+3), r=c.R[e], B=x=>`'${nB}'!$${x}$5:$${x}$${u}`, S=t=>`SUMIFS(${B('Z')},${B('A')},"${AP_E[e].s}",${B('N')},"<"&$C$4,${B('C')},"${t}")`;
     put(wP,k+39,r.bco,{...ED,f:V}); put(wP,k+40,r.rc,{...ED,f:V}); put(wP,k+41,f(`-${S('Contas a pagar*')}-${S('Previsão*')}`,-r.dzP),{f:V}); put(wP,k+42,f('-'+S('Projeção*'),-r.dzM),{f:V}); put(wP,k+43,f(`SUM(${k}39:${k}42)`,r.sp),{b:1,bg:AZ,f:V}); });
   // Orçado
