@@ -32,7 +32,7 @@
 8. **Geometria PostGIS = SRID 31983** (UTM, metros). Para o mapa/lat-lon, `ST_Transform(...,4326)`.
    Distância em metros direto com `ST_Distance` (não converta para `geography`).
 9. **Aprovação/notificação: um único mecanismo para o app inteiro.** `perfil.aprovador_uuid` /
-   `aprovador2_uuid` (configurados no ⚙️ Usuários — home ou Suprimentos, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
+   `aprovador2_uuid` (configurados em Administração › Colaboradores, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
    (fallback: todo `aprovador`/`admin` ativo) — que define **quem é avisado E quem pode aprovar** (fila/aprovar/rejeitar
    checam `"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`, §5.0) + `"9 - suprimentos".sup_notificar(...)` **disparado por
    trigger** `AFTER INSERT/UPDATE` na tabela de negócio — nunca inline na RPC. Regra de ouro:
@@ -77,12 +77,12 @@
 ### Navegação — `// navegação` (~L751)
 
 **Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
-Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa - Traçado › Ramal de intervenções › Gestão de
-Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
-(› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa › Ramal de intervenções › Gestão de
+Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › Almoxarifado › Frota › RH
+(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › QSMS › Biblioteca (ordem da v681) · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
 **Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
-todo o app (card, título, voltar, engrenagem); a Pesquisa (`pesquisa`) como **Pesquisa - Traçado** e a Pesquisa com rastreador
-(`pesquisa_rt`) como **Pesquisa - Rastreador**. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
+todo o app (card, título, voltar, engrenagem); desde a **v665** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
+rastreador, §4.3.10): o traçado manual saiu do app e a tela `pesquisa_rt` passou a usar o id `pesquisa`. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
 como nome técnico dos módulos.
 **Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
 Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
@@ -928,6 +928,12 @@ sem intervenção manual.
 
 #### 4.3.5 Tela Pesquisa (geofonista) e Produtividade (análise)
 
+> **v665 (2026-12-28): o traçado manual (`pq*`: iniciar/finalizar/confirmar trecho reto) foi removido do app.** A tela `pesquisa`
+> é agora a do rastreador (`prt*`, §4.3.10), com a mesma camada roxa e a mesma trava "sem programação ativa", e é por ela que se
+> abre a Minha produtividade (`#prtProd`). O que este item e a Fase 5 (§4.3.7) dizem sobre `pqInit`/`pqCarregarProg`/`pqIniciar` é
+> histórico. Os trechos já gravados não mudaram, e `app_pesquisa_trecho_registrar` **continua no banco**: é por ela que sobem os
+> trechos ainda parados na fila offline dos aparelhos. Restaram no front só os helpers `pqNavegar`/`pqHav`/`pqFmtDur`.
+
 - **Pesquisa** (`pqInit`/`pqCarregarProg`) — camada roxa da programação do próprio usuário
   (`app_pp_minhas`, enquadra o mapa nela na 1ª carga); popup "🧭 Navegar até aqui" (Google Maps); botão
   📍 recentraliza na posição GPS. **Sumiço instantâneo do executado (Fase 2, 2026-09-14):** ao confirmar
@@ -1189,20 +1195,22 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql`
+#### 4.3.10 Pesquisa (pelo rastreador) — tela `pesquisa` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; única pesquisa e aberta a todos em 2026-12-28, sw v665) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql` + `docs/migracao_pesquisa_rastreador_liberada.sql`
 
-Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 **Pesquisa com rastreador** na Home ›
-🚧 Em desenvolvimento, gate `dev_acesso` no card (`homeGate`), na tela (`prtInit`) e nas RPCs `app_pesquisa_rota_iniciar`/
-`_atual` (admin ou `perfil.dev_acesso` — **tirar a trava ao liberar**). Destino: substituir o traçado manual. Quem tem
+Card 🎧 **Pesquisa** na Home › Execução, sem gate (terceiro inclusive). Até a v662 era a "Pesquisa - Rastreador", em 🚧 Em
+desenvolvimento e com `dev_acesso`; na v665 substituiu o traçado manual. A trava das RPCs `app_pesquisa_rota_iniciar`/`_atual` saiu
+com `docs/migracao_pesquisa_rastreador_liberada.sql` (aplicada em produção em 27/12/2026). **Cuidado:** sem o app AcquaHub Suporte
+vinculado, ou sem internet no Iniciar/Finalizar, não há como registrar pesquisa (o traçado manual, que funcionava offline em
+qualquer celular, não existe mais); a ocorrência continua funcionando offline. Quem tem
 **celular rastreado com o app AcquaHub Suporte** vinculado (`"22 - rastreio".aparelho.perfil_id = auth.uid()` e
 `app_versao` preenchido) toca em **▶ Iniciar trajeto**, pesquisa e toca em **⏹ Finalizar trajeto**.
 
-- **Tela `pesquisa_rt`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
+- **Tela `pesquisa`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
   no tempo do aparelho, e rastreador calado > 15 min; sem rastreador vinculado = aviso e Iniciar bloqueado), programação
   roxa (`app_pp_minhas`, mesma trava "sem programação ativa" da Fase 5), mapa com o trajeto aberto em laranja (pontos,
   atualizado a cada 10 s com a tela aberta, `prtTick`; enquadra na 1ª vez) e os trechos gerados hoje em verde.
-  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocVolta`/`ocPesquisaId` — volta para quem
-  abriu e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
+  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocPesquisaId` — volta para a
+  Pesquisa e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
   sem ela). O trajeto mora no servidor: sair da tela ou fechar o app não para nada.
 - **Tabelas** (schema `8`, app-only, RLS sem policy, revogadas dos `gis_*` — é o rastro da pessoa):
   `pesquisa_rota` (1 por trajeto; `status` em_andamento/finalizada, `inicio_ts`/`fim_ts`, `encerrada` usuario/automatico
@@ -1320,7 +1328,7 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
 
 ### 5.0 Aprovação = Aprovador 1/2 do solicitante (2026-10)
 - **Insumos, Ferramentas, EPI e Troca de EPI** seguem a engrenagem **Aprovador 1/2** do perfil
-  (`perfil.aprovador_uuid`/`aprovador2_uuid`, ⚙️ Usuários §5.6): a **fila** só mostra — e
+  (`perfil.aprovador_uuid`/`aprovador2_uuid`, Administração › Colaboradores, §5.6): a **fila** só mostra — e
   **aprovar/rejeitar** só aceitam — pedidos de quem tem o usuário logado como Aprovador 1 ou 2.
   Regra única no banco: **`"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`**
   (= `aprovador = any(sup_aprovadores_de(solicitante))`, então herda o **fallback**: solicitante sem
@@ -1351,6 +1359,16 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   `posse` = saldo do kardex `sup_movimento` — e `sup_ja_retirou_epi(uid, epi, sol_atual)` — última `sup_epi_entrega`
   tipo entrega/substituição (`em`, `qt`, `tamanho`) + `posse`/`vence_em` dos itens sem `substituido_em`/`devolvido_em`.
   A comparação é por **material/EPI** (EPI ignora o tamanho; o tamanho anterior aparece no aviso).
+
+- **Modo demonstração (2026-12-28, temporário, `docs/migracao_almox_modo_demonstracao.sql`, só banco):** quem está em
+  `"9 - suprimentos".sup_demo` (com prazo `ate`, no máximo 15 dias) faz sozinho o fluxo de Insumos/Ferramentas: aprova o
+  próprio pedido e recebe todos os avisos dele (aprovador, almoxarife e solicitante). Os avisos desses pedidos **não** vão
+  para os aprovadores nem para o almoxarife, mas o pedido aparece nas filas deles. Para os demais nada muda. Sem tela nem
+  RPC: liga por `insert` e desliga por `delete` na tabela. `docs/migracao_almox_modo_demonstracao_todos.sql` estende os avisos a
+  EPI/uniforme (pedido, troca, devolução), devolução de ferramenta e Equipamentos. `docs/migracao_almox_modo_demonstracao_reverter.sql` remove tudo.
+  ⚠️ A exceção fica em `sup_e_aprovador_de`, então enquanto ligada também libera a autoaprovação de EPI dessa pessoa.
+- ⚠️ **Admin em produção (lido em 2026-12-28):** `sup_e_aprovador_de` **não** tem a cláusula de admin que está em
+  `migracao_aprovacao_por_aprovador.sql`; admin só vê e aprova pedido de quem o tem como Aprovador 1/2.
 
 ### 5.1 Insumos
 - Fluxo: **solicitar → aprovar (aprovador pode editar qtd/cancelar item) → segregar (almoxarife:
@@ -1545,25 +1563,14 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   `app_sup_controle_posse(p_uuid)`. Migração `docs/migracao_sup_controle_posse.sql` (também atualiza
   `app_sup_area_listar/_set`, `app_me` e `sup_e_almox`).
 
-### 5.6 Configurações (admin) — `// tela: Configurações` (~L3824)
-- **Duas entradas, uma tela** (`supAbrirConfig(from)`, `from` = `'home'` | `'epi'`; roda dentro do
-  `<main id="suprimentos">` reusando `#supView`):
-  - ⚙️ **na home** (`#homeCfg`, ao lado do `<h1>`, `hidden` até `homeGate()` liberar p/ `ME.is_admin`) →
-    seção **👤 Usuários**. Clique seta `supCfgPending=true; supCfgFrom='home'` e `irPara('suprimentos')`;
-    `supInit()` vê o flag e abre a config em vez da home de Suprimentos. Voltar → `home`.
-  - ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) →
-    seção **🦺 Cargos e cesta de EPI**. Voltar → `supArea('epi')`.
-- **Usuários:** acesso (`sup_admin_set_funcao`), cargo (`sup_admin_set_cargo`), **2 aprovadores
-  diretos** (`sup_admin_set_aprovadores(uuid,uuid,uuid)`), **consórcio** (`sup_admin_set_consorcio`).
-  Filtros no topo (`#cfgUFiltros`, estado `cfgUF={fu,cu,co,ap}`, `supCfgFiltrosRender`): **acesso**,
-  **cargo**, **consórcio** e **1º aprovador** — filtragem client-side em `supCfgUsers` (os handlers de
-  edição continuam achando o usuário por id em `cfgUsers`, então salvar sob filtro funciona). Cada um
-  dos 4 tem uma opção **"— Não preenchido —"** (sentinela `'__VAZIO__'`, `cfgMatch(val,filtro)` trata
-  `null`/`''`) pra achar quem está com o campo em branco (ex.: sem cargo, sem consórcio). O select de
-  **1º Aprovador** só lista quem **hoje** está de fato como `aprovador_uuid` de alguém (calculado a
-  cada render de `cfgUsers`) — não a lista inteira de usuários.
-- **Cargos e cesta de EPI:** cestas por cargo (`sup_cesta_*`, `sup_cargos_*`).
-- Equipes (`sup_admin_equipe_*`, `sup_admin_membro_*`) seguem como **código morto** (ver §4 abaixo).
+### 5.6 Cargos e cesta de EPI (admin) — `// --- tela: Cargos e cesta de EPI`
+- ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) → `supAbrirConfig()`
+  desenha `supCestaEm(#supView)`: cestas por cargo (`sup_cesta_*`, `sup_cargos_*`). Voltar → `supArea('epi')`. A mesma
+  `supCestaEm` serve o QSMS › EPI › Cesta de EPI.
+- **Removidos em 2026-12-27 (sw v667):** a ⚙️ da home (`#homeCfg`, era só um atalho para Administração › Colaboradores), a tela
+  "Usuários" que ela abria antes e o código morto de equipes/membros. Acesso, cargo, aprovadores 1 e 2 e consórcio são
+  editados só em **Administração › Colaboradores** (§29). As RPCs `sup_admin_usuarios`,
+  `sup_admin_set_*`, `sup_admin_equipe_*` e `sup_admin_membro_*` seguem no banco, sem uso no app.
 - Notificações de aprovação vão só aos aprovadores diretos (`sup_aprovadores_de`) — e, desde 2026-10,
   **só eles aprovam** (fila + aprovar/rejeitar, §5.0).
 
@@ -1611,7 +1618,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   - **🖊️ Gestor** (`ME.pode_aprovar||is_admin`): **Aprovar manutenções** (tela própria). *(O **Relatório**
     saiu daqui em 2026-09-15 → foi pra Equipe administrativa, pra ser controlado pela engrenagem.)*
   - **🏢 Equipe administrativa** (`is_admin || frota_admin` — **só admin + engrenagem**, 2026-09-16):
-    Veículos · Condutores · Lavagens a agendar · Manutenções a agendar · **Relatório** (histórico/custos de
+    Veículos · Condutores · Lavagens · Manutenções a agendar · **Relatório** (histórico/custos de
     acompanhamento, §6.2 — movido de Gestor em 2026-09-15 pra que quem for liberado na engrenagem veja).
     **O cargo `funcao='frotas'` NÃO é usado (não existe ninguém com ele) e foi tirado dos gates** `adm`
     (`frotaBlocks`) e `full` (`frotasRenderHome`), a pedido do usuário — o acesso à categoria inteira,
@@ -1790,7 +1797,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
     (`app_frota_lavagem_solicitar(p_veiculo_id)`, sem formulário) — **escondido se já existir uma
     solicitação em aberto** (`solicitada` ou `agendada`), pra evitar solicitação duplicada por
     engano. Frotas agenda (data/horário/local, ver §6.2) e notifica; o item `agendada` na lista
-    ganha um botão **"Registrar execução"** (`condRenderLavagemRealizar` →
+    ganha um botão **"Já levei — confirmar lavagem"** (`condRenderLavagemRealizar` →
     `app_frota_lavagem_realizar(p_id,p_valor,p_foto)`, valor/foto opcionais) que fecha o ciclo e
     volta pra `condSub='lavagem'` (antes voltava pra "Minha CNH", que também mostrava essa lista
     embutida — **removida de lá na 5ª rodada**, CNH agora só mostra dados de CNH). Tabela
@@ -1942,10 +1949,15 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   timeline com status (`ok`/`com_pendencia`), km e avarias, ao lado de vínculos/empréstimos/
   manutenções do mesmo período — dá pra reconstruir "quem estava com o carro, em que km, com que
   problema reportado" num intervalo de datas.
-- **Lavagens a agendar** (`frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
+- **Lavagens** (ex-"Lavagens a agendar", `frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
   `status='solicitada'`) → **Agendar** (`frotasRenderLavagemAgendar` → `app_frota_lavagem_agendar(
   p_id,p_data,p_horario,p_local)`, data e local obrigatórios) — dispara notificação pro colaborador
   (`link='frota_minhas_lavagens'`) com data/horário/local pra ele ir até o ponto de lavagem.
+  Desde 2026-12-27 (sw v680) a mesma tela mostra as **agendadas** (com **Reagendar** → `app_frota_lavagem_reagendar(p_id,p_data,
+  p_horario,p_local)` e **Cancelar** → `app_frota_lavagem_cancelar(p_id)`, que também serve para pedido ainda sem data) e o
+  **histórico** das concluídas e canceladas (`app_frota_lavagem_historico()`, 300 últimas, agendadas sempre primeiro). As três RPCs
+  são só da equipe de frotas (`funcao` frotas/admin ou `frota_admin`).
+  SQL: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge; troca o CHECK de status se ele não aceitar `cancelada`).
 - **Aprovar manutenções** (`frotasRenderManutencaoAprovar`, `frotasSub='manutencao_aprovar'`, tela
   própria do **Gestor** — **corrigido 2026-09, 3ª rodada**: o botão do hub e o link de notificação
   `frota_manutencao_aprovar` caíam os dois, por bug, na tela de Veículos, sem fila de aprovação
@@ -2059,7 +2071,12 @@ Frotas **não tem** tabela de aprovadores/setor própria — usa exatamente o me
   **`reprovado`** (com motivo), **`agendado`** (novo — com a data) e **`concluido`** (novo).
 - `"10 - Frotas".trg_frota_lavagem()` (`frota_lavagem`, INSERT/UPDATE): INSERT →
   grupo `frotas`/admin ("lavagem solicitada", `link='frota_lavagem_agendar'`); UPDATE→`agendada` →
-  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`).
+  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`); UPDATE→`realizada` → equipe de
+  frotas; UPDATE→`cancelada` ou mudança de data/horário/local de uma agendada → pessoal ao colaborador.
+- `"10 - Frotas".lavagem_lembretes_run()` (job `frota-lavagem-lembretes`, dias úteis 08h): lembra quem tem lavagem agendada, da
+  véspera até confirmar (na sexta, também as de sábado a segunda), e a equipe de frotas enquanto houver pedido sem data.
+  ⚠️ **Só lembra quem ainda está vinculado ao veículo**: sem vínculo a pessoa não consegue abrir a tela de Lavagem para confirmar,
+  e o lembrete nunca pararia; essas a equipe de frotas cancela.
 - **Removidos:** `trg_frota_ocorrencia` (tabela apagada), `trg_frota_treinamento_condutor` (tabela
   apagada, §6.3) e, **nesta rodada (2026-09, 3ª)**, `trg_frota_emprestimo` (junto com a função que ele
   chamava) — a tabela `frota_emprestimo` continua existindo (1 linha histórica), só não recebe mais
@@ -3072,6 +3089,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
+  - **Filtros encavalados (2026-12-28, sw v664):** a grade `.pjf6` (Intervenções e Engenharia · Configuração) tem 5 colunas no
+    computador (2 linhas) e 2 no celular; Mapa/Lista ocupa 2 colunas. O encavalamento vinha do `pavCss()`: ele injetava `.msdd-btn` com
+    `min-width:180px` para o app inteiro depois de abrir uma tela de pavimento ou o Relatório diário. As regras `.msdd` dele agora
+    valem só em `#pavprog`. **Cuidado:** CSS injetado por tela deve ser sempre escopado pelo id da tela.
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
@@ -4417,6 +4438,7 @@ Módulo **genérico** de avisos (2026-10-28: deixou de ser feito só para o avis
   `lembrete_pendencia`, `atualizado_em`; `publico`/`lembrete` antigos removidos), `app_aviso_visto` (quem viu/confirmou) e `app_aviso_envio`
   (lembretes enviados) — RLS sem policy, só RPC. **`app_aviso_salvar(p_id, p_dados jsonb)`**: campo novo entra no jsonb, sem mudar
   assinatura. Internos sem grant: `aviso_no_publico`, `aviso_pendente`, `aviso_lembretes_tick`, `aviso_eh_admin`, `aviso_tem_veiculo`.
+- 2026-12-27: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes), e eles saem também da lista "Pessoas" do formulário (`app_aviso_opcoes`). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
 - **Cuidados:** filtro de pessoas também é E com os outros (marcar Betim + uma pessoa de Contagem = ninguém); a prévia mostra isso.
   O aviso do checklist (id 1) foi migrado como "com carro vinculado + 08/10/12/14/16h seg–sex, só quem não fez o checklist".
 
@@ -5404,7 +5426,7 @@ visível só para quem tem o **módulo** liberado. **Acesso por tela** (`docs/mi
 - **📇 Meus colaboradores** solto em Suporte (`#homeMeusColab`) só aparece para o aprovador que **não** tem essa tela no RH.
 
 O hub (`rhInit`) mostra só os cards liberados: **📇 Meus colaboradores** (tela `meus_colab`, §12, com "‹ RH"; precisa ser aprovador),
-**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3).
+**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3) e, desde a v665, **🏢 Estrutura Organizacional** (`estrutura`, §25; `#rhBtnEstr`, gate `orgPode()`, fora da ⚙️ do RH).
 
 ### 22.1 Carga RH — tela `rh_carga` · `// ---------- CARGA RH`
 Base **única** de horas a partir do **"Relatório de Ponto do Funcionário" do DIMEP Kairos (PDF)**, um por consórcio.
@@ -5665,6 +5687,8 @@ inconsistência (sem intervalo 136, HE > 2h 94, falta 55, atraso 55, batida ímp
 **Ponto sem terceiros (2026-11-24, `docs/migracao_rh_sem_terceiros.sql`, aplicado em produção):** quem é terceiro (`perfil.modalidade = 'TERCEIRO'`, casado ao funcionário do Kairos pelo CPF em `funcionario.perfil_id`) fica fora de Análise, Horas, Validação e Gestão de pontos. Função `"18 - rh".rh_terceiro(perfil_id)`; `func_visiveis` e o join de `app_rh_analise`, `app_rh_ponto_dias` e `app_rh_val_lista` passam a filtrar. Os dados seguem gravados em `ponto_dia`. Sem perfil no app não dá para saber: continua aparecendo. Em 24/11/2026 nenhum dos 111 funcionários do ponto era terceiro (104 CLT e 7 admitidos em nov sem conta).
 
 ## 23. BI de Suprimentos + carga direta dos relatórios do SIENGE — `docs/migracao_sup_bi.sql` (2026-11-19, **PR-A: só banco**)
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 Decisão da usuária (19/11/2026): o Power BI deixa de existir; todo BI vira tela do AcquaHub e os relatórios externos são carregados direto no app.
 Este é o 1º BI migrado depois do QSMS. O PR-A traz só o banco (função/tabelas/views novas, nada do app atual muda); a tela de carga (PR-B) e as páginas do BI (PR-C) vêm depois.
@@ -6038,12 +6062,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Item ligado à pessoa sem sub-CC próprio passa a cair em Equipamentos/Material do centro de custo dela (`apropItemPessoa`), também no Excel; antes herdava
   o "Mão de Obra" da pessoa. Só muda a classificação: os totais são os mesmos.
 
-## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
+## 25. Estrutura Organizacional — tela `estrutura` (dentro do RH) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
+- 2026-12-28 (sw v665): o card saiu de 🚧 Em desenvolvimento e foi para o hub **RH** (`#rhBtnEstr`; voltar = "‹ RH"). **Quem vê os dados não mudou** (admin e `dev_acesso`, no front e no banco), mas agora também é preciso ter o módulo RH para chegar ao card.
 - 2026-12-08 (sw v571): títulos dos grupos (consórcio · área) viraram caixinha com o texto (`.orgrot`), espaço acima das colunas `ORG_ROT` 34→52.
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 
-- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
+- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (`orgPode()` no card do RH e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
 - **Fonte:** `public.perfil`; superior = **Aprovador 1**. Entram os ativos; terceiro e a conta de teste ficam fora. `app_estrutura()` devolve só nome, cargo, área, consórcio e superior.
 - **Ciclo de aprovadores** (em 26/11/2026: Heron e Sander são aprovador 1 um do outro): o front escolhe o topo (cargo com "Diretor"; senão a maior equipe direta).
 - **Tela:** "Onde estou" (caminho do topo até a pessoa, a quem responde, quantos respondem a ela), árvore recolhível e busca que abre o caminho até o nome.
@@ -6077,7 +6102,9 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
-- **Entradas:** módulo Almoxarifado › 📊 Indicadores, e tela BI. **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
+- **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v685; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
 - **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
@@ -6097,12 +6124,14 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
-- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros (situação, consórcio, modalidade, tipo de acesso, cargo e 1º aprovador — os cinco últimos com "Sem …" para achar o campo em branco; as listas só trazem o que alguém usa hoje, sw v667), formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
 - Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
 
 ## 30. Gestão de Pessoas › Horas (ponto) — `docs/migracao_pessoas_horas.sql` (2026-11-30, sw v493)
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 - Quinta aba do BI Gestão de Pessoas, com os dados do ponto que já está no app (não usa arquivo). Mesmas regras da Análise do ponto: ajuste **validado** vale sobre o Kairos, **sem terceiros**, dia parcial fora do percentual. Só recalcula o dia quando há ajuste validado (como a análise em produção; o `migracao_rh_analise_validados.sql` do repositório está desatualizado nesse ponto e leva aviso para não ser rodado).
 - Indicadores: pessoas com ponto, horas trabalhadas, horas extras, dias com mais de 2 h extras (CLT art. 59), **jornada sem marcação** (falta do Kairos ÷ jornada prevista), dias contados como falta, atrasos e DSR descontado; por área, gestor, mês e pessoa, com Excel.
@@ -6112,6 +6141,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Banco de horas e adicional noturno **não** entram: em 30/11/2026 vinham zerados na base.
 
 ## 31. Gestão Financeira — telas do núcleo (2026-11-30, sw v494)
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 - **Telas** (`fin_bi`, entrada na tela BI): Visão Geral, Fluxo de Caixa, Contas a Pagar e Orçado × Realizado (detalhe do orçado e do realizado na própria página). Filtros: empresa, responsável (coluna **Coordenação** do Plano de Contas), área N3, conta N4 e período. Matrizes e listas com Excel.
 - **Motor** (`docs/migracao_fin_bi_motor.sql`): o Power Query do Custos 3.0 em SQL. **Consultas** (`docs/migracao_fin_bi_telas.sql`): `app_fin_bi`, `app_fin_bi_det`, acesso. Aplicar nesta ordem: `migracao_fin_carga` (já aplicado) → motor → telas.
@@ -6213,6 +6244,20 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Mapa da tela de ramais (v576):** além da rede nova (azul) e dos trechos antigos substituídos (vermelho tracejado), mostra em lilás fosco as **demais redes existentes do cadastro técnico até 80 m** (`app_proj_ramal_ligacoes.existente`, com trecho, Ø, material e distância à rede nova no tooltip), para julgar a relação — ex.: rede da outra calçada logo fora dos 5 m.
 
+### Fase 8 — lista automática na carga diária e ficha em 3 fases (`docs/migracao_proj_ramais_8.sql`, app v660)
+
+- **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
+- Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
+- **Duas visões (pedido de 22/12/2026), mesma base (`app_proj_ramais_exec`):**
+  - **Campo** (`ramal_exec`, `rx*`): alternador **Lista | Mapa**, sem cartões; lista de 60 em 60, do mais perto para o mais longe. Tocar no imóvel abre só aquele ramal (`rm.exec`), com o trabalho do encanador: 1 Cadastro do imóvel → 2 Execução (5 etapas com foto; libera com o cadastro completo) → 3 As built (abre junto com a execução desde a v666). **Sem OS SIGOS e sem histórico.** Situações em `RX_SIT`; concluído = 5 etapas + as built com as 4 medidas.
+  - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
+- **Busca e ordenação da gestão (2026-12-28, sw v693, só front):** a busca das abas Ramais e Redes e a do campo usam `rmBusca(txt)` (devolve o teste a aplicar numa lista de campos): todas as palavras, sem acento e sem ligar para separador, então "AL 13" = "AL13" = "AL-13" = "AL_13". Antes a comparação era literal e só achava a rede com o nome escrito igual. Sigla de até 4 letras (ou "ramal") + número vira um termo só, em sigla inteira: "AL 13" não casa com "Rua Portugal 130". Passou a olhar também folha/ID da rede (`iv.ref`), DMC, complemento e HD do cadastro. **Clicar no cabeçalho** da tabela ordena (de novo = inverte; `RMT_ORD`/`rmtCmp`, estado em `rmtF.ord`/`dir`): vazio sempre no fim, empate pelo código da rede + nº do ramal, etapa na ordem do processo; o Excel sai na ordem da tela. A busca do campo (`ramal_exec`, `rxVis`) usa o mesmo `rmBusca` e também olha código, nome e DMC da rede (via `PJ_IVS`; a RPC só manda o ID).
+- A etapa "Pavimento" passou a se chamar **Recomposição**.
+- **Ficha do campo no padrão da OS de VRP (v666, 28/12/2026, só front):** `ramal_exec` e a ficha (`rxFicha`) reaproveitam os componentes `.vm*` da execução de VRP (§15) no tema normal do app: cabeçalho `.vmhd` (situação, endereço, cliente, matrícula, bairro, rede, Navegar), barra `.vmstep` tocável, fotos em quadros `.vmphoto`, `.vmopt` e `.vmnav` (‹ Etapa anterior / Próximo ›). **Uma etapa por tela** (`rm.passo`: 1 Cadastro, 2 Execução, 3 As built); ao abrir, vai para a que falta. Só `.rxw`/`.rx*` ajusta letra e área de toque (mín. 44 px). Cada foto e campo **salva na hora**; a navegação só troca de tela. O **as built (A1/A2/A3/P1) abre junto com a Execução** (`rmLib`: cadastro completo ou etapa já registrada), sem esperar o reaterro; sem o cadastro, Próximo avisa o que falta. A trava é só da tela: no banco, `app_proj_ramal_dados` só confere permissão e ramal ativo. **As 4 medidas são obrigatórias** para o ramal sair de "Falta o as built" (`rmAsb`; antes bastava uma), no campo e na gestão (coluna "n de 4"). Na Execução só a próxima etapa é botão, e a pergunta do ensaio fica entre o reaterro e a recomposição. Sem nº do HD informado, a ficha mostra o do cadastro da COPASA e pergunta "O nº no medidor é este?" (Sim grava, "Não, digitar" abre o campo). Saíram da ficha do campo: aviso sob o nome do cliente, coordenadas/Copiar (seguem na ficha da gestão), a lista "Falta …" e "Salva sozinho…". Cuidado: foto e etapa exigem internet (não passam pela fila offline).
+- **Ficha do campo em passos (v662, `rxFicha`; aparência e as built mudaram na v666, acima):** um passo de cada vez, de cima para baixo: 1 Cadastro do imóvel → 2 Execução → 3 As built. Na execução, só a próxima etapa tem botão. **Ordem obrigatória** (app e banco, `migracao_proj_ramais_9.sql`): escavação → assentamento → ligação → reaterro → ensaio de compactação → recomposição. A recomposição só libera com o ensaio dispensado (resposta "não") ou aprovado pela Qualidade; desfazer é da última para a primeira. Vale só para os ramais: a árvore das redes segue sem trava de ensaio. A ficha da gestão (`pjRmFicha`) ficou só com leitura + OS.
+
+- **Cuidado (22/12/2026, `docs/migracao_proj_pipeline_resumo_rapido.sql`):** `app_proj_pipeline_resumo` levava ~7 s porque o `proj_calc` era recalculado a cada uso da coluna; com `as materialized` leva ~0,9 s. Função STABLE cara usada em várias colunas = sempre CTE `as materialized`. Se ela estoura os 8 s, `iv.pipe` fica nulo e o app mostra "Execução fechada".
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
@@ -6269,7 +6314,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Tempo entre pulsos por aparelho (v555, `docs/migracao_rastreio_aparelhos_historico.sql`):** `"22 - rastreio".aparelho.intervalo_s` (15–3600; aparelho novo nasce com 60 s só para começar a enviar; os que existiam herdaram o valor único da v554). Definido na tabela do `piloto_ger` (`app_rastreio_intervalo_salvar(p_aparelho, p_intervalo_s)`, gate `rastreio_pode()`, grava evento `intervalo_alterado` {de, para} com o autor). O `rastreio-ingest` devolve `{ok, gravadas, intervalo_s}` do próprio aparelho (via `rastreio_app_sync`) quando vem o header `x-rastreio-app`; o app aplica no envio seguinte. A configuração única da v554 (`"22 - rastreio".config`, `rastreio_config()`, `app_rastreio_config()`, `app_rastreio_config_salvar(int)`) ficou no banco só para o app em cache v554 e sai com `docs/migracao_rastreio_config_drop.sql` **depois** que a v555 estiver no ar.
   - **Retrato do celular e eventos (app 1.2, versionCode 3, v555):** a cada pulso o app tira um retrato (`Estado.java`) do que o usuário pode mexer e atrapalha o rastreio — `localizacao`, `gps`/`loc_rede`, `modo_aviao`, `dados_moveis` (`TelephonyManager.isDataEnabled`, senão `Settings.Global mobile_data`; ausente se o Android não deixar ler), `wifi`, `rede` (wifi/movel/nenhuma) + `internet` (rede validada), `posicao_ok` (GPS com posição nova), `economia_energia`, `sem_otimizacao_bateria`, `restrito_segundo_plano`, `perm_localizacao`/`perm_segundo_plano`, `bateria`/`carregando`, `chip`, `operadora`, `fila`, `modelo`, `android`, `app_versao`, `ligado_ha_min` — e compara com o anterior: cada mudança vira **evento** (`localizacao_desligada/ligada`, `modo_aviao_ligado/desligado`, `dados_moveis_desligados/ligados`, `wifi_*`, `sem_internet`/`internet_voltou`, `gps_sem_sinal`/`gps_sinal_voltou`, `economia_energia_*`, `permissao_localizacao_*`, `permissao_segundo_plano_*`, `otimizacao_bateria_*`, `app_restringido`/`app_liberado`, `carregador_*`, `chip_*`, `bateria_baixa` ao cruzar 15%). Receptores (modo avião, localização, economia de energia, carregador, Wi-Fi, rede, `ContentObserver` de dados móveis) conferem o retrato 3 s depois da mudança e já tentam enviar. Ciclo de vida: `celular_ligado` (boot, com `parado_min` e `desligado_normalmente`), `desligando` (`ACTION_SHUTDOWN`, gravado na hora), `app_iniciado` (instalação), `app_atualizado`, `app_reaberto` (o Android reabriu o serviço), `app_ficou_parado` (fora do boot, mais de 3 pulsos/5 min sem pulso), `servico_parado`. Eventos vão numa 2ª tabela da fila offline (`ev`, fila.db v2) e sobem junto com as posições (`{device_id, location[], eventos[], estado}`); sem posição, o retrato sobe mesmo assim.
   - **No banco:** `aparelho.estado` (último retrato), `estado_em`, `modelo`, `app_versao` (do retrato ou do header — o app 1.1 também aparece com a versão) e a tabela **`"22 - rastreio".evento`** (`aparelho` sem FK — fica depois de apagar o aparelho —, `ts`, `origem` celular/acquahub, `tipo`, `detalhe` jsonb, `perfil_id` = pessoa vinculada no momento, `autor`; único `(aparelho, ts, tipo)`; **não entra na retenção de 48 h**). `rastreio_app_sync(p_aparelho, p_estado, p_eventos, p_versao)` (só service_role, chamada pelo `rastreio-ingest`; evento com data ilegível ganha a hora do servidor) grava retrato e eventos e devolve o `intervalo_s`. `app_rastreio_vincular`/`_desvincular` gravam `vinculado`/`desvinculado`/`aparelho_apagado`; `app_rastreio_mapa` devolve `intervalo_s`, `estado`, `estado_em`, `modelo`, `app_versao`; `app_rastreio_historico(p_aparelho, p_de, p_ate)` monta o histórico (sem aparelho = lista de aparelhos).
-  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
+  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa (§4.3.10, tela `pesquisa`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
   - **Religa sozinho (app 1.5, versionCode 6, sw v575, 2026-12-09):** no piloto 3 de 4 celulares ficaram parados com exit-info `LOW_MEMORY`. O logcat do NQS97 mostrou a causa: com `RUN_ANY_IN_BACKGROUND=ignore` o Android **nega o primeiro plano** ("Service.startForeground() not allowed due to bg restriction"), o serviço roda como processo em cache (adj 975), o lmkd o mata primeiro mesmo com memória sobrando, e o Android marca o processo como "bad" e o deixa *stopped* — reiniciar não resolve (app *stopped* não recebe o boot). A liberação dada pelo cabo logo antes de um `adb reboot` pode se perder (o appops grava em disco com atraso): depois de `appops set` rode `cmd appops write-settings`. A 1.5 traz o **Vigia** (`Vigia.java`, JobScheduler a cada 15 min, persistido) que religa o serviço se o processo morreu sem restrição (evento `app_religado_pelo_vigia`). **Sem ícone e sem nada para o usuário tocar** (decisão de 09/12). O app restrito/*stopped* continua só pelo cabo. Limpeza dos celulares (só WhatsApp + AcquaHub em segundo plano) em `COPASA\Rastreio\limpeza_<serial>_2026-12-09.txt` (fora do repo).
   - **Pulso de 2 s (app 1.6, versionCode 7, sw v630, 2026-12-15):** o Gerenciar ganhou a opção **a cada 2 s** (`RT_INTS`); banco aceita 2–3600 s (`aparelho_intervalo_s_check` e `app_rastreio_intervalo_salvar`), e o `rastreio_app_sync` com trajeto de pesquisa aberto devolve `least(10, pulso do aparelho)` (pesquisa não deixa o 2 s mais lento). O app 1.6 aceita 2–3600 s, pede GPS a cada `max(1 s, pulso/2)` (antes mín. 5 s), troca a posição pela mais nova depois de `min(10 s, pulso)` e, com pulso abaixo de 10 s, **grava toda posição na fila mas envia em lotes a cada 10 s** (`ENVIO_MIN_MS`) — evita 1 chamada à Edge Function a cada 2 s. App ≤ 1.5 ignora valores < 10 s (segue no tempo anterior; o Gerenciar avisa "vale depois de atualizar o app para a 1.6"). Cuidado: 2 s = ~23 mil posições em 13 h por celular no `traj` do `app_rastreio_mapa`; use só em quem precisa.
   - **`rastreio_ingest` ignora posição repetida** (mesmo aparelho + mesma `ts`), porque a fila reenvia o lote quando a resposta se perde.
@@ -6324,6 +6369,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 37. Gestão Financeira — Previsão de Pagamento, Econômico e Contas a Pagar como no Custos 3.0 (2026-12-07, sw v562) · `docs/migracao_fin_bi_paginas.sql`
 
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - **Abas na ordem do Power BI:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, **Previsão de Pagamento**, **Econômico**.
 - **Contas a Pagar:** sem previsões (Documento PCT/PPC), como o filtro da página no BI; o 2º cartão voltou a ser "Contas a pagar (pagto/vencto)" (no BI dá o mesmo valor do 1º). Tabela de vencimentos com as colunas do BI. Contas pagas não mudam (vêm do extrato).
 - **Previsão de Pagamento:** a pagar total (com previsões), vencido (Status da parcela = VENCIDA), próximos 7 e 30 dias (Data Status de hoje até hoje + 7/30), barras por mês vencido × a vencer, matriz área › conta, vencimentos com status.
@@ -6335,6 +6382,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 
 ## 38. Gestão de Pessoas (Ponto, matriz, modalidade) e Frota (Detalhe do item) como no Power BI (2026-12-07, sw v565) · `docs/migracao_pes_ponto_bi.sql`
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - **Pessoas › Ponto** (aba nova, página Ponto do Headcount v4): adesão ao ponto, faltas injustificadas, hora extra, atestados; gráficos por mês (adesão × faltas em % dos dias escalados; HE dia útil × feriado/descanso) e "Quem concentra faltas e hora extra?" (ordem: faltas). Regras da `Base_Ponto` (`bi_ponto/gerar_indicadores.py`) sobre o ponto do app: dia útil = horário fora de Descanso Semanal/Feriado/Folga/Compensado; dia válido = não parcial (dia da emissão em diante) e até a demissão (`perfil.demissao`); falta = dia escalado com falta lançada pelo Kairos; atestado = justificativa com "Atestado". Início pelo parâmetro novo `pes.ponto_inicio` (01/10/2026, como o filtro do BI). `app_pes_horas` só ganhou campos (`esc, trab, fv, atv, heu, hen, atv_min, ponto_ini, ponto_ate`); a aba Horas (ponto) não muda.
 - **Diferenças de fonte, não de regra:** o app aplica o ajuste validado pela RH e guarda o relatório do Kairos emitido por último; o Power BI lê o relatório de 17/11. Conferência 01–16/11 (produção, só leitura, 07/12): Águas Integradas **igual em tudo** (505 escalados, 412 trabalhados, 86 faltas, 8 atestados, HE útil 31.684 min, não útil 6.527, atrasos 5.878). Eficiência Hídrica: relatório reemitido em 30/11 mudou a HE; com a versão de 18/11 (histórico) atestados 4 e HE não útil 3.729 iguais, demais próximos (escalados 350 × 355, HE útil 34.188 × 32.989). O app só tem ponto desde 01/11 (outubro só no BI). Pessoas e área vêm do cadastro do app, não da Base_Contratados por nome.
 - **Visão Geral › matriz Categoria › Área › Cargo** (clique abre os níveis): orçado e realizado do mês atual, aderência, gap, pico orçado, aderência ao pico, gap até o pico; linha "(sem categoria)" para contratado em área fora do orçamento (o BI mostra em branco). Conferida com o DAX (cópia do Headcount v4, hoje 07/12): **72 linhas de área e cargo iguais** (Direto 144/71, Indireto 36/31, pico 180).
@@ -6343,6 +6392,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Frota › Qualidade:** "Itens por de-para" passou a contar como a medida atual do BI (TREATAS Fonte + Descrição na planilha → descrição do item; antes contava pelo item do orçamento). Medidas alteradas em 25/11 revisadas: Diferença em branco no futuro, pendência sem desmobilizados, gasto do mês de referência e 10 maiores já estavam no app; as de custo orçado e avaria saíram do BI e não existiam no app.
 - Testes: `%TEMP%\supbi\t_ponto.mjs` (SQL), `t_mx.mjs`/`t_mx2.mjs` (matriz × DAX), `t_pon_ui.mjs`, `t_frt_det.mjs`.
 ## 39. Gestão da Produção — as 7 páginas visíveis do Power BI "Dashboard Producao" (2026-12-08, sw v567) · `docs/migracao_prod_bi.sql`
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 Tela `prod_bi` (Auxiliar › Planejamento › BI › Gestão da Produção), cargas em `prod_carga` (Carga dos BIs › Produção) e acesso em `prod_acesso` (admin). Páginas, na ordem do Power BI: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário dos Serviços, Base de O.S.
 
@@ -6433,4 +6484,161 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
-- 2026-12-22 (sw v661): o card **BI** sai de Em desenvolvimento e vai para **Suporte**; o gate `dev_acesso` deixa de valer e o card aparece para quem vê ou carrega algum BI (cada painel segue o próprio acesso). Sem SQL.
+## 40. Módulo BI — foto mensal dos indicadores (2026-12-28, só banco) · `docs/migracao_bi_foto_mensal.sql`
+
+1ª etapa da reconstrução do módulo BI (página nova com menu lateral, comparação com mês e ano anteriores). Sem mudança de tela.
+
+- **Por quê:** contas a pagar, pedidos em aberto, itens em falta, EPI vencido, situação de ASO/treinamento e situação dos veículos só existem "agora"; relatório novo apaga o anterior. Sem foto não há comparação entre meses. O que já tem data própria (pagamentos, entregas, admissões, ponto, OS) **não** entra: a série sai do próprio dado.
+- **Tabelas** (schema `21 - admin`, RLS sem política, sem grant): `bi_foto` (mês × BI × indicador × consórcio × dimensão × chave → valor) e `bi_foto_exec` (quando foi tirada, data do relatório de origem em `base_em`, erro).
+- **Rotina:** job `bi_foto_mensal`, todo dia às 23:50 de Brasília, chama `bi_foto_tirar()`, que refaz **só o mês corrente**. A foto do último dia do mês fica como fechamento.
+- **O que entra:** `bi_foto_financeiro` (a pagar sem PCT/PPC, por prazo e conta; previsões à parte), `bi_foto_suprimentos` (em aberto por estágio e urgência, fila do comprador, itens e valor sem pedido), `bi_foto_almoxarifado` (pedidos em aberto, falta, baixa pendente, EPI, posse, equipamentos), `bi_foto_qsms` (ASO, audiometria, treinamentos), `bi_foto_frotas` (veículos por situação). Mesmas regras das telas atuais.
+- **Cuidados:** `dimensao = ''` é o total e cada dimensão repete esse total aberto, então nunca some dimensões diferentes. Com foto no mês, indicador ausente vale zero; sem linha em `bi_foto_exec` com `tirada_em`, é "sem base". Falha em um BI mantém a última foto boa dele e grava `erro`. A foto do Financeiro vale pela **última carga** (`base_em`), não pelo dia em que foi tirada. Mudou a regra de uma tela? Mude também a `bi_foto_*` correspondente.
+
+## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v682) · `docs/migracao_bi_modulo.sql`
+
+2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` saíram na última etapa (§48).
+
+- **Entrada:** card **BI** da Home. Só quem tem `dev_acesso` entra: cai no hub `gi`, com o card **BI** (visível se tiver alguma subtela). **Decisão do Sander (2026-12-28): enquanto o módulo estiver em Em desenvolvimento, ninguém fora desse grupo entra, mesmo que hoje veja algum BI por outro caminho.** A regra vale no app (`homeBiGate`) e no banco (`bi_pode` exige `dev_acesso`); a lista da ⚙️ já fica preparada para quando o módulo sair de lá. Sem a migração aplicada, nada aparece. O rodapé do menu volta ao app por `index.html?ir=bi_carga|cadastros` (só esses dois valores são aceitos).
+- **Acesso (⚙️ por subtela, só admin):** lista explícita em `"21 - admin".bi_acesso`, com filtro por nome, função e situação e botões para a lista filtrada; histórico em `bi_acesso_log`. `bi_tela` é o catálogo e `bi_pode(uid, chave)` a regra (admin sempre; os demais, `dev_acesso` **e** marcado na lista). A trava está no banco: `app_bi_fin(p_tela, p_pecas)` só devolve as peças de dados que a subtela usa. Carga inicial: quem hoje abre a Gestão Financeira (`dev_acesso` **e** `fin_bi_pode`); as restritas nascem só para admin.
+- **RPCs:** `app_bi_menu`, `app_bi_acesso_listar(p_tela)`, `app_bi_acesso_set(p_telas[], p_pessoas[], p_ver)`, `app_bi_fin(p_tela, p_pecas[])`. As funções internas `fin_bi_dados`, `fin_bi_det_dados` e `fin_bi_aux_dados` são **cópias** de `app_fin_bi`, `_det` e `_aux` sem a checagem de acesso, geradas pela migração.
+- **Subtelas:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, Previsão de Pagamento, Econômico; restritas: Verificação de Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas, Adiantamentos.
+- **Gráfico histórico:** eixo Dia/Semana/Mês/Trimestre/Ano (na Financeira só Mês/Mês contrato/Ano desde a v690, §49), coluna ou linha, no período ou acumulado, comparação com orçado, MoM ou YoY em série ao lado e faixa de variação embaixo (nunca dois eixos). Clicar num período aprofunda; clicar em barra ou linha filtra a página e vira etiqueta removível.
+- **Comparação:** o período em andamento só é comparado até o mesmo dia do último dado (`finAte`), não até hoje. Sem período anterior completo aparece "sem base". Contas a pagar não tem histórico próprio: MoM e YoY desse indicador vêm da foto mensal (§40), só sem filtro de conta.
+- **Sobre os dados:** botão em cada subtela com origem, última carga (do banco), o que é cada linha, tratamento, como ler a comparação e cuidados.
+- **BI novo:** registrar `BIS.<bi>` em `bi.html` (`nome, telas, carrega, pronto, atual, origem, cargas, filtros`), as linhas em `bi_tela` e uma RPC `app_bi_<bi>` com `bi_pode`.
+- **Cuidados:**
+  - Mudou `app_fin_bi`, `_det` ou `_aux`? Rode `migracao_bi_modulo.sql` de novo para refazer as cópias (ela para se a função vier diferente do esperado).
+  - Mão de obra só como total, igual à tela antiga.
+
+## 42. Módulo BI — Gestão da Produção na página nova (2026-12-28, sw v683) · `docs/migracao_bi_modulo_prod.sql`
+
+3ª etapa. Entram em `bi.html` as 11 subtelas da Produção: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário e Base de O.S.; restritas a admin: Visão Geral, Plano Semanal e Mensal, Performance (IRVP) e Conferências e premissas. As regras de cálculo são as do §39, sem mudança.
+
+- **Dados:** `app_bi_prod(p_tela, p_pecas[])` com as peças `base` (planilhas + O.S. **sem** matrícula, endereço e ocorrência), `real` (O.S. completas, só em Detalhe por Atividade e Base de O.S.) e `perf` (só Visão Geral e Performance). Usa `"17 - sigos".prod_bi_dados()` e `prod_perf_dados()`, **cópias** de `app_prod_bi` e `app_prod_perf` sem a checagem de acesso, geradas pela migração.
+- **Seed do acesso:** quem hoje abre a Produção (`dev_acesso` **e** `prod_bi_pode`), nas 7 subtelas não restritas.
+- **Medição como padrão:** o eixo **Medição** (16 a 15; a 1ª vai até 15/09/2026) é o inicial das telas de produção e o MoM dos indicadores compara a medição em andamento com os mesmos dias da anterior. Dá para trocar para mês de calendário no gráfico. Faturamento e IRVP seguem o mês de calendário, como as planilhas.
+- **Página (`BIS.prod`):** ganhou o que serve aos próximos BIs: `padrao` (valor inicial dos filtros), `hoje`, `mudou(filtro)`, `rotulo(chave, valor)`; por subtela, `eixo`, `acum` e `soGraf` (abrir um período muda só o gráfico).
+- **Diferenças para a tela antiga, de propósito:** não há mais a linha **Total** no Orçado × Realizado por mês (somava metros, ramais e hidrômetros); o total aparece em R$ nos indicadores.
+- **Cuidados:**
+  - Mudou `app_prod_bi` ou `app_prod_perf`? Rode `migracao_bi_modulo_prod.sql` de novo para refazer as cópias.
+  - O.S. executada sem data entra no acumulado, mas não em nenhum período do gráfico.
+
+## 43. Módulo BI — Gestão de Pessoas com a Análise do ponto (2026-12-28, sw v684) · `docs/migracao_bi_modulo_pes.sql`
+
+4ª etapa. Entram em `bi.html` 7 subtelas: Visão Geral, Pessoas, Rotatividade, Ponto, **Horas e CLT**, **Inconsistências do ponto** e Qualidade dos Dados. As duas em negrito são as abas da Análise do ponto do RH (§22). As regras de cálculo são as das telas atuais, sem mudança.
+
+- **Dados:** `app_bi_pes(p_tela, p_pecas[], p_ini, p_fim, p_cons, p_area, p_func)`. Peças: `base` (cadastro × orçamento **sem nomes**, Visão Geral), `nome` (com nomes), `horas` (ponto por mês), `lim` (primeiro e último dia de ponto), `dias` (ponto dia a dia) e `trat` (andamento das inconsistências). Cada subtela só recebe as peças dela. Usa cópias de `app_pes_bi`, `app_pes_horas`, `app_rh_ponto_dias` e `app_rh_analise` sem a checagem antiga, geradas pela migração no schema `18 - rh`.
+- **Seed do acesso:** Horas e CLT e Inconsistências → quem tem a tela Análise do ponto (`rh_tela(uid,'analise')`); as outras 5 → quem já abre o BI de Pessoas (`dev_acesso` **e** `pes_bi_pode`).
+- **Ponto:** o filtro **Visão** troca entre Adesão e faltas e Horas e jornada (as duas páginas da tela antiga).
+- **Horas e CLT:** o ponto é buscado mês a mês; o servidor já olha 13 dias para trás, então o DSR e as sequências não quebram na virada do mês.
+- **Inconsistências:** o botão da tela abre `index.html?ir=rh_val` (Validação gestor), que mantém o acesso próprio.
+- **Página:** `redes()` no lugar de recarregar a cada filtro; `BIS.x.busca()` diz se o filtro exige dado novo; `barras(…,{em})` aceita texto por barra; cada barra pode ter a sua chave de filtro (`k`).
+- **Cuidados:** mudou `rhan*` (Análise do ponto do RH) no `index.html`? Mude também em `bi.html`. Mudou uma das quatro RPCs? Rode a migração de novo.
+
+## 44. Módulo BI — Estoque e Almoxarifado (2026-12-28, sw v685) · `docs/migracao_bi_modulo_almox.sql`
+
+5ª etapa. Junta num BI só o **BI Almoxarifado** (§28) e a área **Estoque** da Gestão de Suprimentos. 9 subtelas: Visão Geral, Consumo, EPI, Equipamentos e Ferramentas, Pendências, Estoque, Concentração e Obras, Itens em estoque e Qualidade do estoque. As regras de cálculo são as das telas atuais.
+
+- **Dados:** `app_bi_almox(p_tela, p_pecas[])`. Cada subtela do almoxarifado recebe só as listas que mostra; a Visão Geral vem **sem nome nem cargo**. As 4 de estoque recebem a peça `est` (itens, posições e cargas). Usa `"9 - suprimentos".almox_bi_dados()` e `estoque_bi_dados()`, cópias de `app_almox_bi` e `app_sup_bi_estoque` sem a checagem antiga, geradas pela migração.
+- **Seed do acesso:** as 5 primeiras → `almox_bi_pode`; as 3 últimas → `sup_bi_pode`; **Estoque** → os dois grupos, porque ela existe hoje nas duas telas antigas.
+- **O que é novo:** valor e itens em estoque ao longo do tempo (última posição conhecida de cada obra em cada data), tabela por área na Visão Geral, vencimento de EPI e de preventiva no gráfico, itens abaixo do estoque mínimo.
+- **Diferenças para as telas antigas, de propósito:** a lista de saldo por item fica só em Itens em estoque; a árvore consórcio › grupo › família virou tabela com filtro por clique (o subtotal aparece nos indicadores).
+- **Cuidados:**
+  - Em posse, em aberto e situação de equipamento são sempre a foto de hoje: o app não guarda a situação de datas passadas. Os gráficos dessas telas mostram **de quando** são os itens de hoje.
+  - Mudou `ALM_PAG`, `SPE_PAG` ou uma das duas RPCs? Mude também em `bi.html` e rode a migração de novo.
+  - `al.de[subtela]` guarda as listas de cada subtela em separado. Não junte: a Visão Geral vem sem nomes.
+
+## 45. Módulo BI — Gestão QSMS (2026-12-28, sw v686) · `docs/migracao_bi_modulo_qsms.sql`
+
+6ª etapa. Substitui o BI QSMS (`sst_bi`, §20): Inspeções, APR, DDS, CIPA e Reaterro e pavimento; só admin: Visão Geral, Acidentes, Próprios × terceiros, Saúde ocupacional e Treinamentos. Mesmas views (`bi_sst_*`) e mesmas medidas.
+
+- **Dados:** `app_bi_qsms(p_tela)`. Cada subtela recebe só as listas que mostra; a Visão Geral vem sem nome, matrícula nem descrição; a APR vem sem coordenada nem texto da verificação. Usa `"16 - qsms".sst_bi_dados()` e `apr_bi_dados()`, cópias de `app_sst_bi` e `app_qsms_listar` sem a checagem antiga (a migração para se alguma mudou). Mudou uma das duas? Rode a migração de novo.
+- **Seed do acesso:** as 5 abertas → `qsms_pode`; as outras 5 nascem só para admin. Vale a regra geral do módulo (§41): enquanto em desenvolvimento, só entra quem tem `dev_acesso`.
+- **Período:** todo o histórico, este mês, 3 meses, ano ou datas. Situação de ASO, treinamentos e mandato da CIPA é sempre a de hoje. Clicar numa coluna do gráfico filtra a página pelo intervalo.
+- **"Nenhum registro ainda"** (tabela vazia, `vazias`) é diferente de zero.
+- **O que é novo:** MoM e YoY, treinamentos e ASO pela data de vencimento, homem-hora de DDS e % verificado da APR no tempo, clique em qualquer barra filtra a página.
+- **Relatório de um registro:** o "Abrir" de Inspeções e Checklists vai para `index.html?ir=sst_insp|sst_check&id=<uuid>`, que segue o acesso do QSMS e volta para o BI (`volta='bi'`).
+- **Cuidados:** mudou `SEG_TIPOS`, `SEG_RISCOS` ou `QSMS_VERIF` no `index.html`? Mude também em `bi.html`.
+
+## 46. Módulo BI — Gestão de Frotas (2026-12-28, sw v687) · `docs/migracao_bi_modulo_frota.sql`
+
+7ª etapa. Substitui o BI de Frotas (`frota_bi`, §23): Resumo, Orçado × Realizado, Frota e Combustível; só admin: Qualidade dos Dados. Mesmas regras de cálculo.
+
+- **Dados:** `app_bi_frota(p_tela)`, que usa `"10 - Frotas".frota_bi_dados()`, cópia de `app_frota_bi` sem a checagem antiga (mudou uma? Rode a migração de novo). Resumo e Orçado × Realizado não recebem placa, pessoa nem posto.
+- **Seed do acesso:** `frota_bi_pode`; Qualidade nasce só para admin. Vale a regra geral do módulo (§41).
+- **Mês de referência** (`fRef`): o do filtro ou o último do período clicado no gráfico; sem escolha, hoje. Mês futuro mostra só o orçado.
+- **Combustível:** a comparação para no último abastecimento carregado, para não comparar um mês com carga pela metade com o anterior inteiro. A data que cai fora do mês do relatório vai para o dia 1 do mês do relatório.
+- **O que é novo:** Ativos, diferença e aderência ao longo do tempo, combustível no Resumo com MoM, gasto por veículo, ativos por setor, pendências por tipo. O antigo detalhe do item virou o clique no item (filtra a página toda) e a lista fica em Frota.
+
+## 47. Módulo BI — Gestão de Suprimentos (2026-12-28, sw v688) · `docs/migracao_bi_modulo_sup.sql`
+
+8ª etapa. Substitui a área Compras da Gestão de Suprimentos (`sup_bi`, §23): Visão Gerencial, Mesa do Comprador, Cotações, SLA e Lead Time, Estimativa sem Pedido e Itens. O Estoque está em Estoque e Almoxarifado (§44).
+
+- **Dados:** `app_bi_sup(p_tela)`, que usa `"9 - suprimentos".sup_bi_dados()`, cópia de `app_sup_bi` sem a checagem antiga (mudou uma? Rode a migração de novo). Além das views, manda as datas de nota (`nfs`), pedido (`peds`) e cotação (`cots`) dos mesmos relatórios, que a tela antiga não usava.
+- **Seed do acesso:** `sup_bi_pode`. Vale a regra geral do módulo (§41).
+- **Período** filtra pela data da solicitação. No gráfico, pedidos, entregas e notas usam a própria data; por isso clicar nesses indicadores não filtra a página.
+- **Cotação sem data:** a data só existe quando a cotação virou pedido. As outras contam nos indicadores, ficam fora do gráfico e aparecem em "Sem data".
+- **Sem histórico da fila:** cada relatório novo substitui o anterior inteiro. A fila ao longo do tempo depende da foto mensal (§40).
+- **O que é novo:** histórico de solicitações, pedidos, entregas, faturamento, cotações, medianas e estimativa, com MoM e YoY; previsão de recebimento; fonte única por comprador; medianas por comprador e grupo.
+
+## 48. Módulo BI — retirada das telas antigas (2026-12-28, sw v689)
+
+Última etapa. Saíram do `index.html` as telas `fin_bi`, `prod_bi`, `pessoas_bi`, `almox_bi`, `sst_bi`, `frota_bi` e `sup_bi`, com todo o código que só elas usavam (cerca de 260 KB). Sem migração.
+
+- **Hub `gi`:** três cards: **BI** (abre `bi.html`), **Carga dos BIs** e **Cadastros**.
+- **`*_acesso`** (Suprimentos, Frotas, Pessoas, Produção, Financeira) ficaram só para quem sobe arquivos, abertas em Administração › Acessos. Quem vê o quê é a ⚙️ de cada subtela no `bi.html` (§41). As colunas `*_bi_acesso` do perfil não liberam mais tela nenhuma; serviram de carga inicial.
+- **Análise do ponto do RH (`rh_analise`, §22) continua.** O RH não está em Em desenvolvimento e quem a usa sem `dev_acesso` ficaria sem ela. Quando o módulo BI for liberado, o card pode virar atalho para `bi.html?t=pes.hclt`.
+- **RPCs antigas** (`app_fin_bi`, `app_prod_bi`, `app_pes_bi`, `app_almox_bi`, `app_sst_bi`, `app_frota_bi`, `app_sup_bi`…) seguem no banco: as funções `*_dados` do módulo são copiadas delas. Não apague sem trocar a origem das cópias.
+- **Sem as migrações §41 a §47 aplicadas não há BI:** o card não aparece.
+
+## 49. Módulo BI — agrupar por, e conta nível 3 › nível 4 na Financeira (2026-12-28, sw v690)
+
+Ajustes pedidos pelo Sander depois de ver a Financeira com dados reais. Só `bi.html`, sem migração.
+
+- **Agrupar por (tabelas dos 7 BIs, em `tabela()`):** até dois níveis, com subtotal, número de linhas e % do total. `catLista` oferece sozinha as colunas de texto que se repetem; coluna de data vira mês. A escolha fica guardada no navegador (`bi_cat`) e o Excel sai na ordem dos grupos.
+- **O que entra no subtotal:** colunas de R$ e as contagens de `CAT_INT`. Preço unitário, média, prazo, acumulado, percentual e quantidade em unidades misturadas ficam em branco (`CAT_NAO`). Tabela que mistura unidades numa coluna aceita usa `semSoma:true`.
+- **Conta (Financeira):** o nível 4 nunca aparece sem o nível 3. As listas têm as duas colunas (`N3`, `N4`) e agrupar por nível 4 abre dentro do nível 3. Saíram a categoria (nível 1), o nível 2 e o responsável, dos filtros e dos blocos.
+- **Por conta (`finMatriz`):** junta as antigas matriz e barras por área. Cada linha traz a barra (mesma escala em todas) com traço do orçado e, na coluna de %, um medidor com a cor do farol. "Sem orçado" = conta com gasto e orçado zero. Clicar numa linha filtra a página inteira, menos a própria tabela (`finArv` usa `fora:'no'`).
+- **Histórico (Financeira, `finHist`):** só Mês, Mês contrato e Ano. Clicar num período filtra a página e o gráfico continua inteiro, com o período em destaque; clicar de novo limpa.
+- **Cuidado:** a mão de obra não entra nos subtotais das listas, porque só existe somada; a nota acima da lista mostra o valor.
+
+## 50. BI: barras dentro da tabela nos outros 6 BIs (2026-12-28, sw v691)
+
+Mesmo formato da Financeira (§49): onde a tabela e um bloco de barras mostravam a mesma dimensão, virou um bloco só. Sem SQL.
+
+- **Produção:** Produção × Meta, Realizado Diário (o resumo por serviço sobe para antes do dia a dia), Faturamento Diário (itens do TR) e Conferências (meta ÷ escopo mínimo).
+- **Pessoas:** Visão Geral (orçado × realizado; o gap por cargo continua em barras, ao lado do mês a mês), Ponto › Horas (por área), Horas e CLT (conformidade por regra e por área) e Inconsistências (por tipo, por área e por colaborador).
+- **Almoxarifado:** Visão Geral (por área) e Estoque (abre agrupado por família). **QSMS:** Visão Geral (vencidos por área). **Frotas:** Orçado × Realizado (abre agrupado por área). **Suprimentos:** Visão Gerencial (abre agrupado por obra; a linha "Todos" virou o subtotal do grupo).
+- Eixos de tempo e filtros desses BIs não mudaram: a retirada de dia/semana/trimestre, categoria e responsável vale só para a Financeira.
+
+**Opções novas de `tabela()`** em `public/bi.html`:
+
+| Opção | O que faz |
+|---|---|
+| `bar:{em,s,ref,max,f}` | barra na última coluna; `em` = última coluna que dá nome à linha na dica; `s` = `[nome, coluna ou função da linha, cor]`; `ref` = traço (orçado, meta); `max` limita a escala; `f` formata a dica |
+| `med:{coluna:[cor,cheio]}` | medidor fino embaixo do número; sem `cheio`, a escala é o maior valor da coluna |
+| `clica:{k,i,id}` | a célula da coluna `i` vira botão e filtra a página pelo filtro `k` |
+| `cat0:[…]` | agrupamento de abertura, enquanto a pessoa não escolher outro |
+| `sub(linhas)` | subtotal calculado (percentual, nota fiscal distinta) no lugar da soma das colunas |
+
+**Cuidados:** função em `bar.s`/`bar.ref` recebe a linha já sem cor (`cru`) e, no grupo, a linha de subtotal, onde coluna não somável é nula. A barra some quando o valor é nulo. Não coloque linha de subtotal dentro de `linhas`: ao agrupar ela conta em dobro; use `sub`.
+
+**Posição do gráfico (2026-12-28, sw v692):** a barra comparativa é sempre a última coluna, depois de todas as colunas da tabela, em `tabela()` e em `finMatriz()`. No computador ela fica presa à direita (`td.bc`/`th.bh` sticky): em tabela larga, as colunas rolam por baixo e o gráfico continua à vista. Abaixo de 1.241 px não fica presa.
+
+## 51. BI Gestão Financeira: tela restrita Aporte (2026-12-28, sw v694) · `docs/migracao_fin_aporte.sql`
+
+Subtela `fin.aporte` (nasce `so_admin`; liberar no ⚙️). Monta o aporte mensal dos dois consórcios e exporta o Excel com fórmulas, no formato da planilha validada.
+
+- **Banco**: tabela `"20 - financeiro".aporte` (RLS ligada, sem grants; premissas e ajustes em `cfg` jsonb). RPCs `app_bi_aporte` (abre), `app_bi_aporte_base` (parcelas em aberto até o fim do mês, saldo do banco, orçado dos 2 meses seguintes, contas de Mão de Obra) e `app_bi_aporte_salvar` (trava por `versao`; 0 = aporte novo). As três conferem `bi_pode(uid,'fin.aporte')`.
+- **Conta**: `apCalc` (pura) serve a tela e os valores guardados no Excel; `apXlsx` escreve as fórmulas com a mesma regra. **Mudou uma, mude a outra** e recalcule o arquivo no Excel para comparar.
+- **Janelas contíguas**: cada janela começa no dia seguinte ao fim da anterior. Na planilha antiga a 2ª começava no mesmo dia em que a 1ª terminava e contava o dia duas vezes.
+- **Ajustes manuais** (`cfg.lin`) são guardados pela chave `título|parcela|item|documento`; uma nova carga do SIENGE muda a base e mantém o ajuste das parcelas que continuam em aberto. Só o que difere do automático é gravado.
+- **Mão de obra** repete o aporte anterior (`cfg.mo`), 40% no dia 10 e 60% no dia 30; só entra a parcela posterior à data do extrato. Os valores ficam só no banco, nunca no repositório.
+- **Sem apropriação** entra na base como "Não", com aviso. Pagamento de pessoal chega sem nome e sem observação.
+- **Saldo previsto** no 1º dia do mês = saldo do banco no extrato (conta + aplicação) + aportes ainda fora do extrato − contas a pagar e mão de obra que vencem antes do mês. Vencida não sai do saldo: entra no aporte, na data das Premissas. Os aportes anteriores (`cfg.ant`, data e valor) são comparados com as entradas das consorciadas no extrato: com data até 3 dias antes da última entrada, só conta o que entrou (o que faltou vira aviso e aumenta o aporte); com data posterior, ainda é esperado. Extrato só com saídas não prova que o aporte não veio, por isso a referência é a última **entrada**. As linhas podem ser digitadas.
+- **Ordenar e filtrar** (v695): Base, Despesas por conta, Mão de obra e Orçado ordenam pelo cabeçalho (`apOrd`, mesmo `data-ord` dos outros BIs); a Base tem filtro por credor. A ordem vale só na tela: o Excel sai na ordem do modelo.
+- **Apropriar na tela** (v696): título sem apropriação ganha a lista do Plano de Contas na coluna da conta (`cfg.lin[k].c` = nível 4; em lote por "Apropriar as sem conta em"). Com a conta, entra no aporte e no Excel (em azul). Vale só para o aporte, passa para o aporte seguinte e perde para a apropriação do SIENGE quando ela chegar.
+- **Aporte só em dia útil** (v697): as datas padrão (7, 15 e 21) antecipam para o dia útil anterior (`apJanUtil`), considerando os feriados das Premissas; isso não muda o valor, porque os pagamentos automáticos já caem em dia útil. Data mudada à mão para dia não útil gera aviso com botão para corrigir. No Excel, Premissas E14:E16 faz a mesma verificação.
+- **Saldo do banco digitado** (v698): quando o extrato do SIENGE está incompleto, o "Saldo no banco" pode ser digitado no resumo de cada consórcio (`cfg.banco[e]` = `{v, d, rec?, ent?}`); apagar volta ao extrato. Vale só para aquele aporte: não passa para o seguinte. Título sem conta marcado "Não" à mão (ex.: já pago no banco) sai do aviso de sem apropriação.
+
+**Card BI em Suporte (sw v699):** saiu de "Em desenvolvimento" e fica em Suporte; o acesso não muda (só `dev_acesso`, como exige `app_bi_menu`).
