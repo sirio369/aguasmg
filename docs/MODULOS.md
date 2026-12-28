@@ -1360,6 +1360,16 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   tipo entrega/substituição (`em`, `qt`, `tamanho`) + `posse`/`vence_em` dos itens sem `substituido_em`/`devolvido_em`.
   A comparação é por **material/EPI** (EPI ignora o tamanho; o tamanho anterior aparece no aviso).
 
+- **Modo demonstração (2026-12-28, temporário, `docs/migracao_almox_modo_demonstracao.sql`, só banco):** quem está em
+  `"9 - suprimentos".sup_demo` (com prazo `ate`, no máximo 15 dias) faz sozinho o fluxo de Insumos/Ferramentas: aprova o
+  próprio pedido e recebe todos os avisos dele (aprovador, almoxarife e solicitante). Os avisos desses pedidos **não** vão
+  para os aprovadores nem para o almoxarife, mas o pedido aparece nas filas deles. Para os demais nada muda. Sem tela nem
+  RPC: liga por `insert` e desliga por `delete` na tabela. `docs/migracao_almox_modo_demonstracao_todos.sql` estende os avisos a
+  EPI/uniforme (pedido, troca, devolução), devolução de ferramenta e Equipamentos. `docs/migracao_almox_modo_demonstracao_reverter.sql` remove tudo.
+  ⚠️ A exceção fica em `sup_e_aprovador_de`, então enquanto ligada também libera a autoaprovação de EPI dessa pessoa.
+- ⚠️ **Admin em produção (lido em 2026-12-28):** `sup_e_aprovador_de` **não** tem a cláusula de admin que está em
+  `migracao_aprovacao_por_aprovador.sql`; admin só vê e aprova pedido de quem o tem como Aprovador 1/2.
+
 ### 5.1 Insumos
 - Fluxo: **solicitar → aprovar (aprovador pode editar qtd/cancelar item) → segregar (almoxarife:
   existe/parcial/falta, gera código) → retirar (código) → consumir na OS**.
