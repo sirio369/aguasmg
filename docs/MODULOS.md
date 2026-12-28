@@ -6475,3 +6475,17 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - Mudou `app_fin_bi`, `_det` ou `_aux`? Rode `migracao_bi_modulo.sql` de novo para refazer as cópias (ela para se a função vier diferente do esperado).
   - Tirar alguém na ⚙️ **não** bloqueia a tela antiga `fin_bi`, que segue a regra dela até ser removida.
   - Mão de obra só como total, igual à tela antiga.
+
+## 42. Módulo BI — Gestão da Produção na página nova (2026-12-28, sw v669) · `docs/migracao_bi_modulo_prod.sql`
+
+3ª etapa. Entram em `bi.html` as 11 subtelas da Produção: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário e Base de O.S.; restritas a admin: Visão Geral, Plano Semanal e Mensal, Performance (IRVP) e Conferências e premissas. As regras de cálculo são as do §39, sem mudança.
+
+- **Dados:** `app_bi_prod(p_tela, p_pecas[])` com as peças `base` (planilhas + O.S. **sem** matrícula, endereço e ocorrência), `real` (O.S. completas, só em Detalhe por Atividade e Base de O.S.) e `perf` (só Visão Geral e Performance). Usa `"17 - sigos".prod_bi_dados()` e `prod_perf_dados()`, **cópias** de `app_prod_bi` e `app_prod_perf` sem a checagem de acesso, geradas pela migração.
+- **Seed do acesso:** quem hoje abre a Produção (`dev_acesso` **e** `prod_bi_pode`), nas 7 subtelas não restritas.
+- **Medição como padrão:** o eixo **Medição** (16 a 15; a 1ª vai até 15/09/2026) é o inicial das telas de produção e o MoM dos indicadores compara a medição em andamento com os mesmos dias da anterior. Dá para trocar para mês de calendário no gráfico. Faturamento e IRVP seguem o mês de calendário, como as planilhas.
+- **Página (`BIS.prod`):** ganhou o que serve aos próximos BIs: `padrao` (valor inicial dos filtros), `hoje`, `mudou(filtro)`, `rotulo(chave, valor)`; por subtela, `eixo`, `acum` e `soGraf` (abrir um período muda só o gráfico).
+- **Diferenças para a tela antiga, de propósito:** não há mais a linha **Total** no Orçado × Realizado por mês (somava metros, ramais e hidrômetros); o total aparece em R$ nos indicadores.
+- **Cuidados:**
+  - As funções `prd*` de cálculo foram copiadas do `index.html`: enquanto as duas telas existirem, mudou uma, mude a outra.
+  - Mudou `app_prod_bi` ou `app_prod_perf`? Rode `migracao_bi_modulo_prod.sql` de novo para refazer as cópias.
+  - O.S. executada sem data entra no acumulado, mas não em nenhum período do gráfico.

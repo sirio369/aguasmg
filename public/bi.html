@@ -53,7 +53,7 @@ main{display:flex;flex-direction:column}
 .hb{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr) 76px;gap:8px;align-items:center;border:0;background:none;text-align:left;padding:5px 4px;border-radius:7px;font-size:13px;width:100%;flex:1 1 38px;max-height:64px}.gr .hb{max-height:none}.gr .hb u{height:26px}
 button.hb:hover{background:var(--sf2)}.hb.off{opacity:.38}.hb u{position:relative;display:flex;gap:2px;height:14px;background:var(--sf2);border-radius:4px;text-decoration:none}.hb u i{display:block;height:100%}.hb u i:last-of-type{border-radius:0 4px 4px 0}.hb u s{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);border-radius:2px}.hb em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.hb span{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.25}
 .scroll{overflow:auto;max-height:440px;flex:1}@media(min-width:1241px){.w8 .scroll{max-height:none;height:0;min-height:var(--mh,440px)}}table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--ln);white-space:nowrap}td.q{white-space:normal;min-width:170px;max-width:380px;overflow-wrap:anywhere}th{color:var(--mut);font-weight:600;position:sticky;top:0;background:var(--sf);z-index:1}th button{border:0;background:none;padding:0;font-weight:600;color:inherit}.n{text-align:right;font-variant-numeric:tabular-nums}tr.tot td{font-weight:600;background:var(--sf2);position:sticky;bottom:0}
-tr.no{cursor:pointer}tr.no:hover td{background:var(--sf2)}tr.no.sel td{background:var(--acbg)}tr.no td:first-child{white-space:normal;min-width:190px}th:first-child,td:first-child{padding-left:14px}th:last-child,td:last-child{padding-right:14px}
+.fx th:first-child,.fx td:first-child{position:sticky;left:0;background:var(--sf);z-index:1}.fx th:first-child{z-index:2}.fx .tot td:first-child{background:var(--sf2);z-index:2}tr.no{cursor:pointer}tr.no:hover td{background:var(--sf2)}tr.no.sel td{background:var(--acbg)}tr.no td:first-child{white-space:normal;min-width:190px}th:first-child,td:first-child{padding-left:14px}th:last-child,td:last-child{padding-right:14px}
 .far{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 #tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--sf);padding:7px 10px;border-radius:8px;font-size:13px;display:none;max-width:280px;white-space:pre-line}
 dialog{border:1px solid var(--ln);border-radius:14px;background:var(--sf);color:var(--ink);max-width:640px;width:calc(100% - 28px);padding:18px 20px;max-height:86vh}dialog::backdrop{background:#0009}
@@ -106,7 +106,7 @@ let PRM={'fin.dia_virada':19,'fin.inicio_contrato':'2026-07-19','fin.farol_amare
 const LS={ler(k,p){ try{ return JSON.parse(localStorage.getItem('bi_'+k))??p; }catch(e){ return p; } },gravar(k,v){ try{ localStorage.setItem('bi_'+k,JSON.stringify(v)); }catch(e){} }};
 // ---------- ESTADO ----------
 // f = filtros do topo · x = filtros por clique · jan = período aberto por clique no gráfico · no = linha escolhida na matriz
-const S={tela:'',aberto:'',admin:false,telas:[],f:{per:'todo',de:'',ate:'',e:'',resp:'',n3:'',d4:''},x:{},jan:null,med:{},eixo:LS.ler('eixo','mes'),forma:LS.ler('forma','coluna'),cmp:'orc',acum:false,
+const S={tela:'',aberto:'',admin:false,telas:[],f:{},x:{},jan:null,med:{},eixo:LS.ler('eixo','mes'),forma:LS.ler('forma','coluna'),cmp:'orc',acum:false,eixoT:{},acumT:{},
   ab:null,no:null,aba:'real',visao:'conta',ord:{},max:{}};
 const BIS={}, ORDEM=['fin','prod','pes','almox','qsms','frota','sup'];
 const biDe=k=>k.split('.')[0], telaDef=()=>BIS[biDe(S.tela)].telas[S.tela.split('.')[1]];
@@ -116,8 +116,8 @@ const XL={}; let HIST=null;
 const variacao=(a,b,bom,pp)=>{ if(a==null||b==null||(!pp&&!b)) return ['sem base','ne']; const p=pp?(a-b)*100:(a/b-1)*100, t=nf(Math.abs(p),1); if(t==='0') return ['0'+(pp?' p.p.':'%'),'ne'];
   return [(p>0?'+':'−')+(Math.abs(p)>=1000?'999+':t)+(pp?' p.p.':'%'),!bom||(!pp&&b<0)?'ne':(p>0)===(bom>0)?'up':'dn']; };
 // indicador de fluxo: mês em andamento (ou período aberto) contra os mesmos dias do mês e do ano anteriores
-function mudou(fn,{ini,ate,bom=0,pp}){
-  const a=S.jan?S.jan.a:ate.slice(0,8)+'01', z=S.jan?(S.jan.b>ate?ate:S.jan.b):ate, um=S.jan?S.jan.mm||1:1, c=a>z?null:fn(a,z);
+function mudou(fn,{ini,ate,bom=0,pp,de}){
+  const a=S.jan?S.jan.a:de||ate.slice(0,8)+'01', z=S.jan?(S.jan.b>ate?ate:S.jan.b):ate, um=S.jan?S.jan.mm||1:1, c=a>z?null:fn(a,z);
   const g=n=>{ const x=desl(a,n), y=desl(z,n,1); return x<inicio(ini)?null:fn(x,y); };
   const base='Compara '+dia(a)+' a '+dia(z)+' com os mesmos dias', r=[['MoM',variacao(c,g(-um),bom,pp)],['YoY',variacao(c,g(-12),bom,pp)]];
   return `<div title="${base}">${r.map(([n,[t,k]])=>`<span class="${k}">${n} ${t}</span>`).join('')}</div>`; }
@@ -127,14 +127,15 @@ const card=(w,t,corpo,ctl='')=>`<section class="card w${w}"><div class="ph"><h3>
 const seg=(k,op,atual)=>`<span class="seg" role="group">${op.map(([v,l,off])=>`<button data-seg="${k}" data-v="${v}" class="${atual===v?'on':''}" aria-pressed="${atual===v}"${off?' disabled':''}>${l}</button>`).join('')}</span>`;
 const vazio='<p class="msg">Sem dados neste filtro.</p>';
 const btnXl=(id,nome,cab,linhas)=>{ XL[id]={nome,cab,linhas}; return linhas.length?`<button class="b" data-xl="${id}">Excel</button>`:''; };
-// tipos de coluna: m = R$ · d = data · i = número · q = texto longo
-function tabela(w,t,id,cab,linhas,tipos,{nota='',ctl=''}={}){
+// tipos de coluna: m = R$ · d = data · i = número · p = % · q = texto longo; célula {v,c} = valor com cor de situação; tot = linha de total; fixa = 1ª coluna parada
+const cru=v=>v&&typeof v==='object'?v.v:v;
+function tabela(w,t,id,cab,linhas,tipos,{nota='',ctl='',tot=null,fixa=false}={}){
   const o=S.ord[id], max=S.max[id]||100; let L=linhas;
-  if(o){ const vz=v=>v==null||v===''; L=linhas.slice().sort((a,b)=>{ const x=a[o.c],y=b[o.c]; if(vz(x)||vz(y)) return vz(x)-vz(y); return (typeof x==='number'&&typeof y==='number'?x-y:cmpTx(x,y))*o.s; }); }
-  const cel=(v,k)=>v==null||v===''?'—':k==='m'?brl(v):k==='d'?dia(v):k==='i'?nf(v,1):esc(v);
-  return card(w,t,(nota?`<p class="nt">${nota}</p>`:'')+(linhas.length?`<div class="scroll"><table><thead><tr>${cab.map((c,i)=>`<th class="${'mi'.includes(tipos[i]||'x')?'n':''}" aria-sort="${o&&o.c===i?(o.s>0?'ascending':'descending'):'none'}"><button data-ord="${id}" data-c="${i}">${c}${o&&o.c===i?(o.s>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>`
-    +L.slice(0,max).map(l=>'<tr>'+l.map((v,i)=>`<td class="${'mi'.includes(tipos[i]||'x')?'n':tipos[i]==='q'?'q':''}">${cel(v,tipos[i])}</td>`).join('')+'</tr>').join('')+'</tbody></table></div>'
-    +(L.length>max?`<div class="nt">${nf(max)} de ${nf(L.length)} linhas. <button class="b" data-mais="${id}">Mostrar mais</button></div>`:''):vazio),ctl+btnXl(id,id,cab,linhas)); }
+  if(o){ const vz=v=>v==null||v===''; L=linhas.slice().sort((a,b)=>{ const x=cru(a[o.c]),y=cru(b[o.c]); if(vz(x)||vz(y)) return vz(x)-vz(y); return (typeof x==='number'&&typeof y==='number'?x-y:cmpTx(x,y))*o.s; }); }
+  const cel=(v,k)=>v&&typeof v==='object'?`<b style="color:var(--${v.c})">${cel(v.v,k)}</b>`:v==null||v===''?'—':k==='m'?brl(v):k==='d'?dia(v):k==='i'?nf(v,1).replace('-','−'):k==='p'?pct(v):esc(v), cls=(v,i)=>'mip'.includes(tipos[i]||'x')?'n':tipos[i]==='q'?'q':'', lin=l=>l.map((v,i)=>`<td class="${cls(v,i)}">${cel(v,tipos[i])}</td>`).join('');
+  return card(w,t,(nota?`<p class="nt">${nota}</p>`:'')+(linhas.length?`<div class="scroll"><table${fixa?' class="fx"':''}><thead><tr>${cab.map((c,i)=>`<th class="${'mip'.includes(tipos[i]||'x')?'n':''}" aria-sort="${o&&o.c===i?(o.s>0?'ascending':'descending'):'none'}"><button data-ord="${id}" data-c="${i}">${c}${o&&o.c===i?(o.s>0?' ↑':' ↓'):''}</button></th>`).join('')}</tr></thead><tbody>`
+    +L.slice(0,max).map(l=>'<tr>'+lin(l)+'</tr>').join('')+(tot?`<tr class="tot">${lin(tot)}</tr>`:'')+'</tbody></table></div>'
+    +(L.length>max?`<div class="nt">${nf(max)} de ${nf(L.length)} linhas. <button class="b" data-mais="${id}">Mostrar mais</button></div>`:''):vazio),ctl+btnXl(id,id,cab,tot?[...linhas,tot]:linhas)); }
 // barras que filtram: L = [{n,id,v:[…],ref}] · series = [[nome,cor],…] · ref = traço (ex.: orçado)
 function barras(w,t,campo,L,series,{ref='',max=9,resto=true,fmt=brlC,full=brl,ctl=''}={}){
   L=L.filter(x=>x.v.some(v=>v)||x.ref); if(!L.length) return card(w,t,vazio,ctl);
@@ -146,6 +147,8 @@ function barras(w,t,campo,L,series,{ref='',max=9,resto=true,fmt=brlC,full=brl,ct
       return `<${tag} class="hb ${sel!=null&&sel!==x.id?'off':''}" ${tag==='button'?`data-x="${esc(campo)}" data-id="${esc(x.id)}" aria-pressed="${sel===x.id}"`:''} data-tip="${esc(tip)}"><span>${esc(x.n)}</span><u>${x.v.map((v,i)=>v?`<i style="width:${Math.abs(v)/mx*100}%;background:var(--${series[i][1]})"></i>`:'').join('')}${x.ref?`<s style="left:calc(${x.ref/mx*100}% - 2px)"></s>`:''}</u><em>${fmt(soma(x.v,v=>v))}</em></${tag}>`; }).join('')+'</div>',ctl); }
 // ---------- GRÁFICO HISTÓRICO ----------
 // medida = {n, f(a,b), ini, ate, futuro?, bom, fmt, refs:{orc:{n,f}}}; ref orçado usa o período inteiro, não só até hoje
+// medição: de 16 a 15, com o nome do mês em que fecha; a primeira vai até 15/09/2026
+const medicao=d=>d<='2026-08-15'?'2026-09-01':+d.slice(8)<=15?d.slice(0,8)+'01':desl(d.slice(0,8)+'01',1);
 const EIXOS=[['dia','Dia'],['semana','Semana'],['mes','Mês'],['tri','Trimestre'],['ano','Ano']];
 function periodos(a,z,eixo){
   const o=[]; let s=a;
@@ -155,20 +158,21 @@ function periodos(a,z,eixo){
     else if(eixo==='tri'){ const t=Math.floor((m-1)/3); e=iso(new Date(Date.UTC(y,t*3+3,0,12))); l=(t+1)+'º tri/'+s.slice(2,4); }
     else if(eixo==='ano'){ e=y+'-12-31'; l=String(y); }
     else if(eixo==='mc'){ const v=+PRM['fin.dia_virada'], k=FINB_P.mesContrato(s); e=k===1?mais(PRM['fin.inicio_contrato'],-1):mais(+s.slice(8)>=v?desl(s.slice(0,8)+'01',1).slice(0,8)+String(v).padStart(2,'0'):s.slice(0,8)+String(v).padStart(2,'0'),-1); l='M'+k; }
+    else if(eixo==='med'){ const m0=medicao(s); e=m0.slice(0,8)+'15'; l=mesL(m0); }
     else { e=fimMes(s); l=mesL(s); }
     o.push({a:s,b:e>z?z:e,cheio:e,l}); s=mais(e,1); }
   return o; }
-const eixoAtual=()=>S.jan?(ndias(S.jan.a,S.jan.b)<=45?'dia':'mes'):S.eixo;
-function cardHist(w,meds,limites,{contrato}={}){
+const eixoAtual=()=>S.jan?(ndias(S.jan.a,S.jan.b)<=45?'dia':telaDef().eixo==='med'?'med':'mes'):S.eixoT[S.tela]||telaDef().eixo||S.eixo, acumAtual=()=>S.acumT[S.tela]??telaDef().acum??S.acum;
+function cardHist(w,meds,limites,{contrato,eixos}={}){
   const ks=Object.keys(meds); let k=S.med[S.tela]; if(!meds[k]) k=ks[0];
-  const M=meds[k], ex=eixoAtual(), eixo=ex==='mc'&&!contrato?'mes':ex, curto=eixo==='dia'||eixo==='semana', temRef=M.refs&&M.refs.orc&&!curto, cmp=S.cmp==='orc'&&!temRef?(M.refs&&M.refs.orc?'nao':M.cmp||'mom'):S.cmp;
+  const M=meds[k], ex=eixoAtual(), OP=eixos||(contrato?[...EIXOS.slice(0,3),['mc','Mês contrato'],...EIXOS.slice(3)]:EIXOS), eixo=S.jan&&ex==='dia'&&eixos&&!OP.some(o=>o[0]==='dia')?OP[0][0]:S.jan||OP.some(o=>o[0]===ex)?ex:'mes', curto=eixo==='dia'||eixo==='semana', temRef=M.refs&&M.refs.orc&&(!curto||M.refs.orc.diario), cmp=S.cmp==='orc'&&!temRef?(M.refs&&M.refs.orc?'nao':M.cmp||'mom'):S.cmp;
   HIST={M,limites,eixo,cmp};
   const op=[['nao','Sem comparação'],...(M.refs&&M.refs.orc?[['orc',M.refs.orc.bt||'Orçado',!temRef]]:[]),['mom','MoM'],['yoy','YoY']];
   return card(w,'Histórico',`<div class="pb"><div id="hav"></div><div class="lg" id="lg"></div><div class="ch" id="hist"></div></div>`,
     (ks.length>1?`<select id="hmed" aria-label="Indicador do gráfico">${ks.map(q=>`<option value="${q}"${q===k?' selected':''}>${meds[q].n}</option>`).join('')}</select>`:'')
-    +(S.jan?'':seg('eixo',contrato?[...EIXOS.slice(0,3),['mc','Mês contrato'],...EIXOS.slice(3)]:EIXOS,eixo))+seg('forma',[['coluna','Coluna'],['linha','Linha']],S.forma)+seg('acum',[['0','No período'],['1','Acumulado']],S.acum?'1':'0')+seg('cmp',op,cmp)); }
+    +(S.jan?'':seg('eixo',OP,eixo))+seg('forma',[['coluna','Coluna'],['linha','Linha']],S.forma)+(M.media?'':seg('acum',[['0','No período'],['1','Acumulado']],acumAtual()?'1':'0'))+seg('cmp',op,cmp)); }
 function desenhaHist(){
-  const el=$('#hist'); if(!el||!HIST) return; const {M,limites:[la,lb],eixo,cmp}=HIST, fmt=M.fmt||brl, curta=M.curta||brlC, ac=S.acum;
+  const el=$('#hist'); if(!el||!HIST) return; const {M,limites:[la,lb],eixo,cmp}=HIST, fmt=M.fmt||brl, curta=M.curta||brlC, ac=acumAtual()&&!M.media;
   const a=la&&la>M.ini?la:M.ini, z=M.futuro?(lb&&lb<M.fim?lb:M.fim):(lb&&lb<M.ate?lb:M.ate);
   if(!M.ini||a>z){ el.innerHTML=vazio; $('#lg').innerHTML=''; $('#hav').innerHTML=''; return; }
   const B=periodos(a,z,eixo), passo=eixo==='tri'?-3:eixo==='ano'?-12:-1, sh=cmp==='yoy'?-12:passo, R=cmp==='orc'?M.refs.orc:null;
@@ -182,16 +186,16 @@ function desenhaHist(){
   if(S.forma==='linha') g+=(temC?linha(pv,'var(--ref)',1):'')+linha(v,'var(--s1)');
   else { const lw=Math.max(1,Math.min(bw*(temC?.38:.66),40)), col=(q,x,c)=>{ if(!q) return ''; const h=Math.max(1,Math.abs(y(q)-y(0))), r=Math.min(3,lw/2,h), s=q>0?1:-1; return `<path d="M${x} ${y(0)}V${y(0)-s*(h-r)}q0 ${-s*r} ${r} ${-s*r}h${lw-2*r}q${r} 0 ${r} ${s*r}V${y(0)}z" fill="${c}"/>`; };
     B.forEach((b,i)=>{ g+=temC?col(pv[i],X(i)-lw-1,'var(--ref)')+col(v[i],X(i)+1,'var(--s1)'):col(v[i],X(i)-lw/2,'var(--s1)'); }); }
-  const bom=R?R.bom:M.bom, dv=B.map((_,i)=>pv[i]&&v[i]!=null?(v[i]/pv[i]-1)*100:null);
-  if(temC){ const y0=H+dH/2+4, dm=Math.max(10,...dv.map(x=>Math.min(150,Math.abs(x||0)))); g+=`<line x1="${pl}" x2="${W-pr}" y1="${y0}" y2="${y0}" stroke="var(--mut)"/><text x="${pl-6}" y="${y0+4}" text-anchor="end">Variação</text>`;
-    dv.forEach((q,i)=>{ if(q==null) return; const h=Math.min(150,Math.abs(q))/dm*22, lw=Math.min(bw*.5,26); g+=`<rect x="${X(i)-lw/2}" width="${lw}" y="${q>0?y0-h:y0}" height="${h}" fill="var(--${!bom?'mut':(q>0)===(bom>0)?'ok':'bad'})" rx="2"/>`; if(bw>46) g+=`<text x="${X(i)}" y="${q>0?y0-h-4:y0+h+13}" text-anchor="middle">${Math.abs(q)<.5?'0':(q>0?'+':'−')+(Math.abs(q)>=1000?'999+':nf(Math.abs(q)))}%</text>`; }); }
-  const ev=Math.max(1,Math.ceil(46/bw)), abre=!S.jan&&eixo!=='dia', nomeC=R?R.n:cmp==='yoy'?'Mesmo período do ano anterior':eixo==='tri'?'Trimestre anterior':eixo==='ano'?'Ano anterior':'Mês anterior';
-  const txt=i=>`${B[i].l}${!M.futuro&&B[i].b<B[i].cheio&&B[i].b===M.ate?' (até '+dia(M.ate).slice(0,5)+')':''}\n${M.n}: ${v[i]==null?'—':fmt(v[i])}`+(cmp==='nao'?'':`\n${nomeC}: ${pv[i]==null?'sem dados':fmt(pv[i])}\nVariação: ${variacao(v[i],pv[i],0)[0]}`);
+  const bom=R?R.bom:M.bom, dv=B.map((_,i)=>M.pp?(pv[i]!=null&&v[i]!=null?(v[i]-pv[i])*100:null):pv[i]&&v[i]!=null?(v[i]/pv[i]-1)*100:null);
+  if(temC){ const y0=H+dH/2+4, dm=Math.max(10,...dv.map(x=>Math.min(150,Math.abs(x||0)))); g+=`<line x1="${pl}" x2="${W-pr}" y1="${y0}" y2="${y0}" stroke="var(--mut)"/><text x="${pl-6}" y="${y0+4}" text-anchor="end">${M.pp?'Var. (p.p.)':'Variação'}</text>`;
+    dv.forEach((q,i)=>{ if(q==null) return; const h=Math.min(150,Math.abs(q))/dm*22, lw=Math.min(bw*.5,26); g+=`<rect x="${X(i)-lw/2}" width="${lw}" y="${q>0?y0-h:y0}" height="${h}" fill="var(--${!bom?'mut':(q>0)===(bom>0)?'ok':'bad'})" rx="2"/>`; if(bw>46) g+=`<text x="${X(i)}" y="${q>0?y0-h-4:y0+h+13}" text-anchor="middle">${Math.abs(q)<.5?'0':(q>0?'+':'−')+(Math.abs(q)>=1000?'999+':nf(Math.abs(q)))}${M.pp?'':'%'}</text>`; }); }
+  const ev=Math.max(1,Math.ceil(46/bw)), abre=!S.jan&&eixo!=='dia'&&!M.semAbrir, nomeC=R?R.n:cmp==='yoy'?'Mesmo período do ano anterior':eixo==='tri'?'Trimestre anterior':eixo==='ano'?'Ano anterior':eixo==='med'?'Medição anterior':'Mês anterior';
+  const txt=i=>`${B[i].l}${!M.futuro&&B[i].b<B[i].cheio&&B[i].b===M.ate?' (até '+dia(M.ate).slice(0,5)+')':''}\n${M.n}: ${v[i]==null?'—':fmt(v[i])}`+(cmp==='nao'?'':`\n${nomeC}: ${pv[i]==null?'sem dados':fmt(pv[i])}\nVariação: ${variacao(v[i],pv[i],0,M.pp)[0]}`);
   B.forEach((b,i)=>{ if(i%ev===0) g+=`<text x="${X(i)}" y="${H-6}" text-anchor="middle">${b.l}</text>`; g+=`<rect class="hit" data-i="${i}" x="${pl+bw*i}" y="0" width="${bw}" height="${H+dH}" fill="transparent"${abre?` tabindex="0" role="button" style="cursor:pointer" aria-label="${esc(txt(i).replace(/\n/g,', '))}. Abrir período"`:''}/>`; });
   el.innerHTML=`<svg height="${H+dH}" role="group" aria-label="${esc(M.n)} ao longo do tempo">${g}</svg>`;
   $('#lg').innerHTML=`<span><i style="background:var(--s1)"></i>${M.n}${ac?' acumulado':''}</span>`+(temC?`<span><i style="background:var(--ref)"></i>${nomeC}${ac&&R?' acumulado':''}</span>`:'');
   el.querySelectorAll('.hit').forEach(h=>{ const i=+h.dataset.i; h.onpointermove=e=>tip(e,txt(i)); h.onpointerleave=tipSai; if(!abre) return;
-    const vai=()=>{ tipSai(); S.jan={a:B[i].a,b:B[i].cheio,l:B[i].l,mm:{mes:1,mc:1,tri:3,ano:12}[eixo]||0}; S.no=null; desenha(); }; h.onclick=vai; h.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); vai(); } }; }); }
+    const vai=()=>{ tipSai(); S.jan={a:B[i].a,b:B[i].cheio,l:B[i].l,mm:{mes:1,mc:1,med:1,tri:3,ano:12}[eixo]||0}; S.no=null; desenha(); }; h.onclick=vai; h.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); vai(); } }; }); }
 function tip(e,t){ const o=$('#tip'); o.textContent=t; o.style.display='block'; o.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-o.offsetWidth-8))+'px'; o.style.top=Math.max(8,Math.min(e.clientY+14,innerHeight-o.offsetHeight-8))+'px'; }
 const tipSai=()=>{ $('#tip').style.display='none'; };
 // ---------- GESTÃO FINANCEIRA ----------
@@ -488,7 +492,8 @@ forac:{l:'Uma baixa do SIENGE que não saiu das contas monitoradas.',t:['Saem os
 adt:{l:'Um adiantamento (documento ADT) do SIENGE.',t:['As NFs do mesmo fornecedor abatem os adiantamentos do mais antigo para o mais novo.','Saldo = adiantado − abatido por NF.'],x:['Quando há várias NFs do fornecedor no mesmo dia, a lista de NFs pode mudar de ordem, sem mudar o saldo.']}};
 const FIN_ORI={orc:'Orçamento Aprovado (.xlsx)',ext:'Extrato bancário e Apropriações manuais',apg:'Consulta de Parcelas do SIENGE',eco:'Consulta de Parcelas do SIENGE',det:'Orçamento Aprovado, abas de detalhe',aux:'Consulta de Parcelas do SIENGE e Extrato bancário',foto:'Foto mensal dos indicadores'};
 Object.entries(FIN_SOBRE).forEach(([k,s])=>FT[k].sobre=s);
-BIS.fin={nome:'Gestão Financeira',telas:FT,carrega:finCarrega,
+BIS.fin={nome:'Gestão Financeira',telas:FT,carrega:finCarrega,padrao:{per:'todo',de:'',ate:'',e:'',resp:'',n3:'',d4:''},hoje:()=>fin.r?fin.r.hoje:iso(new Date()),
+  mudou(k){ if((k==='n3'||k==='resp')&&S.f.d4&&fin.r&&![...fin.r.plano.values()].some(x=>x.d4===S.f.d4&&(!S.f.n3||x.n3===S.f.n3)&&(!S.f.resp||x.resp===S.f.resp))) S.f.d4=''; },
   pronto:()=>!!fin.r, atual:()=>(fin.r.atualizado?'Extrato até '+dia(fin.r.atualizado):'Sem extrato carregado'),
   origem:p=>[...new Set(p.map(k=>FIN_ORI[k]))], cargas:()=>(fin.r.cargas||[]).map(c=>[FIN_CARGA[c.tipo]||c.tipo,c.em]),
   filtros(){ const T=telaDef(), PER=T.per||FIN_PER, uq=(k,L)=>[...new Set(L.map(x=>x[k]).filter(Boolean))].sort(cmpTx).map(v=>[v,v]);
@@ -496,17 +501,401 @@ BIS.fin={nome:'Gestão Financeira',telas:FT,carrega:finCarrega,
     let h=campo('per','Período',PER,false); if(S.f.per==='per') h+=campoD('de','De')+campoD('ate','Até');
     if(T.aux) return h+T.aux.sel.map(([k,n])=>`<label>${n}<select data-sx="${k}" class="${S.x[k]!=null?'on':''}"><option value="">Todos</option>${[...new Set(T.aux.base().filter(x=>!(k==='func'&&x.item==='Mão de Obra')).map(x=>auxV(x,k)))].sort(cmpTx).map(v=>`<option${S.x[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`).join('');
     const pl=[...fin.r.plano.values()]; return h+campo('e','Consórcio',Object.entries(FIN_EMP))+campo('n3','Área (nível 3)',uq('n3',pl))+campo('d4','Conta (nível 4)',uq('d4',pl.filter(x=>(!S.f.resp||x.resp===S.f.resp)&&(!S.f.n3||x.n3===S.f.n3))))+campo('resp','Responsável',uq('resp',pl)); }};
+// ---------- GESTÃO DA PRODUÇÃO ----------
+// Dados: app_bi_prod(subtela, peças). Modelo e medidas copiados da tela antiga (MODULOS §39), que foi conferida com o Power BI.
+const PRD_ITEM=[['REDE','Redes (m)'],['RAMAL','Ramais'],['DMC_VRP','DMCs/VRPs'],['HIDRO','Hidrômetros'],['CADASTRO','Cadastro comercial'],['PERFORMANCE','Performance (Parcela 2)']];
+const PRD_DSEM=['Domingo','Segunda-Feira','Terça-Feira','Quarta-Feira','Quinta-Feira','Sexta-Feira','Sábado'];
+const prdAdd=(d,n)=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+n); return x.toISOString().slice(0,10); };
+const prdM1=d=>d.slice(0,8)+'01', prdAddM=(m,n)=>{ const [y,mm]=m.split('-').map(Number); const x=new Date(Date.UTC(y,mm-1+n,1)); return x.toISOString().slice(0,10); };
+const prdFimMes=d=>prdAdd(prdAddM(prdM1(d),1),-1);
+const PRD_MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const prdRot=m=>PRD_MES[+m.slice(5,7)-1]+'/'+m.slice(2,4);
+const prdSem=['dom','seg','ter','qua','qui','sex','sáb'], prdSemL=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
+const prdDow=d=>new Date(d+'T12:00:00Z').getUTCDay();
+const prdUp=s=>String(s==null?'':s).trim().toUpperCase();
+function prdPrep(d){
+  const T=d.tab||{}, tab=n=>T[n]||[];
+  const R=(d.real||[]).map(x=>({n:x[0],c:x[1],cod:x[2],cat:x[3],a:x[4],i:x[5],s:x[6],e:+x[7],q:x[8]==null?null:+x[8],m:+x[9],d:x[10],mat:x[11],end:x[12],oc:x[13],p:x[14],o:x[15],v:+x[17]||0}));
+  const RG={}; tab('Regras').forEach(r=>{ if(r.regra!=null) RG[String(r.regra).trim()]=r.valor; });
+  const ct=tab('dContrato').filter(r=>r.consorcio_id!=null).map(r=>({id:String(r.consorcio_id).trim(),nome:String(r.consorcio||'').trim(),mun:r.municipio,za:r.za,vc:+r.valor_contrato,label:r.consorcio+' · '+r.municipio+' ('+r.za+')'}));
+  const ctNome={}; ct.forEach(c=>ctNome[c.nome]=c.id);
+  const fator=+RG.fator_vc_rem_basica, gpct=+RG.gatilho_pct_escopo;
+  const itr={}; tab('dItemTR').filter(r=>r.consorcio_id!=null).forEach(r=>{ const c=ct.find(x=>x.id===String(r.consorcio_id).trim()); const k=String(r.consorcio_id).trim()+'|'+String(r.item_tr).trim();
+    itr[k]={c:String(r.consorcio_id).trim(),i:String(r.item_tr).trim(),preco:c?c.vc/fator*(+r.pct_rem_basica)/(+r.divisor_formula):null,gat:r.teto_qtd==null?null:Math.ceil((+r.teto_qtd)*gpct),teto:r.teto_qtd==null?null:+r.teto_qtd}; });
+  const ai=tab('dAcaoItem').filter(r=>r.consorcio_id!=null).map(r=>({c:String(r.consorcio_id),a:String(r.acao_id).trim(),i:r.item_tr==null?null:String(r.item_tr),f:r.fator_pago==null?null:+r.fator_pago}));
+  const nomeAcao={}, mapa={}; tab('dAcaoNome').forEach(r=>{ if(r.acao_id==null) return; const id=String(r.acao_id).trim(); if(r.acao_nome!=null) nomeAcao[id]=r.acao_nome;
+    if(r.nome_na_planilha_meta!=null&&mapa[prdUp(r.nome_na_planilha_meta)]==null) mapa[prdUp(r.nome_na_planilha_meta)]=id; });
+  const acaoId=nome=>{ const t=String(nome).trim(); if(mapa[t.toUpperCase()]!=null) return mapa[t.toUpperCase()];
+    const p=t.split(' ')[0]; if(p.includes('.')&&/^[0-9.]+$/.test(p)) return p; return t.toUpperCase().split(/[ \-\/,.()]/).filter(Boolean).join('_'); };
+  const cod={}; tab('dCodigo').forEach(r=>{ if(r.codigo==null) return; const k=String(r.codigo).trim(); if(!cod[k]) cod[k]={desc:r.descricao}; });
+  // calendário + dAcao + meta mensal/diária
+  const cal=tab('calendario').map(r=>({d:r.data,u:r.dia_util==='Sim',ds:r.dia_semana||PRD_DSEM[prdDow(r.data)]})).sort((a,b)=>a.d<b.d?-1:1), util={}; cal.forEach(x=>{ if(x.u) util[x.d]=1; });
+  const duMes={}; cal.forEach(x=>{ if(x.u){ const m=prdM1(x.d); duMes[m]=(duMes[m]||0)+1; } });
+  const esc=tab('escopo').filter(r=>r.acoes!=null);
+  const UNI=[['2.1.1.','m'],['2.1.3.','m'],['4.2.6.','km'],['4.2.10.','un'],['4.2.1.','ligação'],['4.2.2.','ligação'],['4.2.7.','ligação'],['4.2.8.','hidrômetro'],['4.2.9.','ramal']];
+  const acoes=[], vistos={}; [...new Set(esc.map(r=>r.acoes))].forEach((nm,ix)=>{ const id=acaoId(nm); if(vistos[id]) return; vistos[id]=1;
+    const h=UNI.find(u=>(id+'.').startsWith(u[0])); const t=String(nm).trim();
+    acoes.push({id,ordem:ix+1,un:h?h[1]:'un',nome:(nomeAcao[id]!=null&&String(nomeAcao[id]).trim()!=='')?String(nomeAcao[id]).trim():(t.startsWith(id+' ')?t.slice(id.length+1).trim():t)}); });
+  const acaoDe={}; acoes.forEach(a=>acaoDe[a.id]=a);
+  const MM=[]; esc.filter(r=>r.consorcio!=null).forEach(r=>{ const c=ctNome[r.consorcio]||null, a=acaoId(r.acoes);
+    Object.entries(r.meses||{}).forEach(([m,v])=>{ if(v!=null&&v!==0) MM.push({c,a,m,b:+v,du:duMes[m]||null}); }); });
+  const MD=[]; MM.forEach(x=>{ if(!x.du) return; cal.forEach(k=>{ if(k.u&&prdM1(k.d)===x.m) MD.push({d:k.d,c:x.c,a:x.a,q:x.b/x.du}); }); });
+  // R$ por dia (fFaturamentoDiario): produzido = O.S./avanço que conta na medição; meta = meta do mês × fator ÷ dias úteis × preço
+  const FDr=R.filter(r=>r.m===1&&r.d&&r.i!=null).map(r=>({d:r.d,c:r.c,i:r.i,v:r.v}));
+  const FDm=[]; MM.forEach(x=>{ ai.filter(k=>k.c===x.c&&k.a===x.a).forEach(k=>{ const p=(itr[x.c+'|'+k.i]||{}).preco||0;
+    cal.forEach(z=>{ if(z.u&&prdM1(z.d)===x.m){ const q=(!x.du||x.b==null)?0:x.b*(k.f==null?1:k.f)/x.du; FDm.push({d:z.d,c:x.c,i:k.i,v:q*p}); } }); }); });
+  // dCalendario: período de medição 16 a 15 (1º período até 15/09/2026), "Período atual" = o que contém a data de corte
+  const corte=R.reduce((m,r)=>r.d&&r.d>m?r.d:m,'')||null;
+  const medM=d=>d<='2026-08-15'?'2026-09-01':(+d.slice(8,10)<=15?prdM1(d):prdAddM(prdM1(d),1));
+  const medL=m=>prdRot(m)+' · '+(m==='2026-09-01'?'até 15/09':'16/'+prdAddM(m,-1).slice(5,7)+' a 15/'+m.slice(5,7));
+  const perCorte=corte?medM(corte):null, fimMeta=MM.filter(x=>x.b>0).reduce((m,x)=>x.m>m?x.m:m,''), perFim=fimMeta?prdAddM(fimMeta,1):null;
+  cal.forEach(k=>{ k.mm=medM(k.d); k.ml=medL(k.mm); k.sel=k.mm===perCorte?'Período atual':(perFim&&k.mm>perFim?null:k.ml); k.lab=prdSem[prdDow(k.d)]+' '+k.d.slice(8,10)+'/'+k.d.slice(5,7); });
+  const pers=[]; cal.forEach(k=>{ if(k.sel&&!pers.some(p=>p.s===k.sel)) pers.push({s:k.sel,m:k.mm}); });
+  // ----- faturamento -----
+  // MesCorte do Power BI = 1º dia do mês de hoje: meses anteriores são "fechados"
+  const mesCorte=prdM1(d.hoje||new Date().toISOString().slice(0,10)), dMes=[...new Set(cal.map(k=>prdM1(k.d)))].sort();
+  // qMetaMensal.meta_mes: mês fechado que não bateu soma o déficit no mês seguinte (excedente não gera crédito)
+  const rmes={}; R.forEach(x=>{ if(x.e===1&&x.a!=null&&x.d){ const k=x.c+'|'+x.a+'|'+prdM1(x.d); rmes[k]=(rmes[k]||0)+(x.q||0); } });
+  const grA={}; MM.forEach(x=>{ (grA[x.c+'|'+x.a]=grA[x.c+'|'+x.a]||[]).push(x); });
+  Object.values(grA).forEach(L=>{ L.sort((a,b)=>a.m<b.m?-1:a.m>b.m?1:0); let df=0; L.forEach(x=>{ const ef=x.b+df; x.ma=ef; df=x.m<mesCorte?Math.max(0,ef-(rmes[x.c+'|'+x.a+'|'+x.m]||0)):0; }); });
+  // qFaturado
+  const cmp=v=>{ if(v==null) return null; const s=String(v).trim(); let m=s.match(/^(\d{4})-(\d\d)-\d\d/); if(m) return m[1]+'-'+m[2]+'-01';
+    m=s.match(/^(\d\d)\/(\d\d)\/(\d{4})/); return m?m[3]+'-'+m[2]+'-01':null; };
+  const num=v=>{ if(v==null||v==='') return null; const n=typeof v==='number'?v:+String(v).replace(/\./g,'').replace(',','.'); return isNaN(n)?undefined:n; };
+  const FAT=tab('faturado').filter(x=>x.consorcio_id!=null&&String(x.consorcio_id).trim()!=='').map(x=>{ const par=x.parcela==null?'RMA':prdUp(x.parcela), it=(x.item_tr==null||String(x.item_tr).trim()==='')?null:prdUp(x.item_tr), v=num(x.valor_faturado);
+    return {c:prdUp(x.consorcio_id),m:cmp(x.competencia),i:it==null&&par==='PERFORMANCE'?'PERFORMANCE':it,v:v===undefined?0:v}; });
+  // fFaturamentoMensal: grade item do TR × mês, gatilho de 25% (retroativo pela regra) e teto = escopo mínimo
+  const k3=(c,i,m)=>c+'|'+i+'|'+m, QM={}, QA={}, QR={}, FT={}, MS=new Set();
+  MM.forEach(x=>{ ai.filter(k=>k.c===x.c&&k.a===x.a).forEach(k=>{ MS.add(x.m); if(k.f!=null){ const kk=k3(x.c,k.i,x.m); QM[kk]=(QM[kk]||0)+x.b*k.f; QA[kk]=(QA[kk]||0)+x.ma*k.f; } }); });
+  R.forEach(x=>{ if(x.m===1&&x.d){ const m=prdM1(x.d); MS.add(m); const kk=k3(x.c,x.i,m); QR[kk]=(QR[kk]||0)+(x.q||0); } });
+  FAT.forEach(x=>{ if(x.m&&x.i!=null){ MS.add(x.m); const kk=k3(x.c,x.i,x.m); FT[kk]=(FT[kk]||0)+(x.v||0); } });
+  const retro=prdUp(RG.retroativo_no_gatilho)==='SIM', mn=(a,b)=>(b==null||isNaN(b))?a:Math.min(a,b);
+  const gatF=(qs,g,te)=>{ let cum=0,pago=0; return qs.map(x=>{ const ant=cum; cum=ant+x;
+    const m=cum<g?0:retro?Math.max(0,mn(cum,te)-pago):Math.max(0,mn(x,(te==null||isNaN(te))?null:te-mn(ant,te))); pago+=m; return m; }); };
+  const meses=[...MS].sort(), FM=[];
+  Object.values(itr).forEach(it=>{ const qm=meses.map(m=>QM[k3(it.c,it.i,m)]||0), qa0=meses.map(m=>QA[k3(it.c,it.i,m)]||0), qr=meses.map(m=>QR[k3(it.c,it.i,m)]||0);
+    const qa=meses.map((m,j)=>m<mesCorte?qr[j]:qa0[j]), mm=gatF(qm,it.gat,it.teto), mr=gatF(qr,it.gat,it.teto), ma=gatF(qa,it.gat,it.teto), p=it.preco, x=v=>p==null?null:v*p;
+    meses.forEach((m,j)=>FM.push({c:it.c,i:it.i,m,qm:qm[j],qr:qr[j],vpm:x(mm[j]),vp:x(qr[j]),vfr:x(mr[j]),vpa:x(ma[j])})); });
+  // fConferenciaMetaTR: soma dos meses da planilha × fator pago contra o escopo mínimo do TR, por item
+  const CF={}; esc.forEach(r=>{ const c=ctNome[r.consorcio]; if(!c) return; const a=acaoId(r.acoes), tot=Object.values(r.meses||{}).reduce((s,v)=>s+(+v||0),0);
+    ai.filter(k=>k.c===c&&k.a===a).forEach(k=>{ const x=CF[c+'|'+k.i]||(CF[c+'|'+k.i]={c,i:k.i,meta:null}); if(k.f!=null) x.meta=(x.meta||0)+tot*k.f; }); });
+  const conf=Object.values(CF).map(x=>{ const teto=(itr[x.c+'|'+x.i]||{}).teto, dif=(x.meta==null||teto==null)?null:x.meta-teto;
+    return {cons:(ct.find(z=>z.id===x.c)||{}).nome,i:x.i,meta:x.meta,teto:teto==null?null:teto,dif,sit:dif==null?null:Math.abs(dif)<=1?'Confere':dif>0?'Meta acima do TR (previsão limitada ao teto)':'Meta abaixo do TR'}; })
+    .sort((a,b)=>String(a.cons).localeCompare(String(b.cons),'pt-BR')||String(a.i).localeCompare(String(b.i),'pt-BR'));
+  return {conf,R,RG,ct,itr,ai,acoes,acaoDe,cod,cal,util,MM,MD,FDr,FDm,FM,FAT,dMes,mesCorte,corte,pers,hoje:d.hoje,sigos_em:d.sigos_em,cargas:d.cargas||[]};
+}
+const prdSum=(a,f)=>{ let s=null; for(const x of a){ const v=f(x); if(v!=null) s=(s||0)+v; } return s; };
+const prdDiv=(a,b)=>(a==null||!b)?null:a/b;
+// [Realizado] = SUM(quantidade) com executada = 1 e ação preenchida
+const prdReal=(R,fl)=>prdSum(R.filter(r=>r.e===1&&r.a!=null&&(!fl||fl(r))),r=>r.q);
+// FORMAT do DAX arredonda a metade para longe do zero; o +1e-9 corrige o resíduo de soma em ponto flutuante (8025,25 → 8.025,3)
+const prdR1=v=>Math.round(Math.abs(v)*10+1e-6)/10*Math.sign(v);
+const prdF1=v=>v==null?'—':prdR1(+v).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1});
+const prdF0=v=>v==null?'—':Math.round(+v).toLocaleString('pt-BR');
+const prdRS=v=>v==null?'—':'R$ '+Math.round(+v).toLocaleString('pt-BR');
+const prdPct0=v=>v==null?'—':Math.round(v*100).toLocaleString('pt-BR')+'%';
+const prdPct1=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+'%';
+const prdQtdTxt=v=>Math.abs(Math.round(v*1e6)/1e6-Math.round(v))<1e-9?Math.round(v).toLocaleString('pt-BR'):prdF1(v);
+const prdD2=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'';
+const prdConsOk=(c,f)=>!f.cons||c===f.cons;
+function prdGatilho(r,cid,aid){ const k=r.ai.filter(x=>x.c===cid&&x.a===aid).map(x=>x.i).filter(v=>v!=null).sort().pop(), it=k==null?null:r.itr[cid+'|'+k];
+  if(k==null||!it||it.gat==null||isNaN(it.gat)) return {dg:null,at:null};
+  const acs=new Set(r.ai.filter(x=>x.c===cid&&x.i===k).map(x=>x.a)), por={};
+  r.MD.filter(x=>x.c===cid&&acs.has(x.a)).forEach(x=>por[x.d]=(por[x.d]||0)+x.q);
+  let cum=0, dg=null; for(const d of Object.keys(por).sort()){ cum+=por[d]; if(cum>=it.gat){ dg=d; break; } }
+  const rq=r.R.filter(x=>x.m===1&&x.d&&x.c===cid&&x.i===k).reduce((s,x)=>s+(x.q||0),0);
+  return {dg,at:rq>=it.gat?1:0}; }
+// medidas PM do Power BI para uma atividade (cons = consórcios no filtro)
+function prdPMv(r,cons,aid){ const c=r.corte;
+  const MDa=cid=>r.MD.filter(x=>x.a===aid&&(cid?x.c===cid:cons.includes(x.c)));
+  const RA=cid=>r.R.filter(x=>x.a===aid&&(cid?x.c===cid:cons.includes(x.c)));
+  const glob=cid=>prdSum(MDa(cid),x=>x.q);
+  const G=glob(), m0=prdM1(c), fim=prdFimMes(c);
+  const duE=(a,b)=>r.cal.filter(k=>k.u&&k.d>a&&k.d<=b).length;
+  const um=cid=>{ if(glob(cid)==null) return null; const g=prdGatilho(r,cid,aid);
+    const realAcum=prdReal(RA(cid))||0, duMes=duE(c,fim), metaMes=r.MM.filter(x=>x.c===cid&&x.a===aid&&x.m===m0).reduce((s,x)=>s+x.b,0);
+    const realMes=prdReal(RA(cid).filter(x=>x.d&&x.d>=m0&&x.d<=c))||0, regraMes=prdDiv(Math.max(0,metaMes-realMes),duMes);
+    const metaAteDg=prdSum(MDa(cid).filter(x=>g.dg&&x.d<=g.dg),x=>x.q)||0, duAteDg=g.dg?duE(c,g.dg):0, falta=Math.max(0,metaAteDg-realAcum);
+    const regraGat=duAteDg>0?falta/duAteDg:prdDiv(falta,duMes);
+    return {v:((g.dg==null||g.at===1)?regraMes:regraGat)||0,g}; };
+  const base=cid=>{ const u=um(cid); if(!u) return null; const g=u.g;
+    return g.at==null?'Meta do mês (sem gatilho)':g.at===1?'Meta do mês (gatilho ok)':g.dg==null?'Meta do mês':g.dg<=c?'Recuperar no mês · gatilho era '+prdD2(g.dg):'Até o gatilho 25% · '+prdD2(g.dg); };
+  let baseTx=null, reaj=null;
+  if(G!=null){ baseTx=cons.length===1?base(cons[0]):r.ct.filter(x=>cons.includes(x.id)).sort((a,b)=>String(a.mun).localeCompare(String(b.mun),'pt-BR')).map(x=>{ const b=base(x.id); return b?x.mun+': '+b:null; }).filter(Boolean).join(' · ');
+    reaj=cons.reduce((s,cid)=>{ const u=um(cid); return u?s+u.v:s; },0); }
+  const rAte=prdReal(RA()), rAteV=(G==null&&rAte==null)?null:(rAte||0), mAte=G==null?null:(prdSum(MDa().filter(x=>x.d<=c),x=>x.q)||0);
+  const p=prdDiv(rAteV,mAte), sit=G==null?null:(!mAte?'Meta ainda não iniciada':p>=1?'No ritmo ou acima da meta':p>=0.9?'Atenção: até 10% abaixo da meta':'Abaixo da meta');
+  const rMes=prdReal(RA().filter(x=>x.d&&x.d>=m0&&x.d<=c)), duAte=r.cal.filter(k=>k.u&&k.d>=m0&&k.d<=c).length;
+  const pdA=(G==null&&rMes==null)?null:prdDiv((rMes||0),duAte);
+  const mm=r.MM.filter(x=>x.a===aid&&cons.includes(x.c)&&x.m===m0).reduce((s,x)=>s==null?x.b:s+x.b,null), duM=r.cal.filter(k=>k.u&&prdM1(k.d)===m0).length;
+  const pdM=G==null?null:(prdDiv(mm,duM)||0);
+  return {MDa,RA,G,mAte,rAteV,p,sit,pdA,pdM,reaj,baseTx,dif:G==null?null:rAteV-mAte}; }
+const prdConsSel=(r,f)=>r.ct.filter(x=>!f.cons||x.id===f.cons).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+const prdAcoesSel=(r,f)=>r.acoes.filter(a=>!f.acao||a.id===f.acao).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+function prdPerfCalc(d){
+  const T=d.tab||{}, cons={ZA0200:'EH',ZA1004:'AI'}, mesDe=c=>String(c).slice(0,4)+'-'+String(c).slice(4,6)+'-01';
+  const soma=(m,n)=>{ const x=new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7)-1+n,1)); return x.toISOString().slice(0,10); };
+  const rot=m=>['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m.slice(5,7)-1]+'/'+m.slice(2,4);
+  const fat={}; (T.tFatores||[]).forEach(f=>{ fat[f.za+'|'+f.tag]=f; });
+  const mac=(d.macro||[]).map(r=>({za:r[0],mes:mesDe(r[1]),tag:r[2],funcao:r[3],v:+r[4]}));
+  const vc={}; (d.micro||[]).forEach(r=>{ vc[r[0]+'|'+mesDe(r[1])]=+r[2]; });
+  const G={}, lim={};
+  mac.forEach(r=>{ const k=r.za+'|'+r.mes, g=G[k]||(G[k]={za:r.za,mes:r.mes,vd0:0,vd1:0}), s=(r.funcao==='entrada'?1:-1)*r.v, f=fat[r.za+'|'+r.tag];
+    g.vd0+=s; g.vd1+=s*(f&&f.fator!=null?+f.fator:1);
+    const l=lim[r.za]||(lim[r.za]={ini:r.mes,fim:r.mes}); if(r.mes<l.ini) l.ini=r.mes; if(r.mes>l.fim) l.fim=r.mes; });
+  const F=[];
+  Object.values(G).forEach(g=>{ const v=vc[g.za+'|'+g.mes]; if(v==null) return;
+    (T.tLinhaBase||[]).filter(b=>b.za===g.za).forEach(b=>{ (T.tContrato||[]).filter(c=>c.za===g.za).forEach(c=>{
+      const vd=b.aplica_fator==='Sim'?g.vd1:g.vd0, vp=vd-v, meta=b.vpbl*b.meta_pct, irvp=meta?(b.vpbl-vp)/meta:null;
+      const ini=String(c.inicio_os).slice(0,7)+'-01', mc=g.mes<ini?null:(+g.mes.slice(0,4)-+ini.slice(0,4))*12+(+g.mes.slice(5,7))-(+ini.slice(5,7))+1;
+      const fase=mc==null?'Antes do início':mc<=c.meses_implantacao?'Implantação':'Apuração';
+      const imin=fase==='Implantação'?c.irvp_min_implantacao:fase==='Apuração'?c.irvp_min_apuracao:null;
+      const ic=(imin==null||irvp==null)?null:irvp<imin?0:Math.min(irvp,c.irvp_limite);
+      F.push({za:g.za,cons:b.consorcio_id,cen:b.cenario,mes:g.mes,rot:rot(g.mes),fase,vpbl:+b.vpbl,meta,vp,irvp,
+        rp:ic==null?null:ic/c.irvp_limite/42*c.pct_performance*c.valor_contrato,ult:g.mes===lim[g.za].fim,mostrar:g.mes>='2026-04-01'}); }); }); });
+  F.sort((a,b)=>a.mes.localeCompare(b.mes));
+  // alertas da macromedição
+  const tem={}; mac.forEach(r=>{ tem[r.za+'|'+r.tag+'|'+r.mes]=r; });
+  const A=[], add=(r,mes,alerta,vol,ant)=>A.push({za:r.za,cons:cons[r.za],tag:r.tag,funcao:r.funcao,mes,rot:rot(mes),alerta,vol,ant});
+  mac.forEach(r=>{ const l=lim[r.za], a=tem[r.za+'|'+r.tag+'|'+soma(r.mes,-1)];
+    if(!a&&r.mes>l.ini) add(r,r.mes,'Entrou no mês (não havia no mês anterior)',r.v,null);
+    if(a&&a.v>0&&Math.abs(r.v/a.v-1)>0.5) add(r,r.mes,'Variação maior que 50% sobre o mês anterior',r.v,a.v);
+    const s=soma(r.mes,1); if(s<=l.fim&&!tem[r.za+'|'+r.tag+'|'+s]) add(r,s,'Saiu no mês (havia no mês anterior)',null,r.v);
+    const f=fat[r.za+'|'+r.tag]; if(r.mes===l.fim&&(!f||f.certificado==null||f.certificado==='Sem fator')) add(r,r.mes,'Sem certificado de aferição (fator 1)',r.v,null); });
+  const AL=A.filter(a=>a.cons&&a.mes>='2026-04-01').sort((a,b)=>b.mes.localeCompare(a.mes)||String(a.cons).localeCompare(b.cons)||String(a.tag).localeCompare(b.tag));
+  const LB=(T.tLinhaBase||[]).slice().sort((a,b)=>a.ordem-b.ordem), cens=[...new Set(LB.map(b=>b.cenario))];
+  return {F,A:AL,cens,padrao:(LB.find(b=>b.padrao==='Sim')||{}).cenario||cens[0]||null};
+}
+const prdMaisD=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
+const prdSegunda=d=>prdMaisD(d,-((new Date(d+'T00:00:00Z').getUTCDay()+6)%7));
+function prdSemRot(seg){ const jan=seg.slice(0,4)+'-01-01', dia=Math.round((Date.parse(seg)-Date.parse(jan))/864e5), n=Math.floor((dia+(new Date(jan+'T00:00:00Z').getUTCDay()+6)%7)/7)+1, f=prdMaisD(seg,6);
+  return 'S'+String(n).padStart(2,'0')+' · '+seg.slice(8,10)+'/'+seg.slice(5,7)+'–'+f.slice(8,10)+'/'+f.slice(5,7)+'/'+f.slice(2,4); }
+const PRD_ITENS_VG=[['REDE','Redes (m)'],['RAMAL','Ramais'],['DMC_VRP','DMCs/VRPs'],['HIDRO','Hidrômetros'],['CADASTRO','Cadastro comercial']];
+function prdVGCalc(r,cons,perf){
+  const cs=r.ct.filter(x=>!cons||x.id===cons), ids=cs.map(x=>x.id), tem=c=>ids.includes(c), c=r.corte;
+  const FDr=r.FDr.filter(x=>tem(x.c)), FDm=r.FDm.filter(x=>tem(x.c)), soma=(L,k)=>L.reduce((s,x)=>s+(+x[k]||0),0);
+  const prod=soma(FDr,'v'), metaCorte=soma(FDm.filter(x=>x.d<=c),'v');
+  const meses=[...new Set(r.cal.map(k=>prdM1(k.d)))].filter(m=>m>='2026-07-01'&&m<='2027-12-01').sort();
+  const curva=meses.map(m=>{ const D=r.cal.filter(k=>prdM1(k.d)===m).map(k=>k.d), d=D[D.length-1];
+    return {m,prod:D[0]>c?null:soma(FDr.filter(x=>x.d<=d),'v'),meta:prdSum(FDm.filter(x=>x.d<=d),x=>x.v)}; });
+  const itens=[]; cs.slice().sort((a,b)=>String(a.mun).localeCompare(String(b.mun),'pt-BR')).forEach(ct=>PRD_ITENS_VG.forEach(([i,n])=>{
+    const it=r.itr[ct.id+'|'+i], F=r.FM.filter(x=>x.c===ct.id&&x.i===i), ra=soma(F,'qr'), g=it?it.gat:null, teto=it?it.teto:null;
+    let mp=null; if(g!=null){ let cum=0; for(const m of r.dMes){ cum+=soma(F.filter(x=>x.m===m),'qm'); if(cum>=g){ mp=m; break; } } }
+    itens.push({mun:ct.mun,item:n,ra,teto,pct:prdDiv(ra,teto),g,falta:Math.max(0,(g||0)-ra),sit:g==null?null:ra>=g?'Atingido':'Abaixo de 25%',mp,fat:prdSum(F,x=>x.vfr)}); }));
+  const acoes=r.acoes.map(a=>{ const v=prdPMv(r,ids,a.id); return {id:a.id,nome:a.nome,p:v.mAte>0?v.p:null,mAte:v.mAte}; }).filter(a=>a.mAte>0);
+  const atr=acoes.filter(a=>(a.p||0)<0.9).length, menor=acoes.slice().sort((a,b)=>(a.p||0)-(b.p||0))[0]||null;
+  let irvp=null, ctxI=null;
+  if(perf){ const U=perf.F.filter(x=>x.cen===perf.padrao&&x.ult);
+    irvp=cs.slice().sort((a,b)=>b.id.localeCompare(a.id)).map(ct=>{ const x=U.find(u=>u.cons===ct.id); return ct.mun+' '+(x&&x.irvp!=null?Math.round(x.irvp*100)+'%':'–'); }).join('  ·  ');
+    const ult=U.filter(x=>tem(x.cons)).sort((a,b)=>b.mes.localeCompare(a.mes))[0];
+    ctxI={rot:ult?ult.rot:'–',p2:soma(U.filter(x=>tem(x.cons)),'rp'),cen:perf.padrao}; }
+  return {prod,metaCorte,pMeta:prdDiv(prod,metaCorte),faturavel:soma(r.FM.filter(x=>tem(x.c)),'vfr'),itens,
+    noGatilho:itens.filter(x=>x.sit==='Atingido').length,nItens:itens.filter(x=>x.g!=null).length,acoes,atr,menor,irvp,ctxI,curva};
+}
+function prdPSCalc(r,cons,acao){
+  const ids=r.ct.filter(x=>!cons||x.id===cons).map(x=>x.id), tem=c=>ids.includes(c), c=r.corte, s0=prdSegunda(c);
+  const soma=(L,k)=>L.reduce((s,x)=>s+(+x[k]||0),0), FDr=r.FDr.filter(x=>tem(x.c)), FDm=r.FDm.filter(x=>tem(x.c)), mc=prdM1(c);
+  const naSem=(d,seg)=>d>=seg&&d<=prdMaisD(seg,6);
+  const FM=r.FM.filter(x=>tem(x.c)), FAT=r.FAT.filter(x=>tem(x.c)), m0=FM.filter(x=>x.m===mc);
+  const meses=r.dMes.filter(m=>m>='2026-01-01'&&m<='2027-12-31').map(m=>{ const F=FM.filter(x=>x.m===m); return {m,prev:prdSum(F,x=>x.vpm),aj:prdSum(F,x=>x.vpa),fat:prdSum(FAT.filter(x=>x.m===m),x=>x.v)}; })
+    .filter(x=>x.prev!=null||x.aj!=null||x.fat!=null);
+  const segs=[...new Set(r.cal.map(k=>prdSegunda(k.d)))].sort(), rel=s=>Math.round((Date.parse(s)-Date.parse(s0))/6048e5);
+  const semanas=segs.filter(s=>rel(s)>=-6&&rel(s)<=8).map(s=>({s,prod:prdSum(FDr.filter(x=>naSem(x.d,s)),x=>x.v),meta:prdSum(FDm.filter(x=>naSem(x.d,s)),x=>x.v)}));
+  const colunas=segs.filter(s=>rel(s)>=-1&&rel(s)<=4);
+  const MD=r.MD.filter(x=>tem(x.c)), RE=r.R.filter(x=>tem(x.c)&&x.e===1&&x.a!=null), A=r.acoes.filter(a=>!acao||a.id===acao).slice().sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+  const linhas=[], atual=[];
+  A.forEach(a=>{ const md=MD.filter(x=>x.a===a.id), re=RE.filter(x=>x.a===a.id);
+    const cel=colunas.map(s=>{ const meta=prdSum(md.filter(x=>naSem(x.d,s)),x=>x.q), feito=prdSum(re.filter(x=>x.d&&naSem(x.d,s)),x=>x.q);
+      return {meta,feito:s>c?null:(meta==null&&feito==null?null:(feito||0))}; });
+    if(cel.some(x=>x.meta!=null||x.feito!=null)) linhas.push({nome:a.nome,un:a.un,cel});
+    const meta=prdSum(md.filter(x=>naSem(x.d,s0)),x=>x.q), fz=prdSum(re.filter(x=>!x.d||naSem(x.d,s0)),x=>x.q)   /* como no Power BI: O.S. executada sem data cai na semana atual */, feito=meta==null&&fz==null?null:(fz||0);
+    let atraso=null; ids.forEach(id=>{ const m=prdSum(md.filter(x=>x.c===id&&x.d<=c),x=>x.q), q=prdSum(re.filter(x=>x.c===id),x=>x.q); if(m!=null||q!=null) atraso=(atraso||0)+Math.max(0,(m||0)-(q||0)); });
+    const sug=meta==null&&atraso==null?null:(meta||0)+(atraso||0)/4;
+    if(meta!=null||feito!=null||atraso!=null) atual.push({nome:a.nome,un:a.un,meta,feito,atraso,sug}); });
+  return {s0,rot:prdSemRot(s0),metaSem:soma(FDm.filter(x=>naSem(x.d,s0)),'v'),prodSem:soma(FDr.filter(x=>naSem(x.d,s0)),'v'),metaMes:soma(FDm.filter(x=>prdM1(x.d)===mc),'v'),
+    prevMes:soma(m0,'vpm'),ajMes:soma(m0,'vpa'),meses,semanas,colunas,linhas,atual};
+}
+
+const prod={bruto:null,det:null,r:null,perf:null,tem:new Set()};
+const PRD_CARGA={parametros:'Parâmetros do modelo',meta:'Produção - Reformulado (meta)',faturado:'Faturado',performance:'Parâmetros da Performance'};
+const ITEM_N=Object.fromEntries(PRD_ITEM), SEM_ACAO='(fora da meta)', corP=p=>p==null?'mut':p>=1?'ok':p>=.9?'warn':'bad', sit=(v,c)=>v==null?null:{v,c};
+const f1=v=>v==null?null:prdR1(+v), qtd=v=>v==null?'—':prdQtdTxt(+v).replace('-','−'), qtC=v=>{ const a=Math.abs(v); return sinal(v)+(a>=1e6?nf(a/1e6,1)+' mi':a>=1e4?nf(a/1e3,1)+' mil':nf(a,a<10?1:0)); };
+async function prodCarrega(k,pecas){
+  const falta=pecas.filter(p=>!prod.tem.has(p)); if(!falta.length) return;
+  const {data,error}=await sb.rpc('app_bi_prod',{p_tela:k,p_pecas:falta}); if(error) throw error; const d=data||{};
+  if(d.base) prod.bruto=d.base; if(d.real) prod.det=d.real;
+  if(d.base||d.real){ const b={...prod.bruto,real:prod.det||prod.bruto.real}, tem=t=>(b.cargas||[]).some(c=>c.tipo===t);
+    if(!tem('parametros')||!tem('meta')) throw new Error('faltam as planilhas de parâmetros e de meta. Envie em Carga dos BIs › Produção.');
+    prod.r=prdPrep(b); }
+  if(d.perf) prod.perf=prdPerfCalc(d.perf);
+  falta.forEach(p=>prod.tem.add(p)); }
+// filtros do topo + cliques; fora = barra que não filtra a si mesma
+const pF=fora=>{ const v=k=>k===fora?S.f[k]:S.x[k]??S.f[k]; return {cons:v('cons'),acao:v('acao'),item:v('item'),cat:v('cat'),st:v('st'),pasta:S.f.pasta,cod:k0('cod',fora)}; }, k0=(k,fora)=>k===fora?'':S.x[k]||'';
+const pCons=f=>prod.r.ct.filter(x=>!f.cons||x.id===f.cons).map(x=>x.id), consN=c=>(prod.r.ct.find(x=>x.id===c)||{}).nome||c||'(sem consórcio)', munN=c=>{ const x=prod.r.ct.find(y=>y.id===c); return x?x.nome+' ('+x.mun+')':c||'(sem consórcio)'; };
+const acaoN=a=>(prod.r.acaoDe[a]||{}).nome||SEM_ACAO, noJan=d=>!S.jan||(d&&d>=S.jan.a&&d<=S.jan.b);
+const pNoIt=(f,x)=>(!f.cons||x.c===f.cons)&&(!f.item||x.i===f.item);
+// dias da medição escolhida (e do período aberto no gráfico)
+const pDias=()=>prod.r.cal.filter(k=>k.sel&&k.sel===S.f.med&&noJan(k.d));
+const pMedLim=()=>{ if(S.jan) return [S.jan.a,S.jan.b]; const L=prod.r.cal.filter(k=>k.sel===S.f.med); return L.length?[L[0].d,L[L.length-1].d]:['','']; };
+function pLim(){ const c=prod.r.corte||prod.r.hoje, m=c.slice(0,8)+'01', f=S.f; if(S.jan) return [S.jan.a,S.jan.b]; const i=pIni(c);
+  return {todo:['',''],med:[i,c],medant:[desl(i,-1)<'2026-09-16'?'':desl(i,-1),mais(i,-1)],mes:[m,fimMes(c)],m3:[desl(m,-2),c],ano:[c.slice(0,4)+'-01-01',c],per:[f.de,f.ate]}[f.per]||['','']; }
+const pIni=d=>{ const m=medicao(d); return m==='2026-09-01'?'2026-07-01':desl(m,-1).slice(0,8)+'16'; };
+const P_PER=[['todo','Contrato inteiro'],['med','Medição atual'],['medant','Medição anterior'],['mes','Este mês'],['m3','Últimos 3 meses'],['ano','Este ano'],['per','Escolher datas']];
+const P_EIXOS=[['dia','Dia'],['semana','Semana'],['med','Medição'],['mes','Mês'],['tri','Trimestre'],['ano','Ano']], P_EIXOM=EIXOS.slice(2);
+// ----- medidas do gráfico -----
+const ateC=s=>(a,b)=>{ const c=prod.r.corte; return a&&a>c?0:s.f(a,b>c?c:b); };
+function pMed(k,f=pF()){ const r=prod.r, c=r.corte;
+  if(k==='rs'){ const s=serie(r.FDr.filter(x=>pNoIt(f,x))), m=serie(r.FDm.filter(x=>pNoIt(f,x))); return {n:'Produzido (R$)',...s,ini:[s.ini,m.ini].filter(Boolean).sort()[0]||'',ate:c,bom:1,refs:{orc:{n:'Meta',bt:'Meta',f:ateC(m),bom:1,diario:true}}}; }
+  if(k==='qt'){ const A=r.acaoDe[f.acao], un=' '+(A?A.un:''), s=serie(r.R.filter(x=>x.e===1&&x.a===f.acao&&(!f.cons||x.c===f.cons)).map(x=>({d:x.d,v:x.q||0}))), m=serie(r.MD.filter(x=>x.a===f.acao&&(!f.cons||x.c===f.cons)).map(x=>({d:x.d,v:x.q}))); return {n:'Realizado ('+(A?A.un:'')+')',...s,ini:[s.ini,m.ini].filter(Boolean).sort()[0]||'',ate:c,bom:1,fmt:v=>qtd(v)+un,curta:qtC,refs:{orc:{n:'Meta',bt:'Meta',f:ateC(m),bom:1,diario:true}}}; }
+  if(k==='os'||k==='enc'||k==='nexe'){ const s=serie(pOS(f).filter(x=>k==='enc'||(x.e===1)===(k==='os')).map(x=>({d:x.d,v:1}))); return {n:{os:'O.S. executadas',enc:'O.S. encerradas',nexe:'O.S. não executadas'}[k],...s,ate:c,bom:k==='nexe'?-1:1,fmt:v=>nf(v),curta:qtC}; }
+  const g=q=>serie(r.FM.filter(x=>pNoIt(f,x)&&x[q]!=null).map(x=>({d:x.m,v:x[q]}))), p=g('vpm'), ref={orc:{n:'Previsto pela meta',bt:'Meta',f:p.f,bom:1}}, fechado=c0=>{ const m=r.mesCorte; return {...c0,ate:fimMes(m)}; };
+  if(k==='aj') return {n:'Previsão ajustada',...g('vpa'),futuro:true,ate:p.fim,refs:ref};
+  if(k==='fr') return fechado({n:'Faturável pelo realizado',...g('vfr'),bom:1,refs:ref}); if(k==='vp') return fechado({n:'Produzido',...g('vp'),bom:1,refs:ref});
+  if(k==='pv') return {n:'Previsto pela meta',...p,futuro:true,ate:p.fim,cmp:'nao'};
+  if(k==='fa') return fechado({n:'Faturado',...serie(r.FAT.filter(x=>x.m&&pNoIt(f,x)).map(x=>({d:x.m,v:x.v}))),bom:1,refs:ref}); }
+const pMeds=(ks,f)=>Object.fromEntries(ks.map(k=>[k,pMed(k,f)]));
+// medição em andamento contra os mesmos dias da medição anterior
+const pDelta=(k,bom=1,f)=>{ const m=pMed(k,f); return m.ini&&m.ate?mudou(m.f,{ini:m.ini,ate:m.ate,bom,de:pIni(m.ate)}):''; };
+const pOS=f=>prod.r.R.filter(x=>x.o==='SIGOS'&&(!f.cons||x.c===f.cons)&&(!f.acao||x.a===f.acao)&&(!f.cat||x.cat===f.cat)&&(!f.st||x.s===f.st)&&(!f.pasta||x.p===f.pasta)&&(!f.cod||x.cod===f.cod));
+const pBarCont=(w,t,k,L,ch,nome=ch,o={})=>barras(w,t,k,[...grupo(L,x=>x[ch]??'(vazio)',()=>1)].map(([id,v])=>({n:typeof nome==='function'?nome(id):id,id,v:[v]})).sort((a,b)=>b.v[0]-a.v[0]),[['O.S.','s1']],{fmt:v=>nf(v),full:v=>nf(v),max:9,...o});
+// % da meta por serviço: usa as medidas PM da tela antiga
+const pAcoes=(f,ids=pCons(f))=>prod.r.acoes.filter(a=>!f.acao||a.id===f.acao).map(a=>({a,v:prdPMv(prod.r,ids,a.id)}));
+const pBarPct=(w,t='Realizado ÷ meta até a data')=>barras(w,t,'acao',pAcoes(pF('acao')).filter(x=>x.v.mAte>0).map(x=>({n:x.a.nome,id:x.a.id,v:[x.v.p||0],ref:1})).sort((a,b)=>a.v[0]-b.v[0]),[['Realizado','s1']],{ref:'Meta',fmt:pct,full:pct,max:14,resto:false});
+const pBarRS=(w,t,k,dias,{futuro}={})=>{ const r=prod.r, f=pF(k), g=new Map(), poe=(x,i)=>{ if(!pNoIt(f,x)||(dias&&!dias.has(x.d))||(!futuro&&x.d>r.corte)) return; const id=k==='cons'?x.c:x.i, y=g.get(id)||g.set(id,{n:k==='cons'?munN(id):ITEM_N[id]||id||'(sem item)',id,v:[0],ref:0}).get(id); i?y.ref+=x.v:y.v[0]+=x.v; }; r.FDr.forEach(x=>poe(x,0)); r.FDm.forEach(x=>poe(x,1)); return barras(w,t,k,[...g.values()].sort((a,b)=>b.v[0]-a.v[0]),[['Produzido','s1']],{ref:'Meta até a data'}); };
+const pBarCI=(dias,f)=>{ const r=prod.r, g=new Map(), poe=(x,i)=>{ if(!pNoIt(f,x)||!dias.has(x.d)||x.d>r.corte) return; const id=x.c+'|'+x.i, y=g.get(id)||g.set(id,{n:((r.ct.find(c=>c.id===x.c)||{}).mun||x.c)+' · '+(ITEM_N[x.i]||x.i||'(sem item)'),v:[0],ref:0}).get(id); i?y.ref+=x.v:y.v[0]+=x.v; }; r.FDr.forEach(x=>poe(x,0)); r.FDm.forEach(x=>poe(x,1)); return barras(4,'Por consórcio e item','',[...g.values()].sort((a,b)=>b.v[0]-a.v[0]),[['Produzido','s1']],{ref:'Meta até a data',max:12}); };
+const pTabOS=(L,t='Ordens de serviço')=>tabela(12,t,'base_os',['Nº O.S.','Consórcio','Código','Serviço','Status','Data','Matrícula','Endereço','Ocorrência'],L.slice().sort((a,b)=>String(b.d||'').localeCompare(String(a.d||''))||cmpTx(a.n,b.n)).map(x=>[x.n,consN(x.c),x.cod,x.a?acaoN(x.a):null,x.s,x.d,x.mat,x.end,x.oc]),['','','','','','d','','q','q']);
+// situação do gatilho de 25% de um conjunto consórcio × item
+function pGat(cids,iids){ const r=prod.r, I=Object.values(r.itr).filter(x=>cids.includes(x.c)&&iids.includes(x.i)), F=r.FM.filter(x=>cids.includes(x.c)&&iids.includes(x.i));
+  const preco=I.reduce((m,x)=>x.preco!=null&&(m==null||x.preco>m)?x.preco:m,null), teto=prdSum(I,x=>x.teto), g=prdSum(I,x=>x.gat), ra=prdSum(F,x=>x.qr)||0; let mp=null;
+  if(g!=null&&cids.length===1&&iids.length===1){ let cum=0; for(const m of r.dMes){ cum+=F.filter(x=>x.m===m).reduce((s,x)=>s+x.qm,0); if(cum>=g){ mp=m; break; } } }
+  return {preco,ra,teto,pct:prdDiv(ra,teto),g,falta:Math.max(0,(g||0)-ra),sit:g==null?null:ra>=g?sit('Atingido','ok'):sit('Abaixo de 25%','bad'),mp,fat:prdSum(F,x=>x.vfr)}; }
+const pItens=f=>PRD_ITEM.filter(([i])=>!f.item||i===f.item), pCt=f=>prdConsSel(prod.r,f).slice().sort((a,b)=>cmpTx(a.nome,b.nome));
+function pTabGat(w,f,comPerf=true){ const its=pItens(f).filter(x=>comPerf||x[0]!=='PERFORMANCE'), cs=pCt(f), lin=(a,b,v)=>[a,b,v.preco,f1(v.ra),v.teto,v.pct,v.g,v.falta,v.sit,v.mp?mesL(v.mp):null,v.fat];
+  return tabela(w,'Gatilho de 25% por item do TR','gatilho',['Consórcio','Item','Preço unitário','Realizado','Escopo','% do escopo','Gatilho','Faltam','Situação','Mês previsto','Faturável'],cs.flatMap(c=>its.map(([i,n])=>lin(c.nome,n,pGat([c.id],[i])))),['','','m','i','i','p','i','i','','','m'],{tot:lin('Total','',pGat(cs.map(c=>c.id),its.map(x=>x[0])))}); }
+const kQ=(n,v,un,o={})=>({n,v:v==null?'—':qtd(v)+' '+un,cheio:v==null?'':qtd(v)+' '+un,...o});
+const semOS='sem O.S. no filtro';
+// ----- subtelas -----
+const PT={
+pmeta:{pecas:['base'],eixo:'med',soGraf:true,fil:['cons','acao'],html(){ const r=prod.r, f=pF(), L=[]; prdConsSel(r,f).forEach(ct=>prdAcoesSel(r,f).forEach(A=>{ const v=prdPMv(r,[ct.id],A.id); L.push([ct.nome,A.nome,A.un,f1(v.G),f1(v.mAte),f1(v.rAteV),v.dif==null?null:sit(f1(v.dif),!v.mAte&&v.rAteV>0?'ok':!v.mAte?'mut':corP(v.p)),v.p,f1(v.pdA),f1(v.pdM),v.G==null?null:f1(v.reaj),v.baseTx]); }));
+  const T=pAcoes(f).filter(x=>x.v.mAte>0), atr=T.filter(x=>x.v.p<.9), ok=T.filter(x=>x.v.p>=1), A=r.acaoDe[f.acao], v=A?prdPMv(r,pCons(f),A.id):null, R=pMed('rs',f), a0=pIni(r.corte), pr=R.f('',r.corte), mt=R.refs.orc.f('',r.corte);
+  return kpis([...(A?[kQ('Realizado',v.rAteV,A.un,{s:'até '+dia(r.corte),d:pDelta('qt',1,f)}),kQ('Meta até a data',v.mAte,A.un),{n:'Atingimento',v:pct(v.p),s:v.sit||'',ruim:v.p!=null&&v.p<.9}]:[kR('Produzido',pr,{s:'até '+dia(r.corte),d:pDelta('rs',1,f)}),kR('Meta até a data',mt),{n:'Atingimento',v:pct(prdDiv(pr,mt)),s:'em R$, antes do gatilho',ruim:pr<mt*.9}]),
+      {n:'Serviços na meta',v:ok.length+' de '+T.length,s:'realizado ≥ meta até a data'},{n:'Serviços atrasados',v:atr.length+' de '+T.length,s:'mais de 10% abaixo da meta',ruim:atr.length>0}])
+    +cardHist(8,pMeds(A?['qt','os']:['rs','os'],f),['',''],{eixos:P_EIXOS})+pBarPct(4)
+    +tabela(12,'Meta × realizado acumulado até '+dia(r.corte),'producao_x_meta',['Consórcio','Serviço','Unidade','Meta global','Meta até a data','Realizado','Diferença','% da meta','Produção diária','Meta diária','Meta diária reajustada','Base do reajuste'],L,['','q','','i','i','i','i','p','i','i','i','q']); }},
+pm:{pecas:['base','real'],eixo:'med',fil:['acaoPm','cons'],html(){ const r=prod.r, f={...pF(),acao:S.f.acaoPm}, A=r.acaoDe[f.acao], ids=pCons(f); if(!A) return '<div class="card msg">Nenhum serviço com meta.</div>';
+  const v=prdPMv(r,ids,A.id), R=v.RA().filter(x=>x.e===1&&x.d), s=serie(R.map(x=>({d:x.d,v:x.q||0}))), m=serie(v.MDa().map(x=>({d:x.d,v:x.q}))), ex=eixoAtual(), ini=[s.ini,m.ini].filter(Boolean).sort()[0], fim=[s.fim,m.fim].filter(Boolean).sort().pop();
+  const B=ini?periodos(S.jan?(S.jan.a>ini?S.jan.a:ini):ini,S.jan?S.jan.b:fim,ex):[], L=B.map(b=>[ex==='dia'?dia(b.a):b.l,m.f(b.a,b.b),m.f('',b.b),b.a>r.corte?null:s.f(b.a,b.b),b.a>r.corte?null:s.f('',b.b)]).filter(l=>l[1]||l[3]).map(l=>[l[0],f1(l[1]),f1(l[2]),l[3]==null?null:sit(f1(l[3]),l[1]?corP(l[3]/l[1]):'ok'),f1(l[4])]);
+  const O=pOS(f).filter(x=>noJan(x.d)), fc=pF('cons'), bc=pCons(fc).map(c=>{ const y=prdPMv(r,[c],A.id); return {n:munN(c),id:c,v:[y.rAteV||0],ref:y.mAte||0}; });
+  return kpis([kQ('Realizado',v.rAteV,A.un,{s:'até '+dia(r.corte),d:pDelta('qt',1,f)}),kQ('Meta até a data',v.mAte,A.un,{s:'meta global '+qtd(v.G)}),{n:'Atingimento',v:pct(v.p),s:v.sit||'sem meta até a data',ruim:v.p!=null&&v.p<.9},kQ('Produção por dia útil',f1(v.pdA),A.un,{s:'meta '+qtd(f1(v.pdM))+' por dia útil'}),kQ('Meta diária reajustada',f1(v.reaj),A.un,{s:esc(v.baseTx||'')})])
+    +cardHist(8,pMeds(['qt','os'],f),S.jan?[S.jan.a,S.jan.b]:['',''],{eixos:P_EIXOS})+barras(4,'Por consórcio','cons',bc,[['Realizado','s1']],{ref:'Meta até a data',fmt:qtd,full:x=>qtd(x)+' '+A.un})
+    +tabela(8,'Previsto × realizado por período','previsto_x_realizado',['Período','Previsto','Previsto acumulado','Realizado','Realizado acumulado'],L,['','i','i','i','i'],{tot:L.length?['Total',f1(prdSum(B,b=>m.f(b.a,b.b))),null,f1(prdSum(B.filter(b=>b.a<=r.corte),b=>s.f(b.a,b.b))),null]:null})
+    +pBarCont(4,'O.S. por status','st',pOS({...pF('st'),acao:A.id}).filter(x=>noJan(x.d)),'s')+pTabOS(O); }},
+or:{pecas:['base'],eixo:'mes',fil:['ano','cons','acao'],html(){ const r=prod.r, f=pF(), cons=pCons(f), mc=prdM1(r.corte||r.hoje), meses=r.dMes.filter(m=>(!f0().ano||m.slice(0,4)===f0().ano)&&(!S.jan||(m>=prdM1(S.jan.a)&&m<=S.jan.b))), so=!!f0().ano||!!S.jan, mset=new Set(meses), ids=new Set(r.acoes.map(a=>a.id));
+  const P=new Map(), Q=new Map(), poe=(M,a,m,v)=>{ const k=a+'|'+m; M.set(k,(M.get(k)||0)+v); }; r.MM.forEach(x=>{ if(cons.includes(x.c)&&(!f.acao||x.a===f.acao)&&(!so||mset.has(x.m))) poe(P,x.a,x.m,x.b); });
+  r.R.forEach(x=>{ if(x.e!==1||x.a==null||x.q==null||!cons.includes(x.c)||(f.acao&&x.a!==f.acao)) return; const m=x.d?prdM1(x.d):''; if(so&&!mset.has(m)) return; poe(Q,ids.has(x.a)?x.a:SEM_ACAO,m,x.q); });
+  const cols=[...meses,...(so?[]:[''])].filter(m=>[...P.keys(),...Q.keys()].some(k=>k.endsWith('|'+m))), acs=[...prdAcoesSel(r,f),...(f.acao?[]:[{id:SEM_ACAO,nome:SEM_ACAO,un:''}])], par=(p,q,m)=>{ const v=m>mc?null:p==null&&q==null?null:q||0; return [f1(p??null),v==null?null:sit(f1(v),p?corP(v/p):'ok')]; };
+  const L=acs.map(a=>{ const c=cols.flatMap(m=>par(P.get(a.id+'|'+m),Q.get(a.id+'|'+m),m)), sp=prdSum(cols,m=>P.get(a.id+'|'+m)??null), sq=prdSum(cols,m=>Q.get(a.id+'|'+m)??null); return [a.nome,a.un,...c,...par(sp,sq,'')]; }).filter(l=>l.slice(2).some(x=>x!=null));
+  const R=pMed(f.acao?'qt':'rs',f), a=S.jan?S.jan.a:f0().ano?f0().ano+'-01-01':'', z=S.jan?S.jan.b:f0().ano?f0().ano+'-12-31':'2099-12-31', mTot=f.acao?serie(r.MD.filter(x=>x.a===f.acao&&cons.includes(x.c)).map(x=>({d:x.d,v:x.q}))):serie(r.FDm.filter(x=>pNoIt(f,x))), k=(n,v,o)=>f.acao?kQ(n,v,r.acaoDe[f.acao].un,o):kR(n,v,o), pr=R.f(a,z), mt=R.refs.orc.f(a,z), tt=mTot.f(a,z);
+  return kpis([k('Orçado',tt,{s:so?'no período':'contrato inteiro'}),k('Orçado até a data',mt,{s:'até '+dia(r.corte)}),k('Realizado',pr,{s:pct(prdDiv(pr,mt))+' do orçado até a data',d:pDelta(f.acao?'qt':'rs',1,f)}),k('Diferença',pr-mt,{s:'realizado − orçado até a data',ruim:pr<mt}),{n:'Avanço',v:pct(prdDiv(pr,tt)),s:so?'do orçado no período':'do orçado do contrato'}])
+    +cardHist(8,pMeds(f.acao?['qt']:['rs'],f),[a,z],{eixos:P_EIXOS})+pBarPct(4,'Realizado ÷ orçado até a data')
+    +tabela(12,'Previsto × realizado por mês, na unidade de cada serviço','orcado_x_realizado',['Serviço','Unidade',...cols.flatMap(m=>{ const n=m?mesL(m):'Sem data'; return [n+' previsto',n+' realizado']; }),'Total previsto','Total realizado'],L,['','',...cols.flatMap(()=>['i','i']),'i','i'],{fixa:true}); }},
+fat:{pecas:['base'],eixo:'mes',fil:['cons','item'],html(){ const r=prod.r, f=pF(), nm=x=>!S.jan||(x.m>=prdM1(S.jan.a)&&x.m<=S.jan.b), F=r.FM.filter(x=>pNoIt(f,x)&&nm(x)), G=r.FAT.filter(x=>pNoIt(f,x)&&(S.jan?x.m&&nm(x):true)), s=(L,k)=>prdSum(L,x=>x[k]), semFat=!r.cargas.some(k=>k.tipo==='faturado');
+  const lin=(n,A,B)=>[n,s(A,'vpm'),s(A,'vp'),s(A,'vfr'),s(B,'v'),s(A,'vpa')], M=r.dMes.map(m=>lin(m,F.filter(x=>x.m===m),G.filter(x=>x.m===m))).filter(l=>l.slice(1).some(v=>v!=null)).map(l=>[mesL(l[0]),...l.slice(1)]);
+  const bar=(w,t,k,nome,ch)=>{ const q=pF(k), g=new Map(); r.FM.filter(x=>pNoIt(q,x)&&nm(x)&&x.m<=r.mesCorte).forEach(x=>{ const y=g.get(x[ch])||g.set(x[ch],{n:nome(x[ch]),id:x[ch],v:[0],ref:0}).get(x[ch]); y.v[0]+=x.vp||0; y.ref+=x.vfr||0; }); return barras(w,t,k,[...g.values()].sort((a,b)=>b.v[0]-a.v[0]),[['Produzido','s1']],{ref:'Faturável'}); };
+  const mun=c=>(r.ct.find(x=>x.id===c)||{}).mun||c, barCI=barras(4,'Por consórcio e item','',pCt(f).flatMap(c=>pItens(f).map(([i,n])=>{ const L=F.filter(x=>x.c===c.id&&x.i===i&&x.m<=r.mesCorte); return {n:mun(c.id)+' · '+n,v:[s(L,'vp')||0],ref:s(L,'vfr')||0}; })).filter(x=>x.v[0]).sort((a,b)=>b.v[0]-a.v[0]),[['Produzido','s1']],{ref:'Faturável',max:12});
+  return kpis([kR('Previsto pela meta',s(F,'vpm'),{s:S.jan?'no período':'contrato inteiro'}),kR('Previsão ajustada',s(F,'vpa')||0,{s:'realizado + meta a cumprir'}),kR('Produzido',s(F,'vp'),{s:'antes do gatilho e do teto'}),kR('Faturável',s(F,'vfr'),{s:'com gatilho de 25% e teto'}),kR('Faturado',s(G,'v')||0,{s:semFat?'planilha Faturado não carregada':pct(prdDiv(s(G,'v'),s(F,'vfr')))+' do faturável'})])
+    +cardHist(8,pMeds(['aj','fr','vp','fa','pv'],f),S.jan?[S.jan.a,S.jan.b]:['',''],{eixos:P_EIXOM})+bar(4,'Por item do TR','item',i=>ITEM_N[i]||i,'i')
+    +tabela(8,'Mês a mês','faturamento_mensal',['Mês','Previsto pela meta','Produzido','Faturável','Faturado','Previsão ajustada'],M,['','m','m','m','m','m'],{tot:lin('Total',F,G)})+barCI
+    +pTabGat(12,f); }},
+fd:{pecas:['base'],eixo:'dia',fil:['med','cons','item'],html(){ const r=prod.r, c=r.corte, f=pF(), K=pDias(), D=new Set(K.map(k=>k.d)), P=r.FDr.filter(x=>D.has(x.d)&&pNoIt(f,x)), M=r.FDm.filter(x=>D.has(x.d)&&pNoIt(f,x)), pr=soma(P), mc=soma(M.filter(x=>x.d<=c)), mt=soma(M), du=K.filter(k=>k.u&&k.d<=c).length, dr=K.filter(k=>k.u&&k.d>c).length, nec=dr?Math.max(0,mt-pr)/dr:null;
+  const pd=grupo(P,x=>x.d), md=grupo(M,x=>x.d); let a=0,b=0; const L=K.map(k=>{ a+=pd.get(k.d)||0; b+=md.get(k.d)||0; const v=pd.get(k.d), m=md.get(k.d); return [k.d,k.ds,k.d>c?null:v==null?null:sit(v,m?corP(v/m):'ok'),m,k.d>c?null:a,b,k.d>c||!b?null:a/b]; }).filter(l=>l[2]!=null||l[3]!=null);
+  const cids=pCons(f), I=pItens(f).map(([i,n])=>{ const p=soma(P.filter(x=>x.i===i)), q=soma(M.filter(x=>x.i===i&&x.d<=c)); return [n,p,q,q?sit(p/q,corP(p/q)):null,soma(M.filter(x=>x.i===i)),pGat(cids,[i]).sit]; }).sort((x,y)=>y[1]-x[1]);
+  const ac=soma(r.FDr.filter(x=>x.d===c&&pNoIt(f,x)));
+  return kpis([kR('Produzido no período',pr,{s:'no dia de corte ('+dia(c).slice(0,5)+'): '+brlC(ac),d:S.f.med==='Período atual'||S.jan?pDelta('rs',1,f):''}),kR('Meta até o corte',mc,{s:'meta do período '+brlC(mt)}),{n:'Atingimento',v:pct(prdDiv(pr,mc)),s:'produzido ÷ meta até o corte',ruim:mc>0&&pr<mc*.9},kR('Média por dia útil',prdDiv(pr,du),{s:nf(du)+' dias úteis até o corte'}),kR('Necessário por dia útil',nec,{s:nec==null?'sem dias úteis restantes':nf(dr)+' dias úteis restantes'})])
+    +cardHist(8,pMeds(['rs'],f),pMedLim(),{eixos:P_EIXOS.slice(0,2)})+pBarRS(4,'Por item do TR','item',D)
+    +tabela(8,'Dia a dia do período','faturamento_diario',['Data','Dia da semana','Produzido','Meta','Produzido acumulado','Meta acumulada','% acumulado'],L,['d','','m','m','m','m','p'],{tot:L.length?['','Total',pr,mt,null,null,prdDiv(pr,mc)]:null})+pBarCI(D,f)
+    +tabela(12,'Itens do TR no período','itens_tr_periodo',['Item','Produzido','Meta até o corte','Atingimento','Meta do período','Gatilho de 25%'],I,['','m','m','p','m',''],{tot:['Total',pr,mc,prdDiv(pr,mc),mt,pGat(cids,pItens(f).map(x=>x[0])).sit]}); }},
+rd:{pecas:['base'],eixo:'dia',fil:['med','cons','acao'],html(){ const r=prod.r, c=r.corte, f=pF(), K=pDias(), D=new Set(K.map(k=>k.d)), ok=x=>x.d&&D.has(x.d)&&(!f.cons||x.c===f.cons), RR=r.R.filter(ok), MD=r.MD.filter(ok), RA=RR.filter(x=>x.e===1&&x.a!=null&&(!f.acao||x.a===f.acao)), prodz=x=>x.q>0, ult=RA.filter(prodz).reduce((m,x)=>x.d>m?x.d:m,'');
+  const fd=(L,fl)=>soma(L.filter(x=>D.has(x.d)&&(!f.cons||x.c===f.cons)&&fl(x))), acs=prdAcoesSel(r,f), Lm=acs.map(a=>({id:a.id,nome:a.nome,un:a.un})); if(!f.acao&&RA.some(x=>!r.acaoDe[x.a])) Lm.push({id:null,nome:SEM_ACAO,un:''});
+  const doA=(a,x)=>a.id==null?!r.acaoDe[x.a]:x.a===a.id, cel=(re,me,mc)=>re==null&&me==null?null:sit(f1(re||0),mc?corP((re||0)/mc):'ok'), dias=K.filter(k=>k.d<=c);
+  const G=Lm.map(a=>{ const q=new Map(), m=new Map(); RA.forEach(x=>{ if(doA(a,x)&&x.q!=null) q.set(x.d,(q.get(x.d)||0)+x.q); }); MD.forEach(x=>{ if(doA(a,x)) m.set(x.d,(m.get(x.d)||0)+x.q); });
+    const rs=RA.filter(x=>doA(a,x)), u=rs.filter(prodz).reduce((z,x)=>x.d>z?x.d:z,''), nd=new Set(rs.filter(prodz).map(x=>x.d)).size, tq=q.size?soma([...q.values()],v=>v):null, tm=soma([...m].filter(([d])=>d<=c),x=>x[1]), mu=u&&a.id!=null&&m.size?soma([...m].filter(([d])=>d<=u),x=>x[1]):null;
+    return {a,cs:dias.map(k=>cel(q.get(k.d),m.get(k.d),m.get(k.d))),t:cel(tq,m.size?tm:null,tm),res:[a.nome,a.un,f1(tq),f1(mu),mu?sit(tq/mu,corP(tq/mu)):null,nd||null,nd?f1(tq/nd):null,u||null,u?f1(q.get(u)):null]}; }).filter(l=>l.t||l.cs.some(Boolean));
+  const vivo=dias.map((_,j)=>G.some(l=>l.cs[j])), por=grupo(RA.filter(x=>x.d===ult&&x.q!=null),x=>r.acaoDe[x.a]?x.a:'',x=>x.q), nS=[...por.values()].filter(v=>v>0).length, comM=acs.filter(a=>MD.some(x=>x.a===a.id)).length, rU=fd(r.FDr,x=>x.d===ult), mU=fd(r.FDm,x=>x.d===ult), rP=fd(r.FDr,()=>true), mA=fd(r.FDm,x=>x.d<=ult), dU=ult?dia(ult).slice(0,5):'';
+  const pc=G.filter(l=>l.res[4]).map(l=>({n:l.a.nome,id:l.a.id,v:[cru(l.res[4])],ref:1})).sort((a,b)=>a.v[0]-b.v[0]);
+  return kpis([{n:'Último dia com produção',v:ult?dia(ult):'—',s:ult?prdSemL[prdDow(ult)]:'sem produção no filtro'},{n:'Serviços no último dia',v:nf(nS),s:'de '+nf(comM)+' com meta no período'},kR('R$ no último dia',ult?rU:null,{s:mU?pct(rU/mU)+' da meta do dia':'sem meta em R$ nesse dia'}),kR('R$ no período',ult?rP:null,{s:ult?pct(prdDiv(rP,mA))+' da meta até '+dU:'',d:S.f.med==='Período atual'||S.jan?pDelta('rs',1,{...f,acao:''}):''}),{n:'Dias com produção',v:nf(new Set(RA.filter(prodz).map(x=>x.d)).size),s:'de '+nf(dias.filter(k=>k.u).length)+' dias úteis até o corte'}])
+    +cardHist(8,pMeds(f.acao?['qt','os']:['os','rs'],f),pMedLim(),{eixos:P_EIXOS.slice(0,2)})+barras(4,'% da meta por serviço','acao',pc,[['Realizado','s1']],{ref:'Meta',fmt:pct,full:pct,max:14,resto:false})
+    +tabela(12,'Realizado por serviço em cada dia','realizado_diario',['Serviço',...dias.filter((_,j)=>vivo[j]).map(k=>k.lab),'Total'],G.map(l=>[l.a.nome,...l.cs.filter((_,j)=>vivo[j]),l.t]),['',...dias.filter((_,j)=>vivo[j]).map(()=>'i'),'i'],{fixa:true,nota:'Verde: atingiu a meta. Amarelo: de 90% a 99%. Vermelho: abaixo de 90%.'})
+    +tabela(12,'Resumo por serviço no período','resumo_periodo',['Serviço','Unidade','Realizado','Meta até o último dia','% da meta','Dias com produção','Média por dia','Último dia','No último dia'],G.filter(l=>l.a.id!=null).map(l=>l.res).sort((a,b)=>(a[4]==null)-(b[4]==null)||(cru(a[4])||0)-(cru(b[4])||0)),['q','','i','i','p','i','i','d','i']); }},
+os:{pecas:['base','real'],eixo:'med',fil:['per','cat','cons','pasta','st'],html(){ const r=prod.r, [de,ate]=pLim(), nd=x=>(!de||(x.d&&x.d>=de))&&(!ate||(x.d&&x.d<=ate)), f=pF(), O=pOS(f).filter(nd), exe=O.filter(x=>x.e===1).length, D=q=>pOS(pF(q)).filter(nd), pr=soma(r.R.filter(x=>x.m===1&&x.d&&nd(x)&&(!f.cons||x.c===f.cons)&&r.itr[x.c+'|'+x.i]));
+  const g=new Map(); O.forEach(x=>{ const k=r.cod[x.cod]?x.cod:'', y=g.get(k)||g.set(k,[k||null,k?r.cod[k].desc:'(código fora do cadastro de serviços)',0,0]).get(k); y[x.e===1?2:3]++; });
+  return kpis([{n:'O.S. encerradas',v:nf(O.length),d:pDelta('enc',0,f)},{n:'O.S. executadas',v:nf(exe),d:pDelta('os',1,f)},{n:'O.S. não executadas',v:nf(O.length-exe),d:pDelta('nexe',-1,f)},{n:'Taxa de execução',v:pct(prdDiv(exe,O.length)),s:'executadas ÷ encerradas'},kR('Produzido',pr,{s:'só consórcio e período filtram'})])
+    +cardHist(8,pMeds(['os','enc','nexe'],f),[de,ate],{eixos:P_EIXOS})+pBarCont(4,'Por status','st',D('st'),'s')
+    +tabela(8,'Por código do SIGOS','producao_por_codigo',['Código','Descrição','Executadas','Não executadas','% executadas'],[...g.values()].sort((a,b)=>cmpTx(a[0]||'',b[0]||'')).map(l=>[...l,l[2]/(l[2]+l[3])]),['','q','i','i','p'],{tot:['Total','',exe,O.length-exe,prdDiv(exe,O.length)]})+pBarCont(4,'Por categoria','cat',D('cat'),'cat')
+    +pTabOS(r.R.filter(x=>nd(x)&&(!f.cons||x.c===f.cons)&&(!f.cat||x.cat===f.cat)&&(!f.st||x.s===f.st)&&(!f.pasta||x.p===f.pasta)),'Ordens de serviço e lançamentos'); }},
+vg:{pecas:['base','perf'],eixo:'mes',acum:true,soGraf:true,fil:['cons'],html(){ const r=prod.r, f=pF(), P=prod.perf&&prod.perf.F.length?prod.perf:null, v=prdVGCalc(r,f.cons,P), I=v.itens;
+  return kpis([kR('Produzido acumulado',v.prod,{s:pct(v.pMeta)+' da meta até '+dia(r.corte).slice(0,5),d:pDelta('rs',1,f)}),kR('Meta até a data',v.metaCorte),kR('Faturável acumulado',v.faturavel,{s:v.noGatilho+' de '+v.nItens+' itens acima do gatilho'}),{n:'IRVP '+pCt(f).slice().sort((a,b)=>b.id.localeCompare(a.id)).map(c=>c.mun).join(' · '),v:v.irvp?pCt(f).slice().sort((a,b)=>b.id.localeCompare(a.id)).map(c=>{ const x=P.F.find(u=>u.cen===P.padrao&&u.ult&&u.cons===c.id); return x&&x.irvp!=null?Math.round(x.irvp*100)+'%':'–'; }).join(' · '):'—',s:v.ctxI?v.ctxI.rot+' · Parcela 2 '+brlC(v.ctxI.p2):'sem dados de performance'},{n:'Serviços atrasados',v:v.atr+' de '+v.acoes.length,s:v.menor?'menor: '+esc(v.menor.nome)+' ('+pct(v.menor.p||0)+')':'',ruim:v.atr>0}])
+    +cardHist(8,pMeds(['rs','os'],f),['',''],{eixos:P_EIXOS})+pBarPct(4)
+    +pTabGat(12,f,false); }},
+ps:{pecas:['base'],eixo:'semana',soGraf:true,fil:['cons','acao'],html(){ const r=prod.r, f=pF(), v=prdPSCalc(r,f.cons,f.acao), mc=prdM1(r.corte), s0=[...v.semanas].map(x=>x.s), lim=S.jan?[S.jan.a,S.jan.b]:[s0[0]||'',s0.length?mais(s0[s0.length-1],6):''], q=x=>x==null?null:Math.round(x*1e6)/1e6;
+  const bm=v.meses.filter(x=>x.m>=desl(mc,-3)).slice(0,10).map(x=>({n:mesL(x.m),v:[x.aj||0],ref:x.prev||0}));
+  return kpis([kR('Meta da semana',v.metaSem,{s:esc(v.rot)}),kR('Produzido na semana',v.prodSem,{s:pct(prdDiv(v.prodSem,v.metaSem))+' da meta',ruim:v.prodSem<v.metaSem*.9}),kR('Meta de '+mesL(mc),v.metaMes,{s:'produção, sem gatilho'}),kR('Faturamento previsto',v.prevMes,{s:v.prevMes?mesL(mc)+', pela meta':'nenhum item chega ao gatilho'}),kR('Previsão ajustada',v.ajMes,{s:mesL(mc)+', com o déficit acumulado'})])
+    +cardHist(8,pMeds(['rs'],f),lim,{eixos:P_EIXOS})+barras(4,'Faturamento por mês','',bm,[['Previsão ajustada','s1']],{ref:'Previsto pela meta',max:10,resto:false})
+    +tabela(12,'Semana atual por serviço','semana_atual',['Serviço','Unidade','Meta da semana','Feito na semana','Atraso acumulado','Sugestão para a semana'],v.atual.map(x=>[x.nome,x.un,q(x.meta),x.feito==null?null:sit(q(x.feito),x.meta?corP(x.feito/x.meta):'ok'),q(x.atraso),q(x.sug)]),['q','','i','i','i','i'])
+    +tabela(12,'O que executar em cada semana','plano_semanal',['Serviço','Unidade',...v.colunas.flatMap(s=>{ const n=prdSemRot(s).split(' · ')[0]+' ('+dia(s).slice(0,5)+')'; return [n+' meta',n+' feito']; })],v.linhas.map(l=>[l.nome,l.un,...l.cel.flatMap(x=>[q(x.meta),x.feito==null?null:sit(q(x.feito),x.meta?corP(x.feito/x.meta):'ok')])]),['','',...v.colunas.flatMap(()=>['i','i'])],{fixa:true}); }},
+perf:{pecas:['base','perf'],eixo:'mes',soGraf:true,fil:['cen','cons'],html(){ const P=prod.perf, r=prod.r; if(!P||!P.F.length) return '<div class="card msg">Sem dados de performance. Envie os Parâmetros da Performance em Carga dos BIs › Produção.</div>';
+  const cen=S.f.cen, f=pF(), cts=prdConsSel(r,f), F=P.F.filter(x=>x.cen===cen), U=cts.map(c=>({c,x:F.find(x=>x.cons===c.id&&x.ult)})).filter(u=>u.x), faixa=i=>i==null?null:i>=1.2?sit('Teto (120%)','ok'):i>=1?sit('Meta atingida','ok'):i>=.75?sit('≥ 75% (mínimo da apuração)','warn'):i>=.5?sit('≥ 50% (mínimo da implantação)','warn'):i>=0?sit('Abaixo do mínimo','bad'):sit('Pior que a linha de base','bad');
+  const V=F.filter(x=>x.mostrar&&cts.some(c=>c.id===x.cons)), ms=[...new Set(V.map(x=>x.mes))].sort(), rp=(c,m)=>(V.find(x=>x.cons===c&&x.mes===m)||{}).rp??null, meds={};
+  cts.forEach(c=>{ const L=F.filter(x=>x.cons===c.id&&x.irvp!=null); if(L.length) meds['i'+c.id]={n:'IRVP '+c.mun,ini:L[0].mes,ate:fimMes(L[L.length-1].mes),bom:1,media:true,pp:true,semAbrir:true,fmt:pct,curta:v=>Math.round(v*100)+'%',f:(a,b)=>{ const q=L.filter(x=>x.mes>=a.slice(0,8)+'01'&&x.mes<=b); return q.length?soma(q,x=>x.irvp)/q.length:null; },refs:{orc:{n:'Meta (100%)',bt:'Meta 100%',f:()=>1,bom:1}}}; });
+  const p2=serie(V.filter(x=>x.rp!=null).map(x=>({d:x.mes,v:x.rp}))); if(p2.ini) meds.p2={n:'Parcela 2',...p2,ate:fimMes(p2.fim),bom:1,semAbrir:true,cmp:'mom'};
+  const tP=prdSum(V,x=>x.rp), ap=soma(U,u=>u.x.rp||0);
+  return kpis([...U.map(({c,x})=>{ const a=F.find(y=>y.cons===c.id&&y.mes===desl(x.mes,-1)), b=F.find(y=>y.cons===c.id&&y.mes===desl(x.mes,-12)), [t,k]=variacao(x.irvp,a&&a.irvp,1,1), [t2,k2]=variacao(x.irvp,b&&b.irvp,1,1); return {n:'IRVP '+c.mun,v:pct(x.irvp),s:x.rot+' · '+x.fase,ruim:x.irvp<(x.fase==='Apuração'?.75:.5),d:`<div><span class="${k}">MoM ${t}</span><span class="${k2}">YoY ${t2}</span></div>`}; }),kR('Parcela 2 do último mês',ap,{s:'IRVP considerado ÷ 120%'}),kR('Parcela 2 acumulada',tP,{s:ms.length?mesL(ms[0])+' a '+mesL(ms[ms.length-1]):''})])
+    +cardHist(8,meds,['',''],{eixos:P_EIXOM})+barras(4,'Volume perdido × meta no último mês','',U.flatMap(({c,x})=>[{n:'VP '+c.mun,v:[x.vp]},{n:'VP para IRVP 100%, '+c.mun,v:[x.vpbl-x.meta]},{n:'Linha de base '+c.mun,v:[x.vpbl]}]),[['m³','s1']],{fmt:v=>qtC(v)+' m³',full:v=>nf(v)+' m³',resto:false})
+    +tabela(12,'Último mês apurado','irvp_ultimo_mes',['Consórcio','Mês','Fase','VPBL (m³)','Meta (m³)','VP (m³)','IRVP','Faixa','Parcela 2'],U.map(({c,x})=>[munN(c.id),x.rot,x.fase,Math.round(x.vpbl),Math.round(x.meta),Math.round(x.vp),x.irvp,faixa(x.irvp),x.rp]),['','','','i','i','i','p','','m'])
+    +tabela(12,'IRVP e Parcela 2 por mês','irvp_mensal',['Mês',...cts.flatMap(c=>['IRVP '+c.mun,'Parcela 2 '+c.mun]),'Parcela 2 total'],ms.slice().reverse().map(m=>[mesL(m),...cts.flatMap(c=>{ const x=V.find(y=>y.cons===c.id&&y.mes===m); return [x?x.irvp:null,rp(c.id,m)]; }),prdSum(cts,c=>rp(c.id,m))]),['',...cts.flatMap(()=>['p','m']),'m'],{tot:['Total',...cts.flatMap(c=>[null,prdSum(ms,m=>rp(c.id,m))]),tP]})
+    +tabela(12,'Alertas da macromedição','alertas_macro',['Mês','Consórcio','Macromedidor','Função','Alerta','Volume (m³)','Mês anterior (m³)'],P.A.filter(a=>!f.cons||a.cons===f.cons).map(a=>[a.rot,consN(a.cons),a.tag,a.funcao,a.alerta,a.vol==null?null:Math.round(a.vol),a.ant==null?null:Math.round(a.ant)]),['','','','','q','i','i']); }},
+conf:{pecas:['base'],fil:[],html(){ const r=prod.r, d=v=>v==null?null:Math.round(v*100)/100, n=t=>r.conf.filter(x=>x.sit&&x.sit.startsWith(t)).length;
+  return kpis([{n:'Itens conferidos',v:nf(r.conf.length)},{n:'Conferem',v:nf(n('Confere'))},{n:'Meta acima do TR',v:nf(n('Meta acima')),s:'previsão limitada ao teto',ruim:n('Meta acima')>0},{n:'Meta abaixo do TR',v:nf(n('Meta abaixo')),ruim:n('Meta abaixo')>0},{n:'Data de corte',v:dia(r.corte),s:'última data com O.S. ou avanço'}])
+    +tabela(8,'Meta da planilha × escopo mínimo do TR','meta_x_escopo',['Consórcio','Item do TR','Meta total','Escopo mínimo','Diferença','Situação'],r.conf.map(x=>[x.cons,ITEM_N[x.i]||x.i,d(x.meta),d(x.teto),d(x.dif),x.sit==null?null:sit(x.sit,x.sit==='Confere'?'ok':'warn')]),['','','i','i','i',''])
+    +barras(4,'Meta ÷ escopo mínimo','',r.conf.filter(x=>x.teto).map(x=>({n:(ITEM_N[x.i]||x.i)+' · '+x.cons,v:[(x.meta||0)/x.teto],ref:1})).sort((a,b)=>a.v[0]-b.v[0]),[['Meta','s1']],{ref:'Escopo mínimo',fmt:pct,full:pct,max:12,resto:false}); }}
+};
+const f0=()=>S.f;
+// ----- Sobre os dados -----
+const P_COM={real:'Realizado = O.S. executadas do SIGOS + metros de rede do avanço de obra + pesquisa de vazamento lançada no app.',meta:'Meta diária = meta do mês (planilha Produção - Reformulado, aba Escopo) ÷ dias úteis do mês.',rs:'R$ = quantidade × preço unitário do TR. Preço = valor do contrato ÷ fator × % do item ÷ divisor.',med:'Medição vai do dia 16 ao dia 15 e leva o nome do mês em que fecha. A primeira vai até 15/09/2026.',cor:'Verde: 100% da meta ou mais. Amarelo: de 90% a 99%. Vermelho: abaixo de 90%.',gat:'Um item só fatura depois de passar de 25% do escopo mínimo, e até o teto do escopo.',corte:'A data de corte é a última data com O.S. ou avanço. A meta só conta até ela.'};
+const P_SOBRE={
+pmeta:{l:'Um serviço de um consórcio, com a meta e o realizado desde o início do contrato.',t:[P_COM.real,P_COM.meta,P_COM.corte,'Meta diária reajustada = o que falta ÷ dias úteis restantes, até o gatilho de 25% ou até o fim do mês.',P_COM.cor],x:['Cada serviço está na própria unidade: não some quantidades de serviços diferentes.','Abrir um período no gráfico muda só o gráfico. A tabela é sempre acumulada.',P_COM.med]},
+pm:{l:'Um período de um serviço, com previsto e realizado.',t:[P_COM.real,P_COM.meta,P_COM.corte,P_COM.cor],x:['O.S. executada sem data entra no realizado até a data, mas não em nenhum período.',P_COM.med]},
+or:{l:'Um serviço em um mês, com previsto e realizado.',t:[P_COM.real,'Previsto = meta do mês na planilha Produção - Reformulado.',P_COM.rs,P_COM.cor],x:['O.S. executada sem data aparece na coluna "Sem data".','O indicador em R$ considera só os itens do TR.']},
+fat:{l:'Um item do TR em um mês.',t:[P_COM.rs,P_COM.gat,'Produzido = antes do gatilho e do teto. Faturável = depois dos dois.','Previsão ajustada = realizado nos meses fechados + meta dos próximos, com o déficit acumulado.'],x:['Faturado vem da planilha Faturado. Sem ela, fica zero.','Os meses aqui são de calendário, como na planilha de meta.']},
+fd:{l:'Um dia do período de medição.',t:[P_COM.real,P_COM.rs,P_COM.meta,P_COM.corte],x:['Valores antes do gatilho de 25% e do teto. O que pode ser cobrado está em Faturamento.',P_COM.med]},
+rd:{l:'Um serviço em um dia.',t:[P_COM.real,P_COM.meta,P_COM.cor],x:['O valor em R$ não muda com o filtro de serviço: considera todos os itens do TR.',P_COM.med]},
+os:{l:'Uma O.S. encerrada no SIGOS ou um lançamento do app.',t:['As O.S. vêm da carga de Encerradas do SIGOS.','Executada = status de execução no SIGOS, com a regra própria da fiscalização.','O serviço vem do código da O.S., pelo cadastro de parâmetros.'],x:['Os indicadores contam só O.S. do SIGOS. A lista traz também avanço de rede e pesquisa.',P_COM.med]},
+vg:{l:'O contrato inteiro até a data de corte.',t:[P_COM.real,P_COM.rs,P_COM.gat,'IRVP = (volume perdido da linha de base − volume perdido) ÷ meta de redução.'],x:['Abrir um período no gráfico muda só o gráfico.']},
+ps:{l:'Um serviço em uma semana, de segunda a domingo.',t:[P_COM.meta,'Atraso = meta até a data − realizado, por consórcio, sem descontar o que passou da meta no outro.','Sugestão = meta da semana + um quarto do atraso.'],x:['O.S. executada sem data entra na semana atual, como no Power BI.','A meta da semana não soma o déficit.']},
+perf:{l:'Um consórcio em um mês de macromedição e micromedição.',t:['Volume perdido = entradas − saídas dos macromedidores − volume micromedido.','IRVP = (VPBL − VP) ÷ meta.','Parcela 2 = IRVP considerado ÷ 120% × 1/42 × % de performance × valor do contrato.','Trimestre e ano mostram a média dos meses.'],x:['Os fatores de aferição só entram no cenário com fatores.','Os alertas mostram mudanças de macromedidor que alteram o IRVP sem mudança física na rede.']},
+conf:{l:'Um item do TR de um consórcio.',t:['Soma os meses da planilha de meta × fator pago e compara com o escopo mínimo do TR.'],x:['Meta acima do TR não gera mais receita: a previsão para no teto.']}};
+Object.entries(P_SOBRE).forEach(([k,s])=>PT[k].sobre=s);
+BIS.prod={nome:'Gestão da Produção',telas:PT,carrega:prodCarrega,padrao:{per:'todo',de:'',ate:'',med:'Período atual',cons:'',acao:'',acaoPm:'',item:'',ano:'',cat:'',pasta:'',st:'',cen:''},hoje:()=>prod.r?prod.r.hoje:iso(new Date()),
+  pronto:()=>!!prod.r, atual:()=>prod.r&&prod.r.corte?'O.S. até '+dia(prod.r.corte):'Sem O.S. carregada', rotulo:(k,v)=>k==='acao'?acaoN(v):k==='cons'?consN(v):k==='item'?ITEM_N[v]||v:v,
+  origem:p=>['SIGOS, relatório de Encerradas','Avanço de obra e pesquisa lançados no app','Planilhas de parâmetros e de meta',...(p.includes('perf')?['Macromedição e micromedição do AcquaHub']:[])],
+  cargas:()=>[['SIGOS',prod.r.sigos_em],...prod.r.cargas.map(c=>[PRD_CARGA[c.tipo]||c.tipo,c.em])],
+  filtros(){ const r=prod.r, P=this.padrao, F=telaDef().fil, uq=L=>[...new Set(L.filter(v=>v!=null&&v!==''))].sort(cmpTx).map(v=>[v,v]), acs=r.acoes.slice().sort((a,b)=>cmpTx(a.nome,b.nome)).map(a=>[a.id,a.nome]);
+    if(!P.acaoPm&&acs.length){ P.acaoPm=acs[0][0]; } if(!S.f.acaoPm) S.f.acaoPm=P.acaoPm; if(prod.perf&&!P.cen){ P.cen=prod.perf.padrao||''; } if(!S.f.cen) S.f.cen=P.cen;
+    if(!r.pers.some(p=>p.s===P.med)&&r.pers.length) P.med=r.pers[0].s; if(!r.pers.some(p=>p.s===S.f.med)) S.f.med=P.med;
+    const c={per:()=>campo('per','Período',P_PER,false)+(S.f.per==='per'?campoD('de','De')+campoD('ate','Até'):''),med:()=>campo('med','Medição',r.pers.map(p=>[p.s,p.s==='Período atual'?'Medição atual ('+(r.cal.find(k=>k.sel===p.s)||{}).ml+')':p.s]),false),cons:()=>campo('cons','Consórcio',r.ct.map(x=>[x.id,x.nome+' ('+x.mun+')'])),
+      acao:()=>campo('acao','Serviço',acs),acaoPm:()=>campo('acaoPm','Serviço',acs,false),item:()=>campo('item','Item do TR',PRD_ITEM.map(x=>[x[0],x[1]])),ano:()=>campo('ano','Ano',[...new Set(r.dMes.map(m=>m.slice(0,4)))].map(a=>[a,a])),cat:()=>campo('cat','Categoria',uq(r.R.map(x=>x.cat))),pasta:()=>campo('pasta','Pasta de origem',uq(r.R.map(x=>x.p))),st:()=>campo('st','Status',uq(r.R.map(x=>x.s))),cen:()=>prod.perf?campo('cen','Linha de base',prod.perf.cens.map(v=>[v,v]),false):''};
+    return F.map(k=>c[k]()).join(''); }};
 // ---------- CASCA: menu, filtros, desenho, acesso ----------
-const campo=(k,n,op,todos=true)=>`<label>${n}<select data-f="${k}" class="${S.f[k]&&(todos||S.f[k]!==op[0][0])?'on':''}">${todos?'<option value="">Todos</option>':''}${op.map(([v,l])=>`<option value="${esc(v)}"${S.f[k]===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
+const campo=(k,n,op,todos=true)=>`<label>${n}<select data-f="${k}" class="${S.f[k]!==BIS[biDe(S.tela)].padrao[k]?'on':''}">${todos?'<option value="">Todos</option>':''}${op.map(([v,l])=>`<option value="${esc(v)}"${S.f[k]===v?' selected':''}>${esc(l)}</option>`).join('')}</select></label>`;
 const campoD=(k,n)=>`<label>${n}<input type="date" data-f="${k}" value="${esc(S.f[k])}"></label>`;
-const ROT={n1:'Categoria',n3:'Área',n4j:'Conta',resp:'Responsável',cred:'Credor',faixa:'Prazo',sit:'Situação',tc:'Tipo de custo'};
+const ROT={n1:'Categoria',n3:'Área',n4j:'Conta',resp:'Responsável',cred:'Credor',faixa:'Prazo',sit:'Situação',tc:'Tipo de custo',cons:'Consórcio',acao:'Serviço',item:'Item do TR',st:'Status',cat:'Categoria',cod:'Código'};
 function menu(){
   const g=ORDEM.filter(b=>BIS[b]&&S.telas.some(t=>t.bi===b));
   $('#nav').innerHTML=g.map(b=>{ const T=S.telas.filter(t=>t.bi===b&&BIS[b].telas[t.k.split('.')[1]]), bt=t=>`<button class="p ${t.k===S.tela?'on':''}" data-t="${t.k}"${t.k===S.tela?' aria-current="page"':''}>${esc(t.nome)}</button>`, ab=S.aberto===b, adm=T.filter(t=>t.so_admin);
     return `<button class="g" data-g="${b}" aria-expanded="${ab}">${BIS[b].nome}<i>›</i></button>`+(ab?`<div class="sub">${T.filter(t=>!t.so_admin).map(bt).join('')}${adm.length?'<small>Restritas</small>'+adm.map(bt).join(''):''}</div>`:''); }).join(''); }
 let vez=0;
 async function abre(k){
-  if(!S.telas.some(t=>t.k===k)) return; const troca=k!==S.tela; if(troca){ limpaTela(); S.tela=k; S.aberto=biDe(k); LS.gravar('tela',k); history.replaceState(null,'','?t='+k); }
+  if(!S.telas.some(t=>t.k===k)) return; const troca=k!==S.tela; if(troca){ limpaTela(); if(biDe(k)!==biDe(S.tela)) S.f={...BIS[biDe(k)].padrao}; S.tela=k; S.aberto=biDe(k); LS.gravar('tela',k); history.replaceState(null,'','?t='+k); }
   $('#side').classList.remove('open'); menu(); $('#tit').textContent=BIS[biDe(k)].nome+' · '+S.telas.find(t=>t.k===k).nome; $('#gear').classList.toggle('hidden',!S.admin); if(troca) scrollTo(0,0);
   await garante(telaDef().pecas,true); }
 // busca o que falta e redesenha; se a pessoa já trocou de tela, não desenha por cima
@@ -518,29 +907,29 @@ function desenha(){
   const B=BIS[biDe(S.tela)], T=telaDef(), y=scrollY, foco=document.activeElement, fk=foco&&foco.dataset?['f','sx','seg','x','no','ord'].map(a=>foco.dataset[a]!=null?`[data-${a}="${CSS.escape(foco.dataset[a])}"]`+(a==='seg'?`[data-v="${CSS.escape(foco.dataset.v)}"]`:a==='x'?`[data-id="${CSS.escape(foco.dataset.id)}"]`:a==='ord'?`[data-c="${foco.dataset.c}"]`:''):'').find(Boolean):'';
   const rol=[...document.querySelectorAll('.scroll')].map(e=>[e.scrollTop,e.scrollLeft]);
   $('#atual').textContent=B.atual(); $('#fil').innerHTML=B.filtros()+(temFiltro()?'<button class="b" id="limpa">Limpar filtros</button>':'');
-  const ch=[...(S.jan?[['jan','Período: '+S.jan.l]]:[]),...(T.aux?[]:Object.entries(S.x).map(([k,v])=>[k,(ROT[k]||k)+': '+v])),...(S.no?[['no','Linha: '+S.no[S.no.length-1]]]:[])];
+  const ch=[...(S.jan?[['jan',(T.soGraf?'Gráfico: ':'Período: ')+S.jan.l]]:[]),...(T.aux?[]:Object.entries(S.x).map(([k,v])=>[k,(ROT[k]||k)+': '+(B.rotulo?B.rotulo(k,v):v)])),...(S.no?[['no','Linha: '+S.no[S.no.length-1]]]:[])];
   HIST=null; for(const k in XL) delete XL[k];
   $('#view').innerHTML=`<div class="chips">${ch.map(([k,l])=>`<button data-fecha="${k}" aria-label="Remover filtro ${esc(l)}">${esc(l)} ✕</button>`).join('')}</div>`+T.html();
   document.querySelectorAll('.w8 .scroll').forEach(x=>x.style.setProperty('--mh',Math.min(440,x.firstElementChild?x.firstElementChild.offsetHeight:0)+'px'));   // tabela curta não estica o bloco
   desenhaHist(); document.querySelectorAll('.scroll').forEach((e,i)=>{ if(rol[i]){ e.scrollTop=rol[i][0]; e.scrollLeft=rol[i][1]; } }); scrollTo(0,y); if(fk){ const e=document.querySelector(fk); if(e) e.focus({preventScroll:true}); } }
-const temFiltro=()=>S.jan||S.no||Object.keys(S.x).length||Object.entries(S.f).some(([k,v])=>k==='per'?v!=='todo':v&&k!=='de'&&k!=='ate');
+const temFiltro=()=>S.jan||S.no||Object.keys(S.x).length||Object.entries(S.f).some(([k,v])=>k!=='de'&&k!=='ate'&&v!==BIS[biDe(S.tela)].padrao[k]);
 document.addEventListener('click',e=>{ const t=e.target.closest('button,tr.no'); if(!t) return; const d=t.dataset;
   if(d.g){ S.aberto=S.aberto===d.g?'':d.g; menu(); }
   else if(d.t) abre(d.t);
-  else if(d.seg){ const k=d.seg; if(k==='acum') S.acum=d.v==='1'; else S[k]=d.v; if(k==='eixo'||k==='forma') LS.gravar(k,d.v); if(k==='visao'){ S.no=null; S.ab=null; } desenha(); }
+  else if(d.seg){ const k=d.seg; if(k==='acum'){ S.acum=d.v==='1'; S.acumT[S.tela]=S.acum; } else if(k==='eixo'&&telaDef().eixo) S.eixoT[S.tela]=d.v; else { S[k]=d.v; if(k==='eixo'||k==='forma') LS.gravar(k,d.v); } if(k==='visao'){ S.no=null; S.ab=null; } desenha(); }
   else if(d.x!=null&&d.id!=null){ if(S.x[d.x]===d.id) delete S.x[d.x]; else S.x[d.x]=d.id; S.no=null; tipSai(); desenha(); }
   else if(d.fecha){ if(d.fecha==='jan') S.jan=null; else if(d.fecha==='no') S.no=null; else delete S.x[d.fecha]; desenha(); }
   else if(d.no) linhaNo(d.no);
   else if(d.ord){ const o=S.ord[d.ord], c=+d.c; S.ord[d.ord]=o&&o.c===c?(o.s<0?{c,s:1}:null):{c,s:-1}; desenha(); }
   else if(d.mais){ S.max[d.mais]=(S.max[d.mais]||100)+400; desenha(); }
   else if(d.xl) excel(d.xl);
-  else if(t.id==='limpa'){ S.f={per:'todo',de:'',ate:'',e:'',resp:'',n3:'',d4:''}; limpaTela(); desenha(); } });
+  else if(t.id==='limpa'){ S.f={...BIS[biDe(S.tela)].padrao}; limpaTela(); desenha(); } });
 function linhaNo(k){ const ab=S.ab.has(k), mesmo=S.no&&JSON.stringify(S.no)===k; if(ab&&mesmo){ S.ab.delete(k); S.no=null; } else if(mesmo){ S.no=null; } else { S.ab.add(k); S.no=JSON.parse(k); } desenha(); }
 document.addEventListener('keydown',e=>{ const t=e.target.closest&&e.target.closest('tr.no'); if(t&&(e.key==='Enter'||e.key===' ')){ e.preventDefault(); linhaNo(t.dataset.no); } });
-document.addEventListener('change',e=>{ const t=e.target, d=t.dataset; if(d.f){ S.f[d.f]=t.value; if(d.f==='per'){ S.jan=null; if(t.value==='per'&&!S.f.de){ const h=fin.r?fin.r.hoje:iso(new Date()); S.f.de=h.slice(0,8)+'01'; S.f.ate=h; } } if((d.f==='n3'||d.f==='resp')&&S.f.d4&&fin.r&&![...fin.r.plano.values()].some(x=>x.d4===S.f.d4&&(!S.f.n3||x.n3===S.f.n3)&&(!S.f.resp||x.resp===S.f.resp))) S.f.d4=''; S.no=null; desenha(); }
+document.addEventListener('change',e=>{ const t=e.target, d=t.dataset; if(d.f){ S.f[d.f]=t.value; if(d.f==='per'){ S.jan=null; if(t.value==='per'&&!S.f.de){ const h=BIS[biDe(S.tela)].hoje(); S.f.de=h.slice(0,8)+'01'; S.f.ate=h; } } if(BIS[biDe(S.tela)].mudou) BIS[biDe(S.tela)].mudou(d.f); S.no=null; desenha(); }
   else if(d.sx){ if(t.value) S.x[d.sx]=t.value; else delete S.x[d.sx]; desenha(); } else if(t.id==='hmed'){ S.med[S.tela]=t.value; desenha(); } });
 document.addEventListener('pointermove',e=>{ const t=e.target.closest&&e.target.closest('[data-tip]'); if(t) tip(e,t.dataset.tip); else if(!e.target.classList||!e.target.classList.contains('hit')) tipSai(); });
-async function excel(id){ const x=XL[id]; if(!x) return; try{ const X=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs'), wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([x.cab,...x.linhas.map(l=>l.map(c=>c??''))]),x.nome.slice(0,31)); X.writeFile(wb,BIS[biDe(S.tela)].nome.replace(/\s+/g,'_').toLowerCase()+'_'+x.nome+'_'+iso(new Date())+'.xlsx'); }catch(e){ alert2('Não foi possível gerar o Excel. Verifique a internet e tente de novo.'); } }
+async function excel(id){ const x=XL[id]; if(!x) return; try{ const X=await import('https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs'), wb=X.utils.book_new(); X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([x.cab,...x.linhas.map(l=>l.map(c=>cru(c)??''))]),x.nome.slice(0,31)); X.writeFile(wb,BIS[biDe(S.tela)].nome.replace(/\s+/g,'_').toLowerCase()+'_'+x.nome+'_'+iso(new Date())+'.xlsx'); }catch(e){ alert2('Não foi possível gerar o Excel. Verifique a internet e tente de novo.'); } }
 const dlg=$('#dlg'), alert2=t=>{ dlg.innerHTML=`<p>${esc(t)}</p><div class="ab"><button class="b i" data-dx>Fechar</button></div>`; dlg.showModal(); };
 dlg.addEventListener('click',e=>{ if(e.target===dlg||e.target.closest('[data-dx]')) dlg.close(); });
 $('#info').onclick=()=>{ const B=BIS[biDe(S.tela)]; if(!B.pronto()) return; const T=telaDef(), s=T.sobre, dh=t=>t?new Date(t).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'}):'—', ul=L=>'<ul>'+L.map(x=>`<li>${x}</li>`).join('')+'</ul>';
