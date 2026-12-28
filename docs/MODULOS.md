@@ -1608,7 +1608,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   - **🖊️ Gestor** (`ME.pode_aprovar||is_admin`): **Aprovar manutenções** (tela própria). *(O **Relatório**
     saiu daqui em 2026-09-15 → foi pra Equipe administrativa, pra ser controlado pela engrenagem.)*
   - **🏢 Equipe administrativa** (`is_admin || frota_admin` — **só admin + engrenagem**, 2026-09-16):
-    Veículos · Condutores · Lavagens a agendar · Manutenções a agendar · **Relatório** (histórico/custos de
+    Veículos · Condutores · Lavagens · Manutenções a agendar · **Relatório** (histórico/custos de
     acompanhamento, §6.2 — movido de Gestor em 2026-09-15 pra que quem for liberado na engrenagem veja).
     **O cargo `funcao='frotas'` NÃO é usado (não existe ninguém com ele) e foi tirado dos gates** `adm`
     (`frotaBlocks`) e `full` (`frotasRenderHome`), a pedido do usuário — o acesso à categoria inteira,
@@ -1787,7 +1787,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
     (`app_frota_lavagem_solicitar(p_veiculo_id)`, sem formulário) — **escondido se já existir uma
     solicitação em aberto** (`solicitada` ou `agendada`), pra evitar solicitação duplicada por
     engano. Frotas agenda (data/horário/local, ver §6.2) e notifica; o item `agendada` na lista
-    ganha um botão **"Registrar execução"** (`condRenderLavagemRealizar` →
+    ganha um botão **"Já levei — confirmar lavagem"** (`condRenderLavagemRealizar` →
     `app_frota_lavagem_realizar(p_id,p_valor,p_foto)`, valor/foto opcionais) que fecha o ciclo e
     volta pra `condSub='lavagem'` (antes voltava pra "Minha CNH", que também mostrava essa lista
     embutida — **removida de lá na 5ª rodada**, CNH agora só mostra dados de CNH). Tabela
@@ -1939,10 +1939,15 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   timeline com status (`ok`/`com_pendencia`), km e avarias, ao lado de vínculos/empréstimos/
   manutenções do mesmo período — dá pra reconstruir "quem estava com o carro, em que km, com que
   problema reportado" num intervalo de datas.
-- **Lavagens a agendar** (`frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
+- **Lavagens** (ex-"Lavagens a agendar", `frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
   `status='solicitada'`) → **Agendar** (`frotasRenderLavagemAgendar` → `app_frota_lavagem_agendar(
   p_id,p_data,p_horario,p_local)`, data e local obrigatórios) — dispara notificação pro colaborador
   (`link='frota_minhas_lavagens'`) com data/horário/local pra ele ir até o ponto de lavagem.
+  Desde 2026-12-27 (sw v680) a mesma tela mostra as **agendadas** (com **Reagendar** → `app_frota_lavagem_reagendar(p_id,p_data,
+  p_horario,p_local)` e **Cancelar** → `app_frota_lavagem_cancelar(p_id)`, que também serve para pedido ainda sem data) e o
+  **histórico** das concluídas e canceladas (`app_frota_lavagem_historico()`, 300 últimas, agendadas sempre primeiro). As três RPCs
+  são só da equipe de frotas (`funcao` frotas/admin ou `frota_admin`).
+  SQL: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge; troca o CHECK de status se ele não aceitar `cancelada`).
 - **Aprovar manutenções** (`frotasRenderManutencaoAprovar`, `frotasSub='manutencao_aprovar'`, tela
   própria do **Gestor** — **corrigido 2026-09, 3ª rodada**: o botão do hub e o link de notificação
   `frota_manutencao_aprovar` caíam os dois, por bug, na tela de Veículos, sem fila de aprovação
@@ -2056,7 +2061,12 @@ Frotas **não tem** tabela de aprovadores/setor própria — usa exatamente o me
   **`reprovado`** (com motivo), **`agendado`** (novo — com a data) e **`concluido`** (novo).
 - `"10 - Frotas".trg_frota_lavagem()` (`frota_lavagem`, INSERT/UPDATE): INSERT →
   grupo `frotas`/admin ("lavagem solicitada", `link='frota_lavagem_agendar'`); UPDATE→`agendada` →
-  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`).
+  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`); UPDATE→`realizada` → equipe de
+  frotas; UPDATE→`cancelada` ou mudança de data/horário/local de uma agendada → pessoal ao colaborador.
+- `"10 - Frotas".lavagem_lembretes_run()` (job `frota-lavagem-lembretes`, dias úteis 08h): lembra quem tem lavagem agendada, da
+  véspera até confirmar (na sexta, também as de sábado a segunda), e a equipe de frotas enquanto houver pedido sem data.
+  ⚠️ **Só lembra quem ainda está vinculado ao veículo**: sem vínculo a pessoa não consegue abrir a tela de Lavagem para confirmar,
+  e o lembrete nunca pararia; essas a equipe de frotas cancela.
 - **Removidos:** `trg_frota_ocorrencia` (tabela apagada), `trg_frota_treinamento_condutor` (tabela
   apagada, §6.3) e, **nesta rodada (2026-09, 3ª)**, `trg_frota_emprestimo` (junto com a função que ele
   chamava) — a tabela `frota_emprestimo` continua existindo (1 linha histórica), só não recebe mais
