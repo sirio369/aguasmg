@@ -47,7 +47,8 @@ create or replace function "21 - admin".bi_pode(p_uid uuid, p_tela text) returns
 language sql stable security definer set search_path to 'public' as $$
   select "21 - admin".bi_admin(p_uid) or exists (
     select 1 from "21 - admin".bi_acesso a join public.perfil p on p.id = a.perfil_id
-     where a.perfil_id = p_uid and a.tela = p_tela and coalesce(p.ativo, true))
+     where a.perfil_id = p_uid and a.tela = p_tela and coalesce(p.ativo, true)
+       and coalesce(p.dev_acesso, false))  -- módulo "Em desenvolvimento": quando sair de lá, tirar só esta linha (e o gate do homeBiGate)
 $$;
 
 -- menu: só as subtelas liberadas para quem está logado
@@ -67,7 +68,7 @@ begin
   if not "21 - admin".bi_admin(auth.uid()) then raise exception 'sem permissão'; end if;
   if not exists (select 1 from "21 - admin".bi_tela where chave = p_tela) then raise exception 'subtela inválida'; end if;
   return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'nome', coalesce(nullif(btrim(p.nome), ''), p.email), 'cargo', coalesce(c.nome, p.cargo),
-           'admin', p.funcao = 'admin', 'ativo', coalesce(p.ativo, true), 've', p.funcao = 'admin' or a.perfil_id is not null) order by lower(coalesce(nullif(btrim(p.nome), ''), p.email)))
+           'admin', p.funcao = 'admin', 'ativo', coalesce(p.ativo, true), 'dev', p.funcao = 'admin' or coalesce(p.dev_acesso, false), 've', p.funcao = 'admin' or a.perfil_id is not null) order by lower(coalesce(nullif(btrim(p.nome), ''), p.email)))
       from public.perfil p left join "9 - suprimentos".sup_cargo c on c.id = p.cargo_id
       left join "21 - admin".bi_acesso a on a.perfil_id = p.id and a.tela = p_tela
      where coalesce(p.ativo, true) or a.perfil_id is not null), '[]'::jsonb);
