@@ -5614,9 +5614,9 @@ async function rxInit(){ const b=$('#rxOut'); if(!b) return; rxMapFora(); b.inne
   let res; try{ [,res]=await Promise.all([pjLoad().catch(()=>{}),sb.rpc('app_proj_ramais_exec')]); }catch(e){ res={error:e}; }
   if(!res||res.error||!Array.isArray(res.data)){ b.innerHTML='<p class="sub">Não foi possível carregar os ramais. Verifique a conexão e tente de novo.</p><button class="btn ghost" id="rxTenta">Tentar de novo</button>'; $('#rxTenta').onclick=rxInit; return; }
   rxL=res.data; rxRender(); if(rxF.y){ window.scrollTo(0,rxF.y); rxF.y=0; } }
-function rxVis(){ const F=rxF, q=F.q.trim().toLowerCase(), g=(gps&&gps.lat&&Date.now()-new Date(gps.ts).getTime()<600e3)?[gps.lat,gps.lon]:null;
+function rxVis(){ const F=rxF, acha=rmBusca(F.q), M=new Map(PJ_IVS.map(i=>[i.kind+'|'+i.gid,i])), g=(gps&&gps.lat&&Date.now()-new Date(gps.ts).getTime()<600e3)?[gps.lat,gps.lon]:null;
   const V=rxL.filter(r=>(!F.cons||r.cons===F.cons)&&(F.sit?RX_SIT[F.sit][1](r):!rxFim(r))
-      &&(!q||[r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.bairro,r.cli&&r.cli.nome,r.hidrometro,r.iv,'ramal '+r.num].join(' ').toLowerCase().includes(q)))
+      &&acha([r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.comp,r.lig&&r.lig.bairro,r.cli&&r.cli.nome,r.hidrometro,r.lig&&r.lig.hd,r.iv,...(i=>i?[i.cod,i.local,i.dmc]:[])(M.get(r.kind+'|'+r.gid)),'ramal '+r.num]))
     .map(r=>{ const p=rmLoc(r); return {r,p,d:g&&p?rmDist(g,p):null}; });
   V.sort((a,c)=>g?((a.d==null?1e9:a.d)-(c.d==null?1e9:c.d)):(String(a.r.iv).localeCompare(String(c.r.iv),'pt-BR',{numeric:true})||a.r.num-c.r.num));
   return {V,g}; }
@@ -5628,7 +5628,7 @@ function rxRender(){ const b=$('#rxOut'); if(!b||!rxL) return; rxMapFora(); cons
     <div class="pjfilt rmfilt">
       <select id="rxCons" aria-label="Consórcio">${o('','Todos os consórcios',F.cons)}${cons.map(c=>o(c,c,F.cons)).join('')}</select>
       <select id="rxSit" aria-label="Situação">${o('','A fazer',F.sit)}${Object.entries(RX_SIT).map(([k,v])=>o(k,v[0]+' ('+n(k)+')',F.sit)).join('')}</select>
-      <input id="rxQ" type="search" aria-label="Buscar" placeholder="Rua, bairro, nome, matrícula ou HD" value="${pjEsc(F.q)}">
+      <input id="rxQ" type="search" aria-label="Buscar" placeholder="Rua, nome, matrícula, HD ou rede" value="${pjEsc(F.q)}">
     </div>
     ${!lst?`<div id="rxMap" style="height:68vh"></div><div class="rmleg">${Object.entries(RX_SIT).map(([k,v])=>`<span><i style="background:${RX_COR[k]}"></i>${v[0].toLowerCase()}</span>`).join('')}<span><i style="background:#dc2626"></i>você</span></div>`
       :V.length?`<div>${V.slice(0,F.n).map(({r,p,d})=>{ const l=r.lig||{};
