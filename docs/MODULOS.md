@@ -6624,3 +6624,15 @@ Mesmo formato da Financeira (§49): onde a tabela e um bloco de barras mostravam
 **Cuidados:** função em `bar.s`/`bar.ref` recebe a linha já sem cor (`cru`) e, no grupo, a linha de subtotal, onde coluna não somável é nula. A barra some quando o valor é nulo. Não coloque linha de subtotal dentro de `linhas`: ao agrupar ela conta em dobro; use `sub`.
 
 **Posição do gráfico (2026-12-28, sw v692):** a barra comparativa é sempre a última coluna, depois de todas as colunas da tabela, em `tabela()` e em `finMatriz()`. No computador ela fica presa à direita (`td.bc`/`th.bh` sticky): em tabela larga, as colunas rolam por baixo e o gráfico continua à vista. Abaixo de 1.241 px não fica presa.
+
+## 51. BI Gestão Financeira: tela restrita Aporte (2026-12-28, sw v694) · `docs/migracao_fin_aporte.sql`
+
+Subtela `fin.aporte` (nasce `so_admin`; liberar no ⚙️). Monta o aporte mensal dos dois consórcios e exporta o Excel com fórmulas, no formato da planilha validada.
+
+- **Banco**: tabela `"20 - financeiro".aporte` (RLS ligada, sem grants; premissas e ajustes em `cfg` jsonb). RPCs `app_bi_aporte` (abre), `app_bi_aporte_base` (parcelas em aberto até o fim do mês, saldo do banco, orçado dos 2 meses seguintes, contas de Mão de Obra) e `app_bi_aporte_salvar` (trava por `versao`; 0 = aporte novo). As três conferem `bi_pode(uid,'fin.aporte')`.
+- **Conta**: `apCalc` (pura) serve a tela e os valores guardados no Excel; `apXlsx` escreve as fórmulas com a mesma regra. **Mudou uma, mude a outra** e recalcule o arquivo no Excel para comparar.
+- **Janelas contíguas**: cada janela começa no dia seguinte ao fim da anterior. Na planilha antiga a 2ª começava no mesmo dia em que a 1ª terminava e contava o dia duas vezes.
+- **Ajustes manuais** (`cfg.lin`) são guardados pela chave `título|parcela|item|documento`; uma nova carga do SIENGE muda a base e mantém o ajuste das parcelas que continuam em aberto. Só o que difere do automático é gravado.
+- **Mão de obra** repete o aporte anterior (`cfg.mo`), 40% no dia 10 e 60% no dia 30; só entra a parcela posterior à data do extrato. Os valores ficam só no banco, nunca no repositório.
+- **Sem apropriação** entra na base como "Não", com aviso. Pagamento de pessoal chega sem nome e sem observação.
+- **Saldo previsto** no 1º dia do mês = saldo do banco no extrato (conta + aplicação) + aportes ainda fora do extrato − contas a pagar e mão de obra que vencem antes do mês. Vencida não sai do saldo: entra no aporte, na data das Premissas. Os aportes anteriores (`cfg.ant`, data e valor) são comparados com as entradas das consorciadas no extrato: com data até 3 dias antes da última entrada, só conta o que entrou (o que faltou vira aviso e aumenta o aporte); com data posterior, ainda é esperado. Extrato só com saídas não prova que o aporte não veio, por isso a referência é a última **entrada**. As linhas podem ser digitadas.
