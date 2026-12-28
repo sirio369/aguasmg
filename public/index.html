@@ -2094,6 +2094,7 @@ button.pjxr,.pjxr[data-leaf]{cursor:pointer} button.pjxr:focus-visible,.pjxs:foc
     <div class="bar"><button class="bk" data-back>‹ Início</button></div>
     <h1>BI</h1>
     <div class="grid" style="margin-top:10px">
+      <button class="mod hidden" id="giNovo"><div class="ic">📊</div><div class="nm">Novo BI</div></button>
       <button class="mod hidden" id="giAlmox" data-go="almox_bi"><div class="ic">🏬</div><div class="nm">BI Almoxarifado</div></button>
       <button class="mod hidden" id="giSup" data-go="sup_bi"><div class="ic">📦</div><div class="nm">Gestão de Suprimentos</div></button>
       <button class="mod hidden" id="giFrota" data-go="frota_bi"><div class="ic">🚗</div><div class="nm">Gestão de Frotas</div></button>
@@ -12951,11 +12952,16 @@ async function bcInit(){
 }
 // ----- BI (módulo da Home, em desenvolvimento) -----
 // card "BI" da Home: 🚧 Em desenvolvimento, gate dev_acesso (como Piloto); dentro, cada BI segue o próprio acesso
-function homeBiGate(){ const el=document.getElementById('homeBi'); if(!el) return; const ok=!!(ME&&ME.dev_acesso); el.classList.toggle('soon',!ok); el.querySelector('.nm').textContent=ok?'BI':'BI 🔒'; el.onclick=ok?(()=>irPara('gi')):(()=>toast('Acesso restrito')); }
+let _biMenu=null;   // subtelas do bi.html que a pessoa pode ver ({uid,n}); erro (SQL ainda não aplicado, offline) = nenhuma
+async function biMenuN(){ const uid=ME&&ME.id; if(_biMenu&&_biMenu.uid===uid) return _biMenu.n; let n=0; try{ const {data,error}=await sb.rpc('app_bi_menu'); if(error) return 0; n=((data&&data.telas)||[]).length; }catch(_){ return 0; } _biMenu={uid,n}; return n; }
+function homeBiGate(){ const el=document.getElementById('homeBi'); if(!el) return;
+  const poe=(ok,fn)=>{ el.classList.toggle('soon',!ok); el.querySelector('.nm').textContent=ok?'BI':'BI 🔒'; el.onclick=ok?fn:(()=>toast('Acesso restrito')); };
+  poe(!!(ME&&ME.dev_acesso),()=>irPara('gi')); }
 async function giInit(){
   if(!(ME&&ME.dev_acesso)){ toast('Acesso restrito'); irPara('home'); return; }
   spbCss();
-  const [a,fa,pa]=await Promise.all([spbAcesso(true),frtAcesso(true),hcAcesso(true)]);
+  const [a,fa,pa,nv]=await Promise.all([spbAcesso(true),frtAcesso(true),hcAcesso(true),biMenuN()]);
+  const bn=$('#giNovo'); if(bn){ bn.classList.toggle('hidden',!nv); bn.onclick=()=>{ location.href='bi.html'; }; }
   const s=$('#giSup'); if(s) s.classList.toggle('hidden',!(a&&a.ver));
   const fr=$('#giFrota'); if(fr) fr.classList.toggle('hidden',!(fa&&fa.ver));
   const pp=$('#giPessoas'); if(pp) pp.classList.toggle('hidden',!(pa&&pa.ver));
@@ -12965,7 +12971,7 @@ async function giInit(){
   const pr=await prdAcesso(true), gp=$('#giProd'); if(gp) gp.classList.toggle('hidden',!(pr&&pr.ver));
   const c=await biCargaAcessos(), cg=c.sup||c.frota||c.pes||c.fin||c.prod, bc=$('#apBiCarga'); if(bc) bc.classList.toggle('hidden',!cg); const kc=$('#apCad'); if(kc) kc.classList.toggle('hidden',!(c.frota||c.pes||c.fin||c.prod));
   const qs=!!(ME&&ME.qsms), gq=$('#giQsms'); if(gq) gq.classList.toggle('hidden',!qs);   // dados do próprio app; mesmo acesso do QSMS
-  if(!((a&&a.ver)||(fa&&fa.ver)||(pa&&pa.ver)||qs||(al&&al.ver)||(fi&&fi.ver)||(pr&&pr.ver)||cg)){ toast('Acesso restrito'); irPara('home'); }
+  if(!((a&&a.ver)||(fa&&fa.ver)||(pa&&pa.ver)||qs||(al&&al.ver)||(fi&&fi.ver)||(pr&&pr.ver)||cg||nv)){ toast('Acesso restrito'); irPara('home'); }
 }
 // ----- Gestão de Suprimentos (BI) — 6 páginas do Power BI, calculadas no aparelho a partir das views do banco -----
 // Mesmas medidas do modelo do Power BI (DAX portado). Dados: app_sup_bi() = linhas de sup_bi_solicitacoes e sup_bi_cotacoes_itens.
@@ -19940,7 +19946,7 @@ let epiRestoreTentado=false;
 function epiEntregaTentarRestaurar(){ // chamado no boot, após ME carregar — só 1x por carregamento (mostrar roda em refresh de token)
   try{
     if(epiRestoreTentado) return; epiRestoreTentado=true;
-    if(new URLSearchParams(location.search).has('ntf')) return; // deep-link de notificação tem prioridade
+    if(/[?&](ntf|ir)=/.test(location.search)) return; // deep-link de notificação tem prioridade
     const d=JSON.parse(localStorage.getItem(EPI_DRAFT_KEY)||'null');
     if(!d || !d.id) return;
     if(Date.now()-(d.ts||0) > EPI_DRAFT_TTL){ epiDraftClear(); return; } // rascunho velho: descarta
@@ -27372,6 +27378,9 @@ if('serviceWorker' in navigator){
   const go=()=>{ if(screens.app.classList.contains('hidden')) return setTimeout(go,300); if(lk&&lk!=='1'&&lk!=='') supGoAct(lk); else irPara('notificacoes'); ntfBadge(); };
   setTimeout(go,400);
 } }catch(e){} })();
+// atalhos do rodapé do bi.html (?ir=): só estas telas, cada uma com o próprio acesso
+(function(){ try{ const t=new URLSearchParams(location.search).get('ir'); if(!['bi_carga','cadastros'].includes(t)) return; history.replaceState(null,'',location.pathname);
+  const go=()=>{ if(screens.app.classList.contains('hidden')||!ME) return setTimeout(go,300); irPara(t); }; setTimeout(go,400); }catch(e){} })();
 </script>
 </body>
 </html>
