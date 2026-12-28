@@ -6548,3 +6548,14 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Combustível:** a comparação para no último abastecimento carregado, para não comparar um mês com carga pela metade com o anterior inteiro. A data que cai fora do mês do relatório vai para o dia 1 do mês do relatório.
 - **O que é novo:** Ativos, diferença e aderência ao longo do tempo, combustível no Resumo com MoM, gasto por veículo, ativos por setor, pendências por tipo. O antigo detalhe do item virou o clique no item (filtra a página toda) e a lista fica em Frota.
 - **Cuidados:** mudou `frtPrep`, `frtAtivosEm` ou `frtOrcMes` no `index.html`? Mude também em `bi.html`.
+
+## 47. Módulo BI — Gestão de Suprimentos (2026-12-28, sw v688) · `docs/migracao_bi_modulo_sup.sql`
+
+8ª etapa. Substitui a área Compras da Gestão de Suprimentos (`sup_bi`, §23): Visão Gerencial, Mesa do Comprador, Cotações, SLA e Lead Time, Estimativa sem Pedido e Itens. O Estoque está em Estoque e Almoxarifado (§44).
+
+- **Dados:** `app_bi_sup(p_tela)`, que usa `"9 - suprimentos".sup_bi_dados()`, cópia de `app_sup_bi` sem a checagem antiga (mudou uma? Rode a migração de novo). Além das views, manda as datas de nota (`nfs`), pedido (`peds`) e cotação (`cots`) dos mesmos relatórios, que a tela antiga não usava.
+- **Seed do acesso:** `sup_bi_pode`. Vale a regra geral do módulo (§41).
+- **Período** filtra pela data da solicitação. No gráfico, pedidos, entregas e notas usam a própria data; por isso clicar nesses indicadores não filtra a página.
+- **Cotação sem data:** a data só existe quando a cotação virou pedido. As outras contam nos indicadores, ficam fora do gráfico e aparecem em "Sem data".
+- **Sem histórico da fila:** cada relatório novo substitui o anterior inteiro. A fila ao longo do tempo depende da foto mensal (§40).
+- **O que é novo:** histórico de solicitações, pedidos, entregas, faturamento, cotações, medianas e estimativa, com MoM e YoY; previsão de recebimento; fonte única por comprador; medianas por comprador e grupo.
