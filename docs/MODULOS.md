@@ -4418,6 +4418,7 @@ Módulo **genérico** de avisos (2026-10-28: deixou de ser feito só para o avis
   `lembrete_pendencia`, `atualizado_em`; `publico`/`lembrete` antigos removidos), `app_aviso_visto` (quem viu/confirmou) e `app_aviso_envio`
   (lembretes enviados) — RLS sem policy, só RPC. **`app_aviso_salvar(p_id, p_dados jsonb)`**: campo novo entra no jsonb, sem mudar
   assinatura. Internos sem grant: `aviso_no_publico`, `aviso_pendente`, `aviso_lembretes_tick`, `aviso_eh_admin`, `aviso_tem_veiculo`.
+- 2026-12-27: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes), e eles saem também da lista "Pessoas" do formulário (`app_aviso_opcoes`). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
 - **Cuidados:** filtro de pessoas também é E com os outros (marcar Betim + uma pessoa de Contagem = ninguém); a prévia mostra isso.
   O aviso do checklist (id 1) foi migrado como "com carro vinculado + 08/10/12/14/16h seg–sex, só quem não fez o checklist".
 
