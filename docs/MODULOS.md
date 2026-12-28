@@ -19,6 +19,11 @@
 3. **`node --check` no bloco de script e no `sw.js`** antes de commitar (não há build que pegue erro).
 4. **Backend:** DDL via `apply_migration`; teste RPC com **rollback E2E** antes de expor; `grant execute`
    a `authenticated`, `revoke` de `anon`/`public`; `notify pgrst, 'reload schema'`.
+   Função nova em `public` nasce executável por **PUBLIC** (logo pelo `anon`); `create or replace` **mantém** os
+   grants que já existiam, então esquecer o `revoke` na criação deixa a função aberta para sempre. Também vale
+   para helper interno (`revoke ... from public, anon, authenticated`). Auditoria só leitura:
+   `qa/auditoria_funcoes_anon.sql` (19/12/2026: só `bi_dados` aberta de propósito; reforço em
+   `docs/migracao_rpc_anon_reforco.sql`).
 5. **Nada de segredos no frontend** (`service_role`, `vapid_private`). RLS + RPCs `SECURITY DEFINER`.
 6. **PostgREST e overload de RPC:** adicionar/retirar um parâmetro de uma RPC **cria outra função**
    (overload) — o PostgREST fica ambíguo. Para alterar assinatura: **`drop function ...(assinatura antiga)`
@@ -27,7 +32,7 @@
 8. **Geometria PostGIS = SRID 31983** (UTM, metros). Para o mapa/lat-lon, `ST_Transform(...,4326)`.
    Distância em metros direto com `ST_Distance` (não converta para `geography`).
 9. **Aprovação/notificação: um único mecanismo para o app inteiro.** `perfil.aprovador_uuid` /
-   `aprovador2_uuid` (configurados no ⚙️ Usuários — home ou Suprimentos, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
+   `aprovador2_uuid` (configurados em Administração › Colaboradores, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
    (fallback: todo `aprovador`/`admin` ativo) — que define **quem é avisado E quem pode aprovar** (fila/aprovar/rejeitar
    checam `"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`, §5.0) + `"9 - suprimentos".sup_notificar(...)` **disparado por
    trigger** `AFTER INSERT/UPDATE` na tabela de negócio — nunca inline na RPC. Regra de ouro:
@@ -72,12 +77,12 @@
 ### Navegação — `// navegação` (~L751)
 
 **Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
-Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa - Traçado › Ramal de intervenções › Gestão de
+Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa › Ramal de intervenções › Gestão de
 Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
-(› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
 **Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
-todo o app (card, título, voltar, engrenagem); a Pesquisa (`pesquisa`) como **Pesquisa - Traçado** e a Pesquisa com rastreador
-(`pesquisa_rt`) como **Pesquisa - Rastreador**. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
+todo o app (card, título, voltar, engrenagem); desde a **v665** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
+rastreador, §4.3.10): o traçado manual saiu do app e a tela `pesquisa_rt` passou a usar o id `pesquisa`. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
 como nome técnico dos módulos.
 **Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
 Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
@@ -516,6 +521,24 @@ Cadastro técnico do bloco Execução só aparece com `terceiro-cad`; do Suporte
     satélite) fora das ZAs; redes/unidades/VRPs ficam com a cor cheia mesmo fora. A máscara é adicionada **ao mesmo grupo**
     do contorno (`cadCamadas.limite_za.addLayer(...)`), então o chip "Limite das ZAs" liga/desliga os dois juntos. Mesmo
     dado/cache do contorno (sem RPC nova, `CAD_VER` inalterado).
+- **Camadas num dropdown (2026-12-18, sw v646):** os chips de camada viraram um dropdown de seleção múltipla
+  (`.msdd` escopado em `#cadastro`; botão `#cadCamBtn` "Camadas: N selecionadas", painel `#cadFiltros` com checkbox + bolinha
+  da cor de cada camada) na mesma linha do formato + **Exportar** — uma linha só, no celular e no desktop. `cadFiltrosRender`
+  monta a lista; marcar/desmarcar só atualiza o rótulo (`cadCamRotulo`) e o mapa, sem re-renderizar (o checkbox clicado sairia do
+  DOM e o clique-fora fecharia o painel). "chip ligado" nas notas abaixo = camada marcada no dropdown.
+- **Exportar (2026-12-18, sw v645):** na linha das camadas, select **XLSX / Shapefile** (`#cadExpFmt`) + botão **Exportar**
+  (`cadExportar`). Exporta o que está filtrado: **camadas com o chip ligado** (menos o Limite das ZAs) **× área visível do
+  mapa** — inclusive camada ligada abaixo do zoom mínimo (Rede/Ligações), que não aparece mas entra no arquivo. Busca direto
+  na `app_cadastro_geojson` com o bbox da tela (não usa o cache por célula, que cobre área maior). **Sem teto por camada
+  (2026-12-18, sw v647):** busca em páginas de 20.000 (`CAD_EXP_PAG`); pedaço que volta cheio é dividido em 4 e rebuscado
+  (`cadExpBuscar`, até 14 níveis), juntando por `id` (linha na divisa vem nos dois pedaços). Antes cortava em 50.000 e a
+  ZA1004 (~76 mil ligações) saía incompleta. Ligações das 2 ZAs (~135 mil) ≈ 20 consultas de ~1 s; cada uma fica longe do
+  limite de 8 s da API. Só online. **XLSX** (SheetJS, `getXLSX`): 1 aba por
+  camada com as mesmas colunas do popup + latitude/longitude (pontos) ou `geometria_wkt` (linhas). **Shapefile**: zip
+  (`jszipLib`) com `.shp/.shx/.dbf/.prj/.cpg` por camada (nome do arquivo = chave do `CAD_DEF`), **escrito no navegador**
+  sem biblioteca (`cadShpGerar` = Point/PolyLine, geometria ausente vira Null shape; `cadDbfGerar` = dBase III em UTF-8,
+  nome de campo ≤10 caracteres sem acento — `amarração`→`amarracao`, repetidos ganham número —, coluna só numérica vira N,
+  resto C até 254 bytes); coordenadas em **WGS 84 (EPSG:4326)**, como vêm da RPC. Sem RPC nova, `CAD_VER` inalterado.
 - **Marcador "Você" sempre por cima (2026-10-29, sw v302):** `cadVoce` (`cadOnGps`) vive num pane próprio
   **`cadVocePane`** (zIndex 640: acima do `overlayPane` 400, abaixo de tooltip 650/popup 700), criado no `cadInit`. Antes
   ficava no `overlayPane` junto com as camadas e era criado **antes** delas (o `cadOnGps()` do `cadInit` roda enquanto o
@@ -905,6 +928,12 @@ sem intervenção manual.
 
 #### 4.3.5 Tela Pesquisa (geofonista) e Produtividade (análise)
 
+> **v665 (2026-12-28): o traçado manual (`pq*`: iniciar/finalizar/confirmar trecho reto) foi removido do app.** A tela `pesquisa`
+> é agora a do rastreador (`prt*`, §4.3.10), com a mesma camada roxa e a mesma trava "sem programação ativa", e é por ela que se
+> abre a Minha produtividade (`#prtProd`). O que este item e a Fase 5 (§4.3.7) dizem sobre `pqInit`/`pqCarregarProg`/`pqIniciar` é
+> histórico. Os trechos já gravados não mudaram, e `app_pesquisa_trecho_registrar` **continua no banco**: é por ela que sobem os
+> trechos ainda parados na fila offline dos aparelhos. Restaram no front só os helpers `pqNavegar`/`pqHav`/`pqFmtDur`.
+
 - **Pesquisa** (`pqInit`/`pqCarregarProg`) — camada roxa da programação do próprio usuário
   (`app_pp_minhas`, enquadra o mapa nela na 1ª carga); popup "🧭 Navegar até aqui" (Google Maps); botão
   📍 recentraliza na posição GPS. **Sumiço instantâneo do executado (Fase 2, 2026-09-14):** ao confirmar
@@ -1166,20 +1195,22 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql`
+#### 4.3.10 Pesquisa (pelo rastreador) — tela `pesquisa` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; única pesquisa e aberta a todos em 2026-12-28, sw v665) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql` + `docs/migracao_pesquisa_rastreador_liberada.sql`
 
-Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 **Pesquisa com rastreador** na Home ›
-🚧 Em desenvolvimento, gate `dev_acesso` no card (`homeGate`), na tela (`prtInit`) e nas RPCs `app_pesquisa_rota_iniciar`/
-`_atual` (admin ou `perfil.dev_acesso` — **tirar a trava ao liberar**). Destino: substituir o traçado manual. Quem tem
+Card 🎧 **Pesquisa** na Home › Execução, sem gate (terceiro inclusive). Até a v662 era a "Pesquisa - Rastreador", em 🚧 Em
+desenvolvimento e com `dev_acesso`; na v665 substituiu o traçado manual. A trava das RPCs `app_pesquisa_rota_iniciar`/`_atual` saiu
+com `docs/migracao_pesquisa_rastreador_liberada.sql` (aplicada em produção em 27/12/2026). **Cuidado:** sem o app AcquaHub Suporte
+vinculado, ou sem internet no Iniciar/Finalizar, não há como registrar pesquisa (o traçado manual, que funcionava offline em
+qualquer celular, não existe mais); a ocorrência continua funcionando offline. Quem tem
 **celular rastreado com o app AcquaHub Suporte** vinculado (`"22 - rastreio".aparelho.perfil_id = auth.uid()` e
 `app_versao` preenchido) toca em **▶ Iniciar trajeto**, pesquisa e toca em **⏹ Finalizar trajeto**.
 
-- **Tela `pesquisa_rt`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
+- **Tela `pesquisa`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
   no tempo do aparelho, e rastreador calado > 15 min; sem rastreador vinculado = aviso e Iniciar bloqueado), programação
   roxa (`app_pp_minhas`, mesma trava "sem programação ativa" da Fase 5), mapa com o trajeto aberto em laranja (pontos,
   atualizado a cada 10 s com a tela aberta, `prtTick`; enquadra na 1ª vez) e os trechos gerados hoje em verde.
-  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocVolta`/`ocPesquisaId` — volta para quem
-  abriu e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
+  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocPesquisaId` — volta para a
+  Pesquisa e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
   sem ela). O trajeto mora no servidor: sair da tela ou fechar o app não para nada.
 - **Tabelas** (schema `8`, app-only, RLS sem policy, revogadas dos `gis_*` — é o rastro da pessoa):
   `pesquisa_rota` (1 por trajeto; `status` em_andamento/finalizada, `inicio_ts`/`fim_ts`, `encerrada` usuario/automatico
@@ -1297,7 +1328,7 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
 
 ### 5.0 Aprovação = Aprovador 1/2 do solicitante (2026-10)
 - **Insumos, Ferramentas, EPI e Troca de EPI** seguem a engrenagem **Aprovador 1/2** do perfil
-  (`perfil.aprovador_uuid`/`aprovador2_uuid`, ⚙️ Usuários §5.6): a **fila** só mostra — e
+  (`perfil.aprovador_uuid`/`aprovador2_uuid`, Administração › Colaboradores, §5.6): a **fila** só mostra — e
   **aprovar/rejeitar** só aceitam — pedidos de quem tem o usuário logado como Aprovador 1 ou 2.
   Regra única no banco: **`"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`**
   (= `aprovador = any(sup_aprovadores_de(solicitante))`, então herda o **fallback**: solicitante sem
@@ -1522,25 +1553,14 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   `app_sup_controle_posse(p_uuid)`. Migração `docs/migracao_sup_controle_posse.sql` (também atualiza
   `app_sup_area_listar/_set`, `app_me` e `sup_e_almox`).
 
-### 5.6 Configurações (admin) — `// tela: Configurações` (~L3824)
-- **Duas entradas, uma tela** (`supAbrirConfig(from)`, `from` = `'home'` | `'epi'`; roda dentro do
-  `<main id="suprimentos">` reusando `#supView`):
-  - ⚙️ **na home** (`#homeCfg`, ao lado do `<h1>`, `hidden` até `homeGate()` liberar p/ `ME.is_admin`) →
-    seção **👤 Usuários**. Clique seta `supCfgPending=true; supCfgFrom='home'` e `irPara('suprimentos')`;
-    `supInit()` vê o flag e abre a config em vez da home de Suprimentos. Voltar → `home`.
-  - ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) →
-    seção **🦺 Cargos e cesta de EPI**. Voltar → `supArea('epi')`.
-- **Usuários:** acesso (`sup_admin_set_funcao`), cargo (`sup_admin_set_cargo`), **2 aprovadores
-  diretos** (`sup_admin_set_aprovadores(uuid,uuid,uuid)`), **consórcio** (`sup_admin_set_consorcio`).
-  Filtros no topo (`#cfgUFiltros`, estado `cfgUF={fu,cu,co,ap}`, `supCfgFiltrosRender`): **acesso**,
-  **cargo**, **consórcio** e **1º aprovador** — filtragem client-side em `supCfgUsers` (os handlers de
-  edição continuam achando o usuário por id em `cfgUsers`, então salvar sob filtro funciona). Cada um
-  dos 4 tem uma opção **"— Não preenchido —"** (sentinela `'__VAZIO__'`, `cfgMatch(val,filtro)` trata
-  `null`/`''`) pra achar quem está com o campo em branco (ex.: sem cargo, sem consórcio). O select de
-  **1º Aprovador** só lista quem **hoje** está de fato como `aprovador_uuid` de alguém (calculado a
-  cada render de `cfgUsers`) — não a lista inteira de usuários.
-- **Cargos e cesta de EPI:** cestas por cargo (`sup_cesta_*`, `sup_cargos_*`).
-- Equipes (`sup_admin_equipe_*`, `sup_admin_membro_*`) seguem como **código morto** (ver §4 abaixo).
+### 5.6 Cargos e cesta de EPI (admin) — `// --- tela: Cargos e cesta de EPI`
+- ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) → `supAbrirConfig()`
+  desenha `supCestaEm(#supView)`: cestas por cargo (`sup_cesta_*`, `sup_cargos_*`). Voltar → `supArea('epi')`. A mesma
+  `supCestaEm` serve o QSMS › EPI › Cesta de EPI.
+- **Removidos em 2026-12-27 (sw v667):** a ⚙️ da home (`#homeCfg`, era só um atalho para Administração › Colaboradores), a tela
+  "Usuários" que ela abria antes e o código morto de equipes/membros. Acesso, cargo, aprovadores 1 e 2 e consórcio são
+  editados só em **Administração › Colaboradores** (§29). As RPCs `sup_admin_usuarios`,
+  `sup_admin_set_*`, `sup_admin_equipe_*` e `sup_admin_membro_*` seguem no banco, sem uso no app.
 - Notificações de aprovação vão só aos aprovadores diretos (`sup_aprovadores_de`) — e, desde 2026-10,
   **só eles aprovam** (fila + aprovar/rejeitar, §5.0).
 
@@ -2793,7 +2813,7 @@ Leaflet). Por isso **não entra no `SCREENS`** nem no `irPara`. Acesso pelo card
 
 ---
 
-## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
+## 8. Projetos · Intervenções — `// MÓDULO PROJETOS / INTERVENÇÕES` · telas `projetos`(hub) / `projeto_campo` / `projeto_det` / `projeto_sup` / `projeto_cfg` / `projeto_acesso` / `projeto_resumo` / `projeto_rel` / `projeto_import` / `projeto_ctrl` / `projeto_qual` / `projeto_pend` / `projeto_mob` / `projeto_crono` (§35)
 
 - **Hub (2026-12-16, sw v632):** o bloco Obras ficou com Intervenções, Cronograma, Ramais, Pendências e Resumo de execução;
   os cards **Plano de ataque** e **Indicadores** (painel externo) saíram do hub, e os subtítulos (`.pjhint`) abaixo de Obras,
@@ -2896,6 +2916,86 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     Status `preobra` agora = falta a OS SIGOS.
   - Testado com rollback (11/11/2026, linha 47 / ZA0200): nome "Liberação Transbetim", vistoria "não se aplica" com a aprovação
     inativa, OS SIGOS recusa "não se aplica", lançar a OS abriu a Execução com GASMIG ainda pendente/acionável, desfazer ok.
+- **🎛️ Controlador de VRP — tipo novo (2026-12-18, sw v650, `docs/migracao_proj_ctrl_vrp.sql`).**
+  - **Sempre ligado a uma VRP que já existe:** do cadastro (`"2 - infra_agua".vrps`, pelo `cd_no_agua`) ou de uma intervenção
+    "Instalação de VRP" ainda fora do cadastro (sem VRP do cadastro a até 10 m; pelo `gid`). Colunas novas em
+    `"7 - setorizacao".intervencoes_pontuais`: `vrp_cd_no_agua` / `vrp_iv_gid`, cada uma com índice único parcial → **no máximo 1
+    controlador por VRP**. `tipo` = `'Controlador de VRP'`; no pipeline `vw_iv.tipo = 'ctrl_vrp'` (caso novo antes de `vrp`, que
+    pegava tudo o que não era registro/macro); no front `ctrl_vrp` (`PJ_TIPOS`, cor `#d9480f`).
+  - **Nasce só pela tela `projeto_ctrl`** (card "Novo controlador de VRP" em **Gestão Interna › Serviços técnicos › Gestão de VRPs**,
+    `#apVrpGrid`; volta para `‹ Gestão Interna`; gate = Gestão de VRPs (`ME.vrp_gestao` / `vrp_pode_gestao()`, inclui `aux_acesso`)
+    **ou** Engenharia (`pjPodeEng` / `proj_eng_pode`) — não fica no hub de Projetos):
+    lista + mapa das VRPs do consórcio (livre / já tem controlador / selecionada), busca por nome, `cd_no_agua` ou DMC, ficha da
+    VRP (origem, DMC, DN, pressões, atuação) e **Vincular** → `app_proj_ctrl_criar(p_cd_no_agua | p_vrp_iv)` cria a intervenção no
+    ponto da VRP (código `CTRL-<cd_no_agua>` ou `CTRL-<id da intervenção de VRP>`, cidade/DMC/DN da VRP) e abre a Configuração
+    (`pjOpenCfg`) para a Engenharia, que ajusta o escopo e libera; quem é só da Gestão de VRPs cai no detalhe (`pjOpen(id,'projeto_ctrl')`)
+    e não libera (`app_proj_liberar` segue só Engenharia). VRP com controlador mostra o código e a fase, com "Abrir intervenção".
+    Lista: `app_proj_ctrl_vrps(p_consorcio)`. Tela larga (≥1000 px) como a Mobilização social.
+  - **Importação de .gpkg** não cria nem altera controlador (`app_proj_intervencao_importar` recusa id de controlador). **Excluir**
+    uma "Instalação de VRP" com controlador ligado é recusado (`app_proj_intervencao_excluir`); excluir o controlador libera a VRP.
+  - **Etapas** (`etapa_modelo` tipo `ctrl_vrp`, check do tipo ampliado): **sem fase 1 e sem aprovações da Qualidade** (Liberar não
+    pede anexo). Pré-obra: **Protocolo CEMIG** (`protocolo_cemig`, natureza `os` → obrigatório como a OS para o status sair de
+    Pré-obra; texto livre, sem selo do SIGOS — `pjEhProt`, `data-eprot`; `app_proj_etapa_enviar` guarda o texto), OS SIGOS,
+    Liberação TransCon/Transbetim (`alvara`) e GASMIG (No escopo? / Não se aplica). Execução (`PJ_ARV.ctrl_vrp`, tudo em %): corte
+    e vala · eletroduto, caixa de solenoides e conexão VRP–controlador · **reaterro e recomposição numa etapa só** (sem par
+    Reaterro→Recomposição de pavimento, logo sem ensaio de compactação) · montagem hidráulica (esperas das solenoides) · poste
+    (`ativo:false` por padrão — só quando necessário) · painel/padrão · energia CEMIG · comissionamento · dados no Elipse.
+    Encerramento: só o **Databook** (PDF, sem folha, sem aprovação).
+  - Cabeçalho da intervenção mostra a VRP (`pjSpecs`, `iv.vrpCd`/`iv.vrpIv` vindos de `app_proj_intervencoes`). BI
+    `bi_producao_redes` ganhou o nome do tipo. Testado com rollback (161 VRPs, 13 de obra; duplicado recusado; protocolo com
+    letras; status configuração → pré-obra → execução) e a tela num harness local com a lista real.
+- **🎛️ Controlador de VRP — Vincular já libera e abre a intervenção (2026-12-18, sw v655, `docs/migracao_proj_ctrl_vincular_liberado.sql`).**
+  `app_proj_ctrl_criar` ganhou `p_arv` (drop+create): a tela `projeto_ctrl` manda a árvore padrão do tipo (`PJ_ARV.ctrl_vrp()`) e a
+  função grava o estado já **travado/liberado** (`locked=true`, `liberado_em`) e o evento `liberado`, no mesmo passo — sem passar pela
+  Configuração, mesmo quando quem vincula é só da Gestão de VRPs (decisão do usuário). Vincular e "Abrir obra" vão direto ao
+  detalhe (`pjOpen(…,'projeto_ctrl')`, back "‹ Novo controlador de VRP"). Sem `p_arv` a função cria a obra em configuração, como antes.
+  Ajustes de escopo depois seguem pela Configuração da Engenharia (reabrir → ajustar → liberar).
+- **🎛️ Controlador de VRP — equipamento com ID próprio + vínculo com a VRP (2026-12-18, sw v652,
+  `docs/migracao_proj_ctrl_vrp_equip.sql`).** CAPEX (Projetos) × OPEX (Gestão de VRPs):
+  - **A obra** (intervenção tipo `Controlador de VRP`) é a **instalação numa VRP** e não muda de lugar. Código `ICTRL-<cd_no_agua>`
+    (ou `ICTRL-<id da intervenção de VRP>`; 2ª obra na mesma VRP = `-2`, `-3`…), projeto "Instalação de controlador · <VRP>".
+    Os índices únicos `vrp_cd_no_agua`/`vrp_iv_gid` da obra saíram (viraram índices comuns).
+  - **O controlador** é o painel físico, com **ID solto** `CTRL-0001…` (sequência `vrp_controlador_cod_seq`), fabricante, modelo,
+    nº de série, chip e componentes — pode mudar de VRP no futuro. Tabelas app-only no schema `8 - coleta_campo` (RLS deny-all,
+    sem `gis_*`): `vrp_controlador` (status operacao/estoque/baixado; `origem_kind/origem_gid` = obra que cadastrou, único),
+    `vrp_controlador_componente` (tipo, descrição, nº de série, `origem` capex/opex, `instalado_em`/`removido_em` — a troca pela
+    manutenção fecha um e abre outro), `ctrl_componente_tipo` (catálogo inicial: CLP/RTU, modem, chip, fonte, bateria, solenoide,
+    transdutor de pressão, disjuntor/DPS, outro — **a confirmar com o modelo do painel**).
+  - **O vínculo** `vrp_controlador_vinculo` (controlador × VRP do cadastro pelo `cd_no_agua` ou intervenção de VRP pelo gid,
+    `inicio`/`fim`/`motivo_fim`, obra que instalou): no máximo **1 vínculo ativo por VRP e por controlador** (índices parciais).
+  - **Passagem para a operação:** etapa nova **"Cadastro do controlador"** (`ctrl_cadastro`, fase 5, ordem 505, Obras, natureza `os`
+    = o valor é o código do controlador; obrigatória — sem "No escopo?" desligável). Só abre com o **comissionamento em campo a 100%**
+    (nó `av_comissionamento` da árvore). Formulário (`pjCtrlEqModal`): fabricante, modelo*, nº de série*, chip e a lista de
+    componentes (vem preenchida com o catálogo; ➕ outro com descrição) → `app_proj_ctrl_comissionar(p_gid, p_dados)` cria o
+    controlador, os componentes (`origem='capex'`) e o vínculo ativo, e marca a etapa. **Corrigir** = mesmo formulário (mesmo código;
+    componentes capex regravados) enquanto não houver componente de origem `opex`. `app_proj_etapa_enviar` recusa `ctrl_cadastro`
+    (só pelo formulário); `app_proj_etapa_escopo` não deixa tirá-la do escopo. Leitura: `app_proj_ctrl_dados(p_gid)` (controlador +
+    componentes ativos + vínculo + catálogo), carregada no `pjPipeLoad` das obras `ctrl_vrp` (`pjCtrlEqCur`).
+  - **Tela Novo controlador:** VRP ocupada = **controlador em operação** (vínculo ativo; mostra código e desde quando) ou **obra em
+    andamento** (obra sem controlador cadastrado). `app_proj_ctrl_vrps` devolve `ctrl` {id, codigo, desde} + `obra` {gid, id, status,
+    pct, aberta}; `app_proj_ctrl_criar` recusa VRP com controlador em operação ("a troca do painel será pela manutenção") ou com obra
+    em andamento. Configuração aberta por essa tela volta para `‹ Novo controlador de VRP` (`pjOpenCfg(id, volta)`); o quadro e o
+    aviso do Liberar do controlador não falam mais em documentos de projeto/Qualidade.
+  - `app_proj_intervencao_excluir`: recusa a obra cujo controlador já foi cadastrado e a "Instalação de VRP" com controlador em operação.
+  - Formulário do cadastro com até 640 px no computador (`.vmmcard.pjcqm` — a regra precisa dos dois nomes, senão o `max-width:400px` do `.vmmcard` vence; sw v653).
+  - **OPEX na Gestão de VRPs:** escopo da OS e ficha com o controlador (sw v654) e perguntas do painel + troca de componentes na OS
+    de campo (sw v656), substituição do painel e preventiva de ciclo único (sw v657) — ver §15.
+- **🏢 Empresa responsável (terceira) nas HDD + filtros de seleção múltipla (2026-12-18, sw v648,
+  `docs/migracao_proj_empresa_terceira.sql`).**
+  - Primeira linha da **3 · Pré-obra** das intervenções **HDD**: "Empresa responsável" com lista **TechDrill / KGC / Conexão**
+    (`PJ_EMPRESAS`, `pjEmpRow`/`pjEmpSalvar`). Quem pode = responsáveis de obras (`proj_ator_pode(uid,'obra')`); os demais só veem.
+    Troca/limpeza pede confirmação. **Fica fora do pipeline:** não é etapa do `etapa_modelo`, não conta no "x de y" da fase,
+    não entra em fila/prazo/aviso e não trava nada.
+  - Banco: `"13 - projetos_obra".intervencao_empresa` (PK kind,gid; check nas 3 empresas; RLS deny-all) + histórico append-only
+    `intervencao_empresa_evento` (empresa null = removida). RPCs `app_proj_empresas()` (lista, autenticado; carregada no `pjLoad` →
+    `iv.emp = {empresa,por,em}`) e `app_proj_empresa_set(kind,gid,p_empresa)` (só HDD; null/'' limpa).
+  - **Filtro de empresa** na lista/mapa de Intervenções (Obras e Engenharia, `pjFemp`) e no **Resumo de execução › Execução**
+    (`pjRsEmp`, select; não vale na aba Medição). Só HDD tem empresa: escolher uma empresa esconde VCA/pontuais; "HDD sem empresa"
+    lista os trechos HDD ainda sem terceira.
+  - **Todos os filtros da tela de Intervenções viraram seleção múltipla** (dropdown `.msdd` de `pjFiltroDd`, que ganhou o rótulo
+    "todos" opcional): consórcio, tipo, DMC, status, "com quem está", empresa, medição e pendências. Estado em `Set`
+    (`pjFcons/pjFtipo/pjFdmc/pjFst/pjFator/pjFemp`; vazio = todos), compartilhado entre Obras e Engenharia; "com quem está" com
+    vários atores = está com **qualquer** um deles. No mapa, os DMCs/limites seguem os consórcios marcados.
 - **📎 Vários PDFs por documento do Encerramento (2026-11-18, sw v424, `docs/migracao_proj_doc_extras.sql`).** Relatório de
   Furo/Solda/Estanqueidade, Rel. de Qualidade da Pavimentação, As built e Certificado de calibração aceitam mais de um PDF.
   - O **1º PDF** segue em `intervencao_documento` ("Anexar PDF"/"Substituir 1º", sem mudança). Com ele anexado aparece **➕ Mais
@@ -2969,6 +3069,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
+  - **Filtros encavalados (2026-12-28, sw v664):** a grade `.pjf6` (Intervenções e Engenharia · Configuração) tem 5 colunas no
+    computador (2 linhas) e 2 no celular; Mapa/Lista ocupa 2 colunas. O encavalamento vinha do `pavCss()`: ele injetava `.msdd-btn` com
+    `min-width:180px` para o app inteiro depois de abrir uma tela de pavimento ou o Relatório diário. As regras `.msdd` dele agora
+    valem só em `#pavprog`. **Cuidado:** CSS injetado por tela deve ser sempre escopado pelo id da tela.
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
@@ -3818,6 +3922,77 @@ Gestão (admin **ou** `perfil.vrp_gestao_acesso`, via `vrp_pode_gestao`) — `ap
 /`_set`/`app_vrp_prev_vrp_set`/`app_vrp_prev_farol`. **Trigger** `trg_vrp_os` → `sup_notificar` (programada
 → o usuário atribuído; retorno/pendência → a gestão). `app_me` expõe `vrp_gestao`.
 
+**OS com escopo VRP + controlador (2026-12-18, sw v654, `docs/migracao_vrp_os_escopo.sql` — OPEX do controlador, parte 1 de 3):**
+a OS continua presa à VRP (`vrp_id`) e ganha **`vrp_os.escopo`** (`vrp_ctrl` = VRP + controlador · `vrp` = só VRP, legado/padrão ·
+`ctrl` = só controlador) + **`controlador_id`** (o painel atendido; obrigatório quando o escopo inclui o controlador — check
+`vrp_os_escopo_ctrl_ck`). O controlador vem do **vínculo ativo** da VRP (`vrp_controlador_vinculo.vrp_cd_no_agua = vrps.cd_no_agua`,
+ver §8 › Controlador de VRP). Helpers internos sem grant: `vrp_ctrl_ativo(vrp_id, full)` (código, fabricante/modelo, nº de série,
+chip, desde; com `full` também componentes ativos e trocados) e `vrp_ctrl_hist(vrp_id)` (painéis anteriores = vínculos encerrados).
+RPC nova `app_vrp_ctrl_ativo(p_vrp_id | p_pendencia_id)` (gestão). `app_vrp_os_programar` e `app_vrp_pendencia_gerar_os` ganharam
+`p_escopo` (drop+create, §0.6): escopo com controlador exige controlador em operação, e **substituição só com escopo `vrp`** (a
+substituição do controlador é a parte 3). `app_vrp_os_programaveis` devolve `ctrl` (código); `_listar`/`_minhas`/`_ver`/`_ficha`
+(histórico) devolvem `escopo` (+ controlador); `app_vrp_os_header` devolve `escopo` da OS programada e `controlador` (com
+componentes); `app_vrp_ficha` devolve `controlador` e `controladores_anteriores`. **Front:** no Programar e no Gerar OS da
+pendência aparece o segmento **"Atender · controlador CTRL-x"** (VRP + controlador / Só VRP / Só controlador) só quando a VRP tem
+controlador em operação (padrão VRP + controlador); cards de OS, Meus serviços, tela da OS e histórico da ficha mostram o escopo
+quando não é só VRP (`vmEscTxt`); a ficha ganhou a seção **Controlador** (`vmFichaCtrlHtml`: código, desde, fabricante/modelo,
+nº de série, chip, componentes, componentes trocados, controladores anteriores) e a linha "Controlador" da grade mostra o código;
+o cabeçalho da OS em campo mostra "Atender" e o controlador. Substituição do controlador e preventiva de ciclo único: parte 3, abaixo.
+Decisões do usuário: preventiva em **ciclo único** VRP + controlador; painel retirado vai para **baixa**; o módulo continua "Gestão de VRPs".
+
+**Perguntas do controlador na OS de campo (2026-12-19, sw v656, `docs/migracao_vrp_os_ctrl_campo.sql` — OPEX parte 2 de 3):**
+- **Etapas pelo escopo** (`vmFlow()`, chaves em `VM_STEPDEF`; títulos e barra numerados pela posição — `vmNo(chave)`; validação por
+  chave em `vmValid`): substituição = Chegada › VRP anterior › VRP nova › Pressões › Calibração › Finalizar (sempre só VRP);
+  **VRP + controlador** = Chegada › Pressões › Condição › Serviço › **Painel** › **Componentes** › Calibração › Finalizar;
+  **Só controlador** = Chegada › Painel › Componentes › Finalizar; só VRP = como antes. O escopo só vale com controlador no
+  cabeçalho (`vmEscExec()`); sem controlador em operação a OS volta a ser só VRP.
+- **Chegada (só controlador):** "Painel localizado?/Painel acessível?", sem "Há água", fotos painel fechado/aberto.
+- **Painel** (`vmScrPainel`, `VM_CTRL_CK`): energia/alimentação, bateria, comunicação/chip, dados chegando no Elipse, solenoides,
+  alarmes — OK / Intervir / Não verificado; Intervir pede o que foi encontrado e "Resolveu agora?" (Não = pendência do controlador).
+  No VRP + controlador pede a foto do painel aberto (`painel_aberto`). Estado em `vmExec.pnl`.
+- **Componentes** (`vmScrComp`): "Trocou algum componente?" → marca os componentes ativos do controlador; por troca: nº de série do
+  novo (opcional), descrição (vazio = a do anterior), motivo (obrigatório) e foto `ctrl_troca_<id>`. Estado em `vmExec.troca`.
+- **Finalizar:** "Controlador em operação ao sair?" (Não = descrever + pendência `ctrl_oper`); só controlador não tem as perguntas
+  da VRP (mont. final, estabilizada, vazamento, liberada, substituição).
+- **Gravação:** `respostas.ctrl = {codigo, painel, trocas:[{componente_id, tipo, tipo_nome, n_serie_ant, n_serie, descricao, motivo}]}`.
+  `app_vrp_os_concluir` (mesma assinatura) aplica as trocas quando a OS tem `controlador_id`, escopo `ctrl`/`vrp_ctrl` e foi concluída:
+  o componente sai (`removido_em/por`, `motivo_remocao`, **`removido_os`**) e entra um novo do mesmo tipo (`origem='opex'`,
+  **`instalado_os`**); componente que não está ativo naquele controlador recusa a OS inteira. `vrp_ctrl_ativo(full)` passou a
+  devolver o `id` dos componentes (e `removido_os` nas trocas).
+- **Pendência por parte:** coluna nova **`vrp_pendencia.parte`** (`vrp` | `ctrl`, padrão `vrp`). A conclusão consolida **uma pendência
+  por parte** (antes: uma só para tudo que não era substituição); parte `ctrl` em OS sem controlador no escopo vira `vrp`.
+  `app_vrp_ficha`, `app_vrp_os_ver` e `app_vrp_pendencias_listar` devolvem `parte`; ficha, tela da OS, PDF e Gestão › Pendências
+  mostram "Controlador ·" antes da pendência do controlador (`vmPendTxt`). O **Gerar OS** da pendência já vem com o escopo pelas
+  partes abertas da VRP (`vmEscDePartes`: só controlador → Só controlador; as duas → VRP + controlador).
+- **Resumo, tela da OS e PDF:** seções Painel do controlador e Componentes trocados (`vmCtrlItens`), "Controlador em operação" na
+  Finalização, campo "Atender" no PDF, fotos do painel e dos componentes novos; OS só controlador esconde as seções da VRP.
+
+**Substituição do controlador + preventiva de ciclo único (2026-12-19, sw v657, `docs/migracao_vrp_ctrl_subst_prev.sql` — OPEX parte 3 de 3):**
+- **Programar / Gerar OS:** "Substituição" aceita Só controlador e VRP + controlador (antes recusava). A pendência de substituição
+  da VRP só é ligada à OS quando o escopo inclui a VRP. **Preventiva com controlador em operação = sempre VRP + controlador**:
+  o segmento "Atender" mostra só essa opção quando o tipo é Preventiva (`vmEscPaint` guarda `st.orig/st.ctrl/st.box` e repinta ao
+  trocar o tipo) e `app_vrp_os_programar`/`app_vrp_pendencia_gerar_os` recusam outro escopo.
+- **Etapas** (`vmFlow`): substituição Só controlador = Chegada › **Painel retirado** › **Painel novo** › Finalizar; substituição
+  VRP + controlador = Chegada › VRP anterior › VRP nova › Pressões › Painel retirado › Painel novo › Calibração › Finalizar;
+  substituição só VRP como antes. `vmEscExec()` passou a valer também na substituição. OS Só controlador não mostra o setpoint da VRP.
+- **Painel retirado** (`vmScrCtrlAnt`): dados do painel atual, aviso de baixa, motivo (obrigatório, `ans.ctrl_sub_motivo`) e foto
+  `ctrl_removido`. **Painel novo** (`vmScrCtrlNovo`, estado `vmExec.cnovo`): fabricante, modelo*, nº de série*, chip e componentes
+  (começa com os tipos do painel atual; tipo/descrição/nº de série, adicionar/remover; "Outro" exige descrição; tipos de
+  `app_vrp_os_header.ctrl_tipos`) e foto `ctrl_novo`.
+- **Gravação:** `respostas.ctrl = {codigo, painel:{}, trocas:[], sub_motivo, novo:{fabricante, modelo, n_serie, chip, componentes}}`.
+  `app_vrp_os_concluir` (mesma assinatura), em OS de substituição com o controlador no escopo e concluída: encerra o vínculo do painel
+  antigo (`motivo_fim` = "substituído na OS …: motivo"), marca o painel antigo **`baixado`** (decisão: não volta para estoque),
+  cria o controlador novo (`CTRL-xxxx`, `origem_kind='vrp_os'`) com vínculo ativo na mesma VRP e componentes `origem='opex'` /
+  `instalado_os`, e grava o código novo em `respostas.ctrl.novo.codigo` (também devolvido em `controlador_novo`). Trocas de
+  componente não valem na substituição. O recadastro da VRP só roda quando o escopo inclui a VRP.
+- **Tela da OS e PDF:** seções "Substituição do controlador" (motivo, painel retirado → baixado, painel novo com código/modelo/nº de
+  série/chip, fotos) e "Componentes do painel novo" (`vmCtrlItens(d).sub`, nomes dos tipos em `VM_CTRL_TIPOS`); o bloco
+  "Substituição (anterior → nova)" da VRP só aparece quando o escopo inclui a VRP. A ficha mostra o painel antigo em
+  "controladores anteriores" (`vrp_ctrl_hist`).
+- **Ciclo da preventiva** (`vrp_prev_ultima(vrp)`, usada em `app_vrp_prev_farol` e no CTE `ult` de `app_vrp_ficha`): conta a
+  última OS concluída que **não** é Só controlador e, depois que o controlador entrou em operação, só as que atenderam VRP +
+  controlador (OS só VRP antes do vínculo continuam valendo).
+
 **Hub (2026-12-16, sw v633):** tela `vrpman` com título **VRPs** e só 2 cards, sem rótulo de seção nem texto: **Meus serviços**
 (ex-"Minhas OS / Executar", `vrpman_campo`, título "Meus serviços") e **Ficha cadastral**. A **Visita primária** (`vrp`) saiu do
 hub e ficou sem entrada no app (tela e RPCs `app_vrp_visita_*` seguem no código/banco).
@@ -3846,7 +4021,7 @@ tabela `"2 - infra_agua".vrp_ponto_critico` (1:1 com `vrps`: `vrp_id` PK/FK, `no
 VRP1620847, VRP1620852, VRP1447579/80 (não opera/reserva) e todas as de Contagem. Helper `vrp_pc_json(vrp_id)` (sem grant)
 → `{no_modelo,lat,lon,dist_m}`, devolvido como `ponto_critico` por `app_vrp_ficha` e `app_vrp_os_header` (este também
 passou a devolver `ult_pc`). **Ficha:** seção 🗺️ VRP × ponto crítico com mapa (`vmPcMapa`, VRP azul, PC vermelho, linha
-tracejada) + 🧭 navegar; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
+tracejada) + 🧭 Navegar até a VRP (`vmVrpNav`, 2026-12-18, sw v649) e 🧭 Navegar até o ponto crítico (`vmPcNav`), ambos Google Maps; a linha "Ponto crítico" da grade mostra o nó e a distância. **OS — tela 5 · Calibração
 (`vmScrCalib`, toda OS):** pressão na jusante (obrigatória → `press_jus_fin`/`fim_jus`, com a justificativa de setpoint que
 antes ficava na Finalização) + pressão no ponto crítico (`press_pc_fin`/`fim_pc`) + **foto do manômetro no ponto crítico**
 (`fotos.manometro_pc`), com mini-mapa e navegação. PC + foto são obrigatórios quando a VRP tem ponto cadastrado; sem ponto
@@ -4243,6 +4418,7 @@ Módulo **genérico** de avisos (2026-10-28: deixou de ser feito só para o avis
   `lembrete_pendencia`, `atualizado_em`; `publico`/`lembrete` antigos removidos), `app_aviso_visto` (quem viu/confirmou) e `app_aviso_envio`
   (lembretes enviados) — RLS sem policy, só RPC. **`app_aviso_salvar(p_id, p_dados jsonb)`**: campo novo entra no jsonb, sem mudar
   assinatura. Internos sem grant: `aviso_no_publico`, `aviso_pendente`, `aviso_lembretes_tick`, `aviso_eh_admin`, `aviso_tem_veiculo`.
+- 2026-12-27: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes), e eles saem também da lista "Pessoas" do formulário (`app_aviso_opcoes`). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
 - **Cuidados:** filtro de pessoas também é E com os outros (marcar Betim + uma pessoa de Contagem = ninguém); a prévia mostra isso.
   O aviso do checklist (id 1) foi migrado como "com carro vinculado + 08/10/12/14/16h seg–sex, só quem não fez o checklist".
 
@@ -4371,6 +4547,9 @@ hoje em BRT); anulados ficam de fora. Leitura pelo **login genérico dos BIs `bi
 usuário é `bi_leitura.lwttadkctfznidzvmury`). As permissões ficam em **grupos por área sem login**: `bi_qsms_leitura` = só
 `SELECT` nas 10 views `bi_sst_*` (era login até 2026-11-05). **BI novo:** criar `bi_<area>_leitura` (nologin) com `SELECT` só
 nas views curadas dele e `grant bi_<area>_leitura to bi_leitura` — nunca dar `SELECT` em tabela crua nem em `perfil`.
+
+**Área (2026-12-11):** as views `bi_sst_*` entregam a área em MAIÚSCULAS e sem espaços nas pontas
+(`docs/migracao_sst_area_grafia.sql`, já aplicada). Se `migracao_sst_indicadores.sql` for reaplicada, rodar de novo.
 
 **Fonte do BI publicado = API HTTPS (2026-11-05, `docs/migracao_bi_api.sql`).** O serviço do Power BI recusa o certificado do
 Postgres do Supabase (CA própria) — DirectQuery/5432 exigiria gateway. O `QSMS.pbip` passou a ler em **Import** pela API:
@@ -5071,6 +5250,25 @@ Assim qualquer correção num dia validado (valor, horário, só a observação,
 `fisc_val_resumo` passou a guardar `obs` e `ed` do avanço e o detalhe do "mudou" (`fscMudou`) lista o avanço **alterado** (avanço/
 horário/observação antes → agora) com quem corrigiu e o motivo (`fscAvEd`, também no detalhe do dia).
 
+**"Mudou" só por dado de campo (2026-12-17, sem sw, `docs/migracao_fisc_hash_sem_pct.sql`):** o hash da obra deixou de levar o
+**% da obra no dia** — `fisc_proj_pct` recalcula o % de um dia passado pela árvore **atual** menos os avanços posteriores, então
+qualquer mudança no modelo da árvore (estanqueidade pelo Relatório em 11/12, etapas unificadas/retiradas) mudava o % de todos os dias
+e deixava 80 de 90 obras e 68 dias em "mudou depois de validado" sem ninguém ter lançado nada. Agora o hash da obra é
+`fisc_proj_hash(avancos, concluida)` = ids dos avanços do dia + edições (`id:n`) + conclusão, e o hash do **dia** (`fisc_dia_hash` ao
+validar e `app_fisc_mes` no calendário) **ignora obra sem avanço no dia** (`fisc_sem_avanco`), que entrava e saía do dia quando mudava
+o início/conclusão da obra. O % segue aparecendo calculado como hoje; a Fiscalização vê o % do snapshot. Os hashes gravados foram
+refeitos na fórmula nova a partir do que foi validado (`fisc_linha_val.antes` e `fisc_dia.snapshot`; dia cujo hash antigo o snapshot
+não reproduz ficou como estava — 6, validações órfãs). Backups `"12 - retaguarda"._bkp_fisc_linha_val_20261217` /
+`_bkp_fisc_dia_hash_20261217`. Testado com rollback: 68 → 26 dias "mudou"; os 26 têm lançamento novo/apagado/editado ou avanço que
+passou de uma intervenção para outra (HDD unificadas). **Cuidado:** não volte a pôr no hash nada derivado (%, metragem acumulada,
+status) — só o que o campo lançou naquele dia.
+
+**Obra em configuração com avanço (2026-12-17, sem sw, `docs/migracao_fisc_obra_cfg.sql`):** `fisc_projetos` listava só obra
+em andamento/concluída (`status` run/done ou `concluida_em`); obra que voltava para **em configuração** (cadeado fechado, `cfg`)
+sumia do Consolidador com os avanços já feitos (CON-08-AL-13-F06, CON-06-AL-14-F02/F05 em 13–20/10 ZA1004). Agora obra fora de
+andamento entra **só nos dias em que tem avanço** (nos outros dias não aparece nem como "sem avanço"). Assim o conteúdo do dia não
+muda quando a Engenharia abre/fecha o cadeado.
+
 **Cuidados:** o feed é independente do `rdo_eventos` (RDO e Vitrine ainda têm a dupla leitura — migrar depois). Se o
 corte da Fiscalização mudar no BI, mudar `sigos_fisc_corte()` (vale aqui também). Nova fonte de execução = novo CTE em
 `fisc_execucoes` com `exec_id` estável e, se tiver OS SIGOS, entrar em `app_os` p/ não duplicar.
@@ -5208,7 +5406,7 @@ visível só para quem tem o **módulo** liberado. **Acesso por tela** (`docs/mi
 - **📇 Meus colaboradores** solto em Suporte (`#homeMeusColab`) só aparece para o aprovador que **não** tem essa tela no RH.
 
 O hub (`rhInit`) mostra só os cards liberados: **📇 Meus colaboradores** (tela `meus_colab`, §12, com "‹ RH"; precisa ser aprovador),
-**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3).
+**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3) e, desde a v665, **🏢 Estrutura Organizacional** (`estrutura`, §25; `#rhBtnEstr`, gate `orgPode()`, fora da ⚙️ do RH).
 
 ### 22.1 Carga RH — tela `rh_carga` · `// ---------- CARGA RH`
 Base **única** de horas a partir do **"Relatório de Ponto do Funcionário" do DIMEP Kairos (PDF)**, um por consórcio.
@@ -5842,12 +6040,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Item ligado à pessoa sem sub-CC próprio passa a cair em Equipamentos/Material do centro de custo dela (`apropItemPessoa`), também no Excel; antes herdava
   o "Mão de Obra" da pessoa. Só muda a classificação: os totais são os mesmos.
 
-## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
+## 25. Estrutura Organizacional — tela `estrutura` (dentro do RH) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
+- 2026-12-28 (sw v665): o card saiu de 🚧 Em desenvolvimento e foi para o hub **RH** (`#rhBtnEstr`; voltar = "‹ RH"). **Quem vê os dados não mudou** (admin e `dev_acesso`, no front e no banco), mas agora também é preciso ter o módulo RH para chegar ao card.
 - 2026-12-08 (sw v571): títulos dos grupos (consórcio · área) viraram caixinha com o texto (`.orgrot`), espaço acima das colunas `ORG_ROT` 34→52.
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 
-- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
+- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (`orgPode()` no card do RH e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
 - **Fonte:** `public.perfil`; superior = **Aprovador 1**. Entram os ativos; terceiro e a conta de teste ficam fora. `app_estrutura()` devolve só nome, cargo, área, consórcio e superior.
 - **Ciclo de aprovadores** (em 26/11/2026: Heron e Sander são aprovador 1 um do outro): o front escolhe o topo (cargo com "Diretor"; senão a maior equipe direta).
 - **Tela:** "Onde estou" (caminho do topo até a pessoa, a quem responde, quantos respondem a ela), árvore recolhível e busca que abre o caminho até o nome.
@@ -5901,7 +6100,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
-- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros (situação, consórcio, modalidade, tipo de acesso, cargo e 1º aprovador — os cinco últimos com "Sem …" para achar o campo em branco; as listas só trazem o que alguém usa hoje, sw v667), formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
 - Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
@@ -6017,6 +6216,19 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Mapa da tela de ramais (v576):** além da rede nova (azul) e dos trechos antigos substituídos (vermelho tracejado), mostra em lilás fosco as **demais redes existentes do cadastro técnico até 80 m** (`app_proj_ramal_ligacoes.existente`, com trecho, Ø, material e distância à rede nova no tooltip), para julgar a relação — ex.: rede da outra calçada logo fora dos 5 m.
 
+### Fase 8 — lista automática na carga diária e ficha em 3 fases (`docs/migracao_proj_ramais_8.sql`, app v660)
+
+- **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
+- Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
+- **Duas visões (pedido de 22/12/2026), mesma base (`app_proj_ramais_exec`):**
+  - **Campo** (`ramal_exec`, `rx*`): alternador **Lista | Mapa**, sem cartões; lista de 60 em 60, do mais perto para o mais longe. Tocar no imóvel abre só aquele ramal (`rm.exec`), com o trabalho do encanador: 1 Cadastro do imóvel → 2 Execução (5 etapas com foto; libera com o cadastro completo) → 3 As built (abre junto com a execução desde a v666). **Sem OS SIGOS e sem histórico.** Situações em `RX_SIT`; concluído = 5 etapas + as built com as 4 medidas.
+  - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
+- A etapa "Pavimento" passou a se chamar **Recomposição**.
+- **Ficha do campo no padrão da OS de VRP (v666, 28/12/2026, só front):** `ramal_exec` e a ficha (`rxFicha`) reaproveitam os componentes `.vm*` da execução de VRP (§15) no tema normal do app: cabeçalho `.vmhd` (situação, endereço, cliente, matrícula, bairro, rede, Navegar), barra `.vmstep` tocável, fotos em quadros `.vmphoto`, `.vmopt` e `.vmnav` (‹ Etapa anterior / Próximo ›). **Uma etapa por tela** (`rm.passo`: 1 Cadastro, 2 Execução, 3 As built); ao abrir, vai para a que falta. Só `.rxw`/`.rx*` ajusta letra e área de toque (mín. 44 px). Cada foto e campo **salva na hora**; a navegação só troca de tela. O **as built (A1/A2/A3/P1) abre junto com a Execução** (`rmLib`: cadastro completo ou etapa já registrada), sem esperar o reaterro; sem o cadastro, Próximo avisa o que falta. A trava é só da tela: no banco, `app_proj_ramal_dados` só confere permissão e ramal ativo. **As 4 medidas são obrigatórias** para o ramal sair de "Falta o as built" (`rmAsb`; antes bastava uma), no campo e na gestão (coluna "n de 4"). Na Execução só a próxima etapa é botão, e a pergunta do ensaio fica entre o reaterro e a recomposição. Sem nº do HD informado, a ficha mostra o do cadastro da COPASA e pergunta "O nº no medidor é este?" (Sim grava, "Não, digitar" abre o campo). Saíram da ficha do campo: aviso sob o nome do cliente, coordenadas/Copiar (seguem na ficha da gestão), a lista "Falta …" e "Salva sozinho…". Cuidado: foto e etapa exigem internet (não passam pela fila offline).
+- **Ficha do campo em passos (v662, `rxFicha`; aparência e as built mudaram na v666, acima):** um passo de cada vez, de cima para baixo: 1 Cadastro do imóvel → 2 Execução → 3 As built. Na execução, só a próxima etapa tem botão. **Ordem obrigatória** (app e banco, `migracao_proj_ramais_9.sql`): escavação → assentamento → ligação → reaterro → ensaio de compactação → recomposição. A recomposição só libera com o ensaio dispensado (resposta "não") ou aprovado pela Qualidade; desfazer é da última para a primeira. Vale só para os ramais: a árvore das redes segue sem trava de ensaio. A ficha da gestão (`pjRmFicha`) ficou só com leitura + OS.
+
+- **Cuidado (22/12/2026, `docs/migracao_proj_pipeline_resumo_rapido.sql`):** `app_proj_pipeline_resumo` levava ~7 s porque o `proj_calc` era recalculado a cada uso da coluna; com `as materialized` leva ~0,9 s. Função STABLE cara usada em várias colunas = sempre CTE `as materialized`. Se ela estoura os 8 s, `iv.pipe` fica nulo e o app mostra "Execução fechada".
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
@@ -6073,7 +6285,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Tempo entre pulsos por aparelho (v555, `docs/migracao_rastreio_aparelhos_historico.sql`):** `"22 - rastreio".aparelho.intervalo_s` (15–3600; aparelho novo nasce com 60 s só para começar a enviar; os que existiam herdaram o valor único da v554). Definido na tabela do `piloto_ger` (`app_rastreio_intervalo_salvar(p_aparelho, p_intervalo_s)`, gate `rastreio_pode()`, grava evento `intervalo_alterado` {de, para} com o autor). O `rastreio-ingest` devolve `{ok, gravadas, intervalo_s}` do próprio aparelho (via `rastreio_app_sync`) quando vem o header `x-rastreio-app`; o app aplica no envio seguinte. A configuração única da v554 (`"22 - rastreio".config`, `rastreio_config()`, `app_rastreio_config()`, `app_rastreio_config_salvar(int)`) ficou no banco só para o app em cache v554 e sai com `docs/migracao_rastreio_config_drop.sql` **depois** que a v555 estiver no ar.
   - **Retrato do celular e eventos (app 1.2, versionCode 3, v555):** a cada pulso o app tira um retrato (`Estado.java`) do que o usuário pode mexer e atrapalha o rastreio — `localizacao`, `gps`/`loc_rede`, `modo_aviao`, `dados_moveis` (`TelephonyManager.isDataEnabled`, senão `Settings.Global mobile_data`; ausente se o Android não deixar ler), `wifi`, `rede` (wifi/movel/nenhuma) + `internet` (rede validada), `posicao_ok` (GPS com posição nova), `economia_energia`, `sem_otimizacao_bateria`, `restrito_segundo_plano`, `perm_localizacao`/`perm_segundo_plano`, `bateria`/`carregando`, `chip`, `operadora`, `fila`, `modelo`, `android`, `app_versao`, `ligado_ha_min` — e compara com o anterior: cada mudança vira **evento** (`localizacao_desligada/ligada`, `modo_aviao_ligado/desligado`, `dados_moveis_desligados/ligados`, `wifi_*`, `sem_internet`/`internet_voltou`, `gps_sem_sinal`/`gps_sinal_voltou`, `economia_energia_*`, `permissao_localizacao_*`, `permissao_segundo_plano_*`, `otimizacao_bateria_*`, `app_restringido`/`app_liberado`, `carregador_*`, `chip_*`, `bateria_baixa` ao cruzar 15%). Receptores (modo avião, localização, economia de energia, carregador, Wi-Fi, rede, `ContentObserver` de dados móveis) conferem o retrato 3 s depois da mudança e já tentam enviar. Ciclo de vida: `celular_ligado` (boot, com `parado_min` e `desligado_normalmente`), `desligando` (`ACTION_SHUTDOWN`, gravado na hora), `app_iniciado` (instalação), `app_atualizado`, `app_reaberto` (o Android reabriu o serviço), `app_ficou_parado` (fora do boot, mais de 3 pulsos/5 min sem pulso), `servico_parado`. Eventos vão numa 2ª tabela da fila offline (`ev`, fila.db v2) e sobem junto com as posições (`{device_id, location[], eventos[], estado}`); sem posição, o retrato sobe mesmo assim.
   - **No banco:** `aparelho.estado` (último retrato), `estado_em`, `modelo`, `app_versao` (do retrato ou do header — o app 1.1 também aparece com a versão) e a tabela **`"22 - rastreio".evento`** (`aparelho` sem FK — fica depois de apagar o aparelho —, `ts`, `origem` celular/acquahub, `tipo`, `detalhe` jsonb, `perfil_id` = pessoa vinculada no momento, `autor`; único `(aparelho, ts, tipo)`; **não entra na retenção de 48 h**). `rastreio_app_sync(p_aparelho, p_estado, p_eventos, p_versao)` (só service_role, chamada pelo `rastreio-ingest`; evento com data ilegível ganha a hora do servidor) grava retrato e eventos e devolve o `intervalo_s`. `app_rastreio_vincular`/`_desvincular` gravam `vinculado`/`desvinculado`/`aparelho_apagado`; `app_rastreio_mapa` devolve `intervalo_s`, `estado`, `estado_em`, `modelo`, `app_versao`; `app_rastreio_historico(p_aparelho, p_de, p_ate)` monta o histórico (sem aparelho = lista de aparelhos).
-  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
+  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa (§4.3.10, tela `pesquisa`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
   - **Religa sozinho (app 1.5, versionCode 6, sw v575, 2026-12-09):** no piloto 3 de 4 celulares ficaram parados com exit-info `LOW_MEMORY`. O logcat do NQS97 mostrou a causa: com `RUN_ANY_IN_BACKGROUND=ignore` o Android **nega o primeiro plano** ("Service.startForeground() not allowed due to bg restriction"), o serviço roda como processo em cache (adj 975), o lmkd o mata primeiro mesmo com memória sobrando, e o Android marca o processo como "bad" e o deixa *stopped* — reiniciar não resolve (app *stopped* não recebe o boot). A liberação dada pelo cabo logo antes de um `adb reboot` pode se perder (o appops grava em disco com atraso): depois de `appops set` rode `cmd appops write-settings`. A 1.5 traz o **Vigia** (`Vigia.java`, JobScheduler a cada 15 min, persistido) que religa o serviço se o processo morreu sem restrição (evento `app_religado_pelo_vigia`). **Sem ícone e sem nada para o usuário tocar** (decisão de 09/12). O app restrito/*stopped* continua só pelo cabo. Limpeza dos celulares (só WhatsApp + AcquaHub em segundo plano) em `COPASA\Rastreio\limpeza_<serial>_2026-12-09.txt` (fora do repo).
   - **Pulso de 2 s (app 1.6, versionCode 7, sw v630, 2026-12-15):** o Gerenciar ganhou a opção **a cada 2 s** (`RT_INTS`); banco aceita 2–3600 s (`aparelho_intervalo_s_check` e `app_rastreio_intervalo_salvar`), e o `rastreio_app_sync` com trajeto de pesquisa aberto devolve `least(10, pulso do aparelho)` (pesquisa não deixa o 2 s mais lento). O app 1.6 aceita 2–3600 s, pede GPS a cada `max(1 s, pulso/2)` (antes mín. 5 s), troca a posição pela mais nova depois de `min(10 s, pulso)` e, com pulso abaixo de 10 s, **grava toda posição na fila mas envia em lotes a cada 10 s** (`ENVIO_MIN_MS`) — evita 1 chamada à Edge Function a cada 2 s. App ≤ 1.5 ignora valores < 10 s (segue no tempo anterior; o Gerenciar avisa "vale depois de atualizar o app para a 1.6"). Cuidado: 2 s = ~23 mil posições em 13 h por celular no `traj` do `app_rastreio_mapa`; use só em quem precisa.
   - **`rastreio_ingest` ignora posição repetida** (mesmo aparelho + mesma `ts`), porque a fila reenvia o lote quando a resposta se perde.
@@ -6188,6 +6400,51 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 - 2026-12-09 (sw v586): Administração › Colaboradores ganhou "Bate ponto (Kairos)?" (`perfil.bate_ponto`, padrão sim). Quem não bate ponto sai do aviso "não está no Kairos" da Validação gestor (`app_rh_sem_kairos`). SQL pendente: `docs/migracao_perfil_bate_ponto.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem; depois marcar quem não bate ponto na própria tela).
 
+### Gestão Financeira: descritivo em tela própria (2026-12-17, sw v640)
+
+- Na Visão Geral e no Orçado × Realizado, tocar no valor de Orçado, Pago/Realizado ou A pagar abre a tela do descritivo daquele ponto, com Voltar. A tabela embaixo da matriz saiu; tocar no nome da linha só abre/fecha.
+
+### Abas ocultas no Power BI: só administrador (2026-12-10, sw v587)
+
+- Regra única `abasVis(abas, ocultas)`: QSMS (Acidentes, Próprios × terceiros, Saúde ocupacional, Treinamentos), Frota (Qualidade dos Dados e Detalhe do item pelo clique) e Gestão da Produção (Conferências e premissas, nova).
+- A restrição é só na tela: as funções do banco continuam entregando os dados a quem tem acesso ao BI.
+- Gestão da Produção ganhou também Visão Geral, Plano Semanal e Mensal e Performance (IRVP), todas só para admin (sw v588). A Performance precisa de `docs/migracao_prod_perf.sql` e da carga do `Parametros_Performance.xlsx`; os volumes vêm direto das tabelas do AcquaHub (o Power BI usa CSVs, que podem estar um ou dois meses atrás).
+- Gestão Financeira ganhou Verificação Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas e Adiantamentos, e o QSMS a Visão Geral, todas só para admin (sw v589).
+- Reembolsos, Fora das Contas e Adiantamentos precisam de `docs/migracao_fin_bi_ocultas.sql` e de um novo envio da Consulta de Parcelas (a carga passou a levar a "Data de cadastro").
+- Na Verificação, o Power BI lista os títulos dentro da matriz; no app a matriz vai até a conta N4 e os títulos a pagar vêm na tabela ao lado.
+- Conferido com o Power BI: Reembolsos, Fora das Contas, Verificação e Detalhes batem. Em Adiantamentos os valores batem, mas em 19 de 150 a lista "NFs de substituição" difere: são NFs do mesmo fornecedor pagas no mesmo dia, e o Power Query ordena só pela data.
+
 - 2026-12-15 (sw v628): Administração › Acessos › BIs agora lista a Gestão da Produção, e na Gestão Financeira o admin escolhe quem **vê** (`perfil.fin_bi_acesso`; aprovador 2 e responsáveis seguem entrando pela regra, com o "Ver" travado). SQL pendente: `docs/migracao_fin_bi_ver_escolha.sql` (aplicar antes do merge; para sem alterar nada se as funções não baterem).
 
-- 2026-12-17: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
+### QSMS campo — fotos extras nos checklists (2026-12-17, sw v640)
+
+- Checklist Segurança, reaterro e recomposição ganham **Fotos extras (opcional)**: **Adicionar pela câmera** ou **da galeria** (várias de uma vez), até 20 por lançamento (`SST_EXTRA_MAX`), com **Remover** por foto. Vale no rascunho e na fila offline.
+- Vão como anexos `foto_extra_N`; as RPCs já gravam todo anexo `foto_*` em `fotos` — **sem migração**. Aparecem no detalhe da gestão e, nos checklists do POP-022, no PDF ("Foto extra").
+
+### BI QSMS só em Gestão Interna › BI (2026-12-17, sw v641)
+
+- O card do BI QSMS saiu do menu QSMS; fica junto dos outros BIs. Quem tem acesso ao QSMS mas não à Gestão Interna (`aux_acesso`) deixa de ver o BI.
+
+### Gestão Financeira: Orçamento Aprovado num arquivo só (2026-12-17, sw v642)
+
+- Carga dos BIs › Custos troca os campos Orçamento Consolidado e Orçamento Detalhado por **Orçamento Aprovado** (o .xlsx como está). Sem SQL novo: a tela grava os mesmos tipos `orcamento` (aba Final) e `orcamento_det` (abas Mão de Obra, Locação, Despesas e Material, colunas R1…R60).
+- Mão de obra e locação: cada mês é repartido entre as parcelas do custo; a conta N4 é a "Mão de Obra" / "Equipamentos" do mesmo nível 3 na aba Final. A contingência sem mês vai para o último mês.
+- A carga é recusada se o detalhe não somar igual à aba Final por consórcio × conta × mês.
+- Conferido com os arquivos antigos (17/12): Consolidado 0 divergências em 5.898 chaves; Detalhado só difere na grafia "Pacote de Dados"/"Pacote de dados"; total R$ 100.118.168,40.
+
+- O mesmo envio atualiza o orçamento de **Pessoas** (aba Mão de Obra) e de **Frota** (aba Locação); os campos antigos `Base_Orcamento.xlsx` e `Orcamento_Equipamentos.xlsx` saíram. Posição/veículo comum conta uma vez (Consórcio Real). Cada área grava com a própria permissão de carga; se uma falhar, o aviso diz qual.
+- Conferido (17/12): Pessoas 2.849 linhas e Frota 2.827 linhas + 16 áreas, iguais às bases atuais.
+
+### Cadastros editáveis no app (2026-12-17, sw v643) · `docs/migracao_cadastros.sql`
+
+- BI › **Cadastros** (ao lado de Carga dos BIs): Plano de Contas, Apropriações manuais, De-para de cargo, De-para de equipamentos, Parâmetros da Produção, Meta, Faturado e Parâmetros da Performance. Cada um aparece para quem pode carregar a área.
+- SQL novo só de leitura (`app_dim`). Salvar usa as funções de carga existentes e troca o cadastro inteiro; se outra pessoa gravou nesse meio-tempo, a tela recusa. **Aplicar o SQL antes do merge.**
+- Os campos de envio de planilha continuam (carga inicial).
+
+- 2026-12-17 (sw v642): **BI** vira módulo próprio na Home, na seção **Em desenvolvimento** (gate `dev_acesso`, como Piloto e Pesquisa - Rastreador; sem acesso o card aparece com 🔒). Sai da Gestão Interna junto com a Carga dos BIs, e o atalho "BI QSMS" sai do QSMS (o BI QSMS fica só em BI). Enquanto estiver em desenvolvimento, quem não tem `dev_acesso` não entra nos BIs pelo app. Dentro do BI, cada painel segue o próprio acesso. Sem SQL.
+
+### Pendências do Financeiro (2026-12-18, sw v644) · `docs/migracao_fin_pendencias.sql`
+
+- BI › Cadastros › **Pendências**: (1) credores do Extrato sem apropriação, com botão **Cadastrar** que abre Apropriações manuais com o credor já preenchido e a conta numa lista do Plano de Contas; (2) títulos da Consulta de Parcelas sem item de orçamento (corrigir no SIENGE e reenviar); (3) contas usadas que não estão no Plano de Contas.
+- SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
+- Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.

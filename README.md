@@ -6,7 +6,7 @@ Aplicativo web progressivo (PWA) de coleta de campo para o programa de redução
 ## Módulos
 - **Mapeamento de pressão** — leitura de manômetro + foto + GPS.
 - **Loggers temporários** — instalação/remoção/finalização com ciclo de vida.
-- **Pesquisa** — registro de trechos retos + ocorrências + tela de produtividade (km, velocidade, vaz./km).
+- **Pesquisa** — trajeto pelo rastreador + ocorrências + tela de produtividade (km, velocidade, vaz./km).
 - **Cadastro técnico** — visualização das camadas do PostGIS (rede, ligações, unidades, VRPs) com busca.
 - **Captação de clientes** — cadastro de novo cliente durante o recadastramento (mockup).
 
