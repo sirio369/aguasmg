@@ -6079,7 +6079,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
-- **Entradas:** módulo Almoxarifado › 📊 Indicadores, e tela BI. **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+- **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v684; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
 - **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
