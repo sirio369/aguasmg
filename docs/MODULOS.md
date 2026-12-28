@@ -6525,3 +6525,15 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - Em posse, em aberto e situação de equipamento são sempre a foto de hoje: o app não guarda a situação de datas passadas. Os gráficos dessas telas mostram **de quando** são os itens de hoje.
   - Mudou `ALM_PAG`, `SPE_PAG` ou uma das duas RPCs? Mude também em `bi.html` e rode a migração de novo.
   - `al.de[subtela]` guarda as listas de cada subtela em separado. Não junte: a Visão Geral vem sem nomes.
+
+## 45. Módulo BI — Gestão QSMS (2026-12-28, sw v686) · `docs/migracao_bi_modulo_qsms.sql`
+
+6ª etapa. Substitui o BI QSMS (`sst_bi`, §20): Inspeções, APR, DDS, CIPA e Reaterro e pavimento; só admin: Visão Geral, Acidentes, Próprios × terceiros, Saúde ocupacional e Treinamentos. Mesmas views (`bi_sst_*`) e mesmas medidas.
+
+- **Dados:** `app_bi_qsms(p_tela)`. Cada subtela recebe só as listas que mostra; a Visão Geral vem sem nome, matrícula nem descrição; a APR vem sem coordenada nem texto da verificação. Usa `"16 - qsms".sst_bi_dados()` e `apr_bi_dados()`, cópias de `app_sst_bi` e `app_qsms_listar` sem a checagem antiga (a migração para se alguma mudou). Mudou uma das duas? Rode a migração de novo.
+- **Seed do acesso:** as 5 abertas → `qsms_pode`; as outras 5 nascem só para admin. Vale a regra geral do módulo (§41): enquanto em desenvolvimento, só entra quem tem `dev_acesso`.
+- **Período:** todo o histórico, este mês, 3 meses, ano ou datas. Situação de ASO, treinamentos e mandato da CIPA é sempre a de hoje. Clicar numa coluna do gráfico filtra a página pelo intervalo.
+- **"Nenhum registro ainda"** (tabela vazia, `vazias`) é diferente de zero.
+- **O que é novo:** MoM e YoY, treinamentos e ASO pela data de vencimento, homem-hora de DDS e % verificado da APR no tempo, clique em qualquer barra filtra a página.
+- **Relatório de um registro:** o "Abrir" de Inspeções e Checklists vai para `index.html?ir=sst_insp|sst_check&id=<uuid>`, que segue o acesso do QSMS e volta para o BI (`volta='bi'`).
+- **Cuidados:** mudou `sbAcid`, `sbInsp`, `sbDds`, `sbCipa`, `sbSaude`, `sbTrein`, `sbVinc`, `SEG_TIPOS`, `SEG_RISCOS` ou `QSMS_VERIF` no `index.html`? Mude também em `bi.html`.
