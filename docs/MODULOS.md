@@ -6468,3 +6468,21 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Rotina:** job `bi_foto_mensal`, todo dia às 23:50 de Brasília, chama `bi_foto_tirar()`, que refaz **só o mês corrente**. A foto do último dia do mês fica como fechamento.
 - **O que entra:** `bi_foto_financeiro` (a pagar sem PCT/PPC, por prazo e conta; previsões à parte), `bi_foto_suprimentos` (em aberto por estágio e urgência, fila do comprador, itens e valor sem pedido), `bi_foto_almoxarifado` (pedidos em aberto, falta, baixa pendente, EPI, posse, equipamentos), `bi_foto_qsms` (ASO, audiometria, treinamentos), `bi_foto_frotas` (veículos por situação). Mesmas regras das telas atuais.
 - **Cuidados:** `dimensao = ''` é o total e cada dimensão repete esse total aberto, então nunca some dimensões diferentes. Com foto no mês, indicador ausente vale zero; sem linha em `bi_foto_exec` com `tirada_em`, é "sem base". Falha em um BI mantém a última foto boa dele e grava `erro`. A foto do Financeiro vale pela **última carga** (`base_em`), não pelo dia em que foi tirada. Mudou a regra de uma tela? Mude também a `bi_foto_*` correspondente.
+
+## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v667) · `docs/migracao_bi_modulo.sql`
+
+2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` continuam até a nova ser conferida com dados reais.
+
+- **Entrada:** card **BI** da Home. Quem tem `dev_acesso` cai no hub `gi`, com o card **Novo BI**; quem não tem mas foi liberado em alguma subtela vai direto para `bi.html` (`homeBiGate`/`biMenuN`, RPC `app_bi_menu`). Sem a migração aplicada, nada aparece. O rodapé do menu volta ao app por `index.html?ir=bi_carga|cadastros` (só esses dois valores são aceitos).
+- **Acesso (⚙️ por subtela, só admin):** lista explícita em `"21 - admin".bi_acesso`, com filtro por nome, função e situação e botões para a lista filtrada; histórico em `bi_acesso_log`. `bi_tela` é o catálogo e `bi_pode(uid, chave)` a regra (admin sempre). A trava está no banco: `app_bi_fin(p_tela, p_pecas)` só devolve as peças de dados que a subtela usa. Carga inicial: quem hoje abre a Gestão Financeira (`dev_acesso` **e** `fin_bi_pode`); as restritas nascem só para admin.
+- **RPCs:** `app_bi_menu`, `app_bi_acesso_listar(p_tela)`, `app_bi_acesso_set(p_telas[], p_pessoas[], p_ver)`, `app_bi_fin(p_tela, p_pecas[])`. As funções internas `fin_bi_dados`, `fin_bi_det_dados` e `fin_bi_aux_dados` são **cópias** de `app_fin_bi`, `_det` e `_aux` sem a checagem de acesso, geradas pela migração.
+- **Subtelas:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, Previsão de Pagamento, Econômico; restritas: Verificação de Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas, Adiantamentos.
+- **Gráfico histórico:** eixo Dia/Semana/Mês/Mês contrato/Trimestre/Ano, coluna ou linha, no período ou acumulado, comparação com orçado, MoM ou YoY em série ao lado e faixa de variação embaixo (nunca dois eixos). Clicar num período aprofunda; clicar em barra ou linha filtra a página e vira etiqueta removível.
+- **Comparação:** o período em andamento só é comparado até o mesmo dia do último dado (`finAte`), não até hoje. Sem período anterior completo aparece "sem base". Contas a pagar não tem histórico próprio: MoM e YoY desse indicador vêm da foto mensal (§40), só sem filtro de conta.
+- **Sobre os dados:** botão em cada subtela com origem, última carga (do banco), o que é cada linha, tratamento, como ler a comparação e cuidados.
+- **BI novo:** registrar `BIS.<bi>` em `bi.html` (`nome, telas, carrega, pronto, atual, origem, cargas, filtros`), as linhas em `bi_tela` e uma RPC `app_bi_<bi>` com `bi_pode`.
+- **Cuidados:**
+  - As regras de cálculo (`FINB_P` e `finbAuxCalc`) foram copiadas do `index.html`: enquanto as duas telas existirem, mudou uma, mude a outra.
+  - Mudou `app_fin_bi`, `_det` ou `_aux`? Rode `migracao_bi_modulo.sql` de novo para refazer as cópias (ela para se a função vier diferente do esperado).
+  - Tirar alguém na ⚙️ **não** bloqueia a tela antiga `fin_bi`, que segue a regra dela até ser removida.
+  - Mão de obra só como total, igual à tela antiga.
