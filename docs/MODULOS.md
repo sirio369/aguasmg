@@ -6526,3 +6526,14 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **O que é novo:** MoM e YoY, treinamentos e ASO pela data de vencimento, homem-hora de DDS e % verificado da APR no tempo, clique em qualquer barra filtra a página.
 - **Relatório de um registro:** o "Abrir" de Inspeções e Checklists vai para `index.html?ir=sst_insp|sst_check&id=<uuid>`, que segue o acesso do QSMS e volta para o BI (`volta='bi'`).
 - **Cuidados:** mudou `sbAcid`, `sbInsp`, `sbDds`, `sbCipa`, `sbSaude`, `sbTrein`, `sbVinc`, `SEG_TIPOS`, `SEG_RISCOS` ou `QSMS_VERIF` no `index.html`? Mude também em `bi.html`.
+
+## 46. Módulo BI — Gestão de Frotas (2026-12-28, sw v686) · `docs/migracao_bi_modulo_frota.sql`
+
+7ª etapa. Substitui o BI de Frotas (`frota_bi`, §23): Resumo, Orçado × Realizado, Frota e Combustível; só admin: Qualidade dos Dados. Mesmas regras de cálculo.
+
+- **Dados:** `app_bi_frota(p_tela)`, que usa `"10 - Frotas".frota_bi_dados()`, cópia de `app_frota_bi` sem a checagem antiga (mudou uma? Rode a migração de novo). Resumo e Orçado × Realizado não recebem placa, pessoa nem posto.
+- **Seed do acesso:** `frota_bi_pode`; Qualidade nasce só para admin. Vale a regra geral do módulo (§41).
+- **Mês de referência** (`fRef`): o do filtro ou o último do período clicado no gráfico; sem escolha, hoje. Mês futuro mostra só o orçado.
+- **Combustível:** a comparação para no último abastecimento carregado, para não comparar um mês com carga pela metade com o anterior inteiro. A data que cai fora do mês do relatório vai para o dia 1 do mês do relatório.
+- **O que é novo:** Ativos, diferença e aderência ao longo do tempo, combustível no Resumo com MoM, gasto por veículo, ativos por setor, pendências por tipo. O antigo detalhe do item virou o clique no item (filtra a página toda) e a lista fica em Frota.
+- **Cuidados:** mudou `frtPrep`, `frtAtivosEm` ou `frtOrcMes` no `index.html`? Mude também em `bi.html`.
