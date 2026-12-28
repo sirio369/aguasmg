@@ -6590,3 +6590,24 @@ Ajustes pedidos pelo Sander depois de ver a Financeira com dados reais. Só `bi.
 - **Por conta (`finMatriz`):** junta as antigas matriz e barras por área. Cada linha traz a barra (mesma escala em todas) com traço do orçado e, na coluna de %, um medidor com a cor do farol. "Sem orçado" = conta com gasto e orçado zero. Clicar numa linha filtra a página inteira, menos a própria tabela (`finArv` usa `fora:'no'`).
 - **Histórico (Financeira, `finHist`):** só Mês, Mês contrato e Ano. Clicar num período filtra a página e o gráfico continua inteiro, com o período em destaque; clicar de novo limpa.
 - **Cuidado:** a mão de obra não entra nos subtotais das listas, porque só existe somada; a nota acima da lista mostra o valor.
+
+## 50. BI: barras dentro da tabela nos outros 6 BIs (2026-12-28, sw v691)
+
+Mesmo formato da Financeira (§49): onde a tabela e um bloco de barras mostravam a mesma dimensão, virou um bloco só. Sem SQL.
+
+- **Produção:** Produção × Meta, Realizado Diário (o resumo por serviço sobe para antes do dia a dia), Faturamento Diário (itens do TR) e Conferências (meta ÷ escopo mínimo).
+- **Pessoas:** Visão Geral (orçado × realizado; o gap por cargo continua em barras, ao lado do mês a mês), Ponto › Horas (por área), Horas e CLT (conformidade por regra e por área) e Inconsistências (por tipo, por área e por colaborador).
+- **Almoxarifado:** Visão Geral (por área) e Estoque (abre agrupado por família). **QSMS:** Visão Geral (vencidos por área). **Frotas:** Orçado × Realizado (abre agrupado por área). **Suprimentos:** Visão Gerencial (abre agrupado por obra; a linha "Todos" virou o subtotal do grupo).
+- Eixos de tempo e filtros desses BIs não mudaram: a retirada de dia/semana/trimestre, categoria e responsável vale só para a Financeira.
+
+**Opções novas de `tabela()`** em `public/bi.html`:
+
+| Opção | O que faz |
+|---|---|
+| `bar:{em,s,ref,max,f}` | coluna de barra depois da coluna `em`; `s` = `[nome, coluna ou função da linha, cor]`; `ref` = traço (orçado, meta); `max` limita a escala; `f` formata a dica |
+| `med:{coluna:[cor,cheio]}` | medidor fino embaixo do número; sem `cheio`, a escala é o maior valor da coluna |
+| `clica:{k,i,id}` | a célula da coluna `i` vira botão e filtra a página pelo filtro `k` |
+| `cat0:[…]` | agrupamento de abertura, enquanto a pessoa não escolher outro |
+| `sub(linhas)` | subtotal calculado (percentual, nota fiscal distinta) no lugar da soma das colunas |
+
+**Cuidados:** função em `bar.s`/`bar.ref` recebe a linha já sem cor (`cru`) e, no grupo, a linha de subtotal, onde coluna não somável é nula. A barra some quando o valor é nulo. Não coloque linha de subtotal dentro de `linhas`: ao agrupar ela conta em dobro; use `sub`.
