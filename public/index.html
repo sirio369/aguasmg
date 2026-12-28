@@ -345,7 +345,7 @@ body.pjcheio{overflow:hidden}
 .rxbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px} .rxbar b{flex:1;font-size:13px} .rxbar b small{font-weight:400;color:var(--mut);font-size:12.5px} .rxbar .vmseg button{padding:14px 16px;font-size:13.5px}
 .rxi{border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:8px;padding:11px 13px} .rxi .vmbtn{text-decoration:none;font-size:14.5px;padding:13px;margin-top:9px}
 .rxa{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;overflow-wrap:anywhere} .rxa:focus-visible{outline:2px solid var(--acc);outline-offset:2px} .rxa .vt{display:flex;align-items:flex-start;gap:8px} .rxa .vv{flex:1;min-width:0;font-weight:700;font-size:16px} .rxa .vl{font-size:13px;color:var(--mut);margin-top:3px} .rxa .vmst{font-size:11.5px}
-.rmtw{overflow:auto;max-height:74vh;border:1px solid var(--line);border-radius:12px;background:var(--card)} .rmtm{border-collapse:separate;border-spacing:0;width:100%;min-width:1480px;font-size:13px} .rmtm th{position:sticky;top:0;z-index:2;background:var(--bg);text-align:left;font-size:12px;color:var(--mut);padding:8px;white-space:nowrap;border-bottom:1px solid var(--line)} .rmtm td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top} .rmtm small{display:block;color:var(--mut);font-size:12px} .rmtm .c{text-align:center;white-space:nowrap} .rmtm input{width:128px;margin:0;padding:6px 8px;font-size:13px} .rmtm .rmtst{white-space:nowrap;font-weight:600} .rmtm .rmtst i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.rmtw{overflow:auto;max-height:74vh;border:1px solid var(--line);border-radius:12px;background:var(--card)} .rmtm{border-collapse:separate;border-spacing:0;width:100%;min-width:1480px;font-size:13px} .rmtm th{position:sticky;top:0;z-index:2;background:var(--bg);text-align:left;font-size:12px;color:var(--mut);padding:8px;white-space:nowrap;border-bottom:1px solid var(--line)} .rmtm th button{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px} .rmtm th button i{font-style:normal;font-size:10px;opacity:.45} .rmtm th[aria-sort],.rmtm th button:hover{color:var(--ink)} .rmtm th[aria-sort] i{opacity:1} .rmtm th button:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:4px} .rmtm td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top} .rmtm small{display:block;color:var(--mut);font-size:12px} .rmtm .c{text-align:center;white-space:nowrap} .rmtm input{width:128px;margin:0;padding:6px 8px;font-size:13px} .rmtm .rmtst{white-space:nowrap;font-weight:600} .rmtm .rmtst i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .rmtbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px} .rmtbar .btn{width:auto;margin:0;padding:8px 12px;font-size:13px} .rmtbar span{flex:1;min-width:160px}
 .rmpop{font-size:13px;line-height:1.4;min-width:190px;color:#1b2430} .rmpop select{width:100%;margin:8px 0 6px;font-size:16px;padding:8px;background:#fff;color:#1b2430;border:1px solid #c3cad4;border-radius:8px} .rmpop button{width:100%;margin:6px 0 0;padding:10px;font-size:14px;border-radius:8px;border:1px solid #c3cad4;background:#fff;color:#1b2430;cursor:pointer} .rmpop button.p{background:#1d4ed8;border-color:#1d4ed8;color:#fff;font-weight:600}
 .rmq{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px} .rmq .t{flex:1;min-width:0} .rmq small{display:block;color:var(--mut);font-size:12px} .rmq .btn{position:relative;width:auto;margin:0;padding:12px 14px;min-height:46px;cursor:pointer;display:inline-flex;align-items:center;white-space:nowrap;font-size:14px} .rmq .btn.busy{opacity:.5;pointer-events:none}
@@ -5171,9 +5171,18 @@ function pjCrXlsx(ivs){ const dt=s=>s?pjDMA(s):'';
 // Etapa é feito/não feito e SEMPRE com foto (o banco recusa sem). Tocar na etapa abre a câmera e salva direto; em sequência, uma etapa por vez.
 const RM_ET=[['escavacao','Escavação'],['assentamento','Assentamento'],['ligacao','Ligação'],['reaterro','Reaterro'],['recomposicao','Recomposição']], RM_N=Object.fromEntries(RM_ET);
 const rmF={cons:'',dmc:'',sit:'',os:'',q:''};
+// busca dos ramais (2026-12-28): todas as palavras, sem acento e sem ligar para separador ("AL 13" = "AL13" = "AL-13" = "AL_13").
+// Sigla + número vale como um termo só e começa em sigla inteira: "AL 13" não acha "Rua Portugal 130" nem o ramal 13 de outra AL.
+// Devolve o teste já montado (a tabela tem milhares de linhas); campos entra como lista
+function rmBusca(txt){ const N=x=>pjNorm(x).replace(/[^a-z0-9]+/g,' ').trim(), T=[];
+  N(txt).split(' ').filter(Boolean).forEach(w=>{ const a=T[T.length-1];
+    if(a&&/^\d+$/.test(w)&&/^([a-z]{1,4}|ramal)$/.test(a)) T[T.length-1]=a+w; else T.push(w); });
+  const S=T.map(w=>{ const m=w.match(/^([a-z]{1,4}|ramal)(\d+)$/); return {w,re:m&&new RegExp('(^|[^a-z0-9])'+m[1]+' ?0*'+m[2])}; });
+  return S.length?campos=>{ const h=campos.map(N).join(' | '); let j=null;
+    return S.every(({w,re})=>re?(re.test(h)||(w.length>5&&h.includes(w))):(h.includes(w)||(j=j||h.replace(/ /g,'')).includes(w))); }:()=>true; }
 const rmSit=x=>!x.total?'sem':(x.feitos>=x.total?'fim':((x.feitos||x.andamento)?'and':'nao'));
 // fase 8: gestão = Ramais (tabela de todos, com o campo e as OS) | Redes (lista por rede, como era)
-const rmtF={ver:'ramais',cons:'',dmc:'',iv:'',et:'',os:'',q:'',n:100,y:0}; let rmtL=null;
+const rmtF={ver:'ramais',cons:'',dmc:'',iv:'',et:'',os:'',q:'',n:100,y:0,ord:'',dir:1}; let rmtL=null;
 const RMT_ET={cad:['Cadastro pendente','#d97706'],escavacao:['A executar','#2563eb'],assentamento:['Falta assentamento','#ea580c'],ligacao:['Falta ligação','#ea580c'],reaterro:['Falta reaterro','#ea580c'],recomposicao:['Falta recomposição','#ea580c'],asb:['Falta o as built','#a855f7'],sgx:['Executado, OS em aberto','#0891b2'],fim:['Finalizado','#16a34a']};
 // a etapa vem do que o campo registrou; só no fim entram as OS (SIGOS executado sem foto aparece no filtro "sem evidência")
 const rmtEt=r=>{ if(!rmCad(r)) return 'cad'; const f=RM_ET.find(([k])=>!r.etapas[k]); return f?f[0]:(!rmAsb(r)?'asb':(rmFim(r)?'fim':'sgx')); };
@@ -5205,10 +5214,10 @@ async function pjRamaisInit(){ const b0=$('#pjRms'); if(!b0) return;
   [['rmCons','cons'],['rmDmc','dmc'],['rmSt','sit'],['rmOs','os']].forEach(([id,k])=>{ const e=$('#'+id); e.onchange=()=>{ F[k]=e.value; pjRamaisRender(); }; });
   $('#rmQ').oninput=e=>{ F.q=e.target.value; pjRamaisRender(); };
   pjRamaisRender(); }
-function pjRamaisRender(){ const b=$('#rmOut'); if(!b) return; const F=rmF, q=F.q.trim().toLowerCase();
+function pjRamaisRender(){ const b=$('#rmOut'); if(!b) return; const F=rmF, acha=rmBusca(F.q);
   const vis=PJ_IVS.filter(iv=>pjTemRamais(iv)&&iv.ram).filter(iv=>{ const x=iv.ram, st=rmSit(x);
       return (!F.cons||iv.cons===F.cons)&&(!F.dmc||iv.dmc===F.dmc)&&(F.sit?st===F.sit:st!=='sem')&&(!F.os||(x.total>0&&((x.com_os||0)>=x.total)===(F.os==='ok')))
-        &&(!q||[iv.cod,iv.local,iv.dmc,pjEndTxt(iv)].join(' ').toLowerCase().includes(q)); })
+        &&acha([iv.cod,iv.ref,iv.local,iv.dmc,pjEndTxt(iv)]); })
     .sort((a,c)=>String(a.cod).localeCompare(String(c.cod),'pt-BR',{numeric:true}));
   const sm=k=>vis.reduce((t,i)=>t+(+i.ram[k]||0),0), tot=sm('total'), pct=tot?Math.round(vis.reduce((t,i)=>t+i.ram.pct*i.ram.total,0)/tot):0;
   b.innerHTML=`<div class="pdkpi"><div><b>${tot}</b><span>ramais em ${vis.length} rede${vis.length===1?'':'s'} · ${pct}%</span></div><div class="ok"><b>${sm('feitos')}</b><span>concluídos</span></div><div class="and"><b>${sm('andamento')}</b><span>em andamento</span></div><div><b>${tot-sm('feitos')-sm('andamento')}</b><span>não iniciados</span></div></div>`
@@ -5235,17 +5244,26 @@ function rmtInit(b){ const F=rmtF, o=(v,l,c)=>`<option value="${pjEsc(v)}"${v===
   [['rmtCons','cons'],['rmtDmc','dmc'],['rmtIv','iv'],['rmtEtF','et'],['rmtOsF','os']].forEach(([id,k])=>{ const e=$('#'+id); e.onchange=()=>{ F[k]=e.value; F.n=100; rmtRender(); }; });
   $('#rmtQ').oninput=e=>{ F.q=e.target.value; F.n=100; clearTimeout(rmtInit.t); rmtInit.t=setTimeout(rmtRender,250); };
   rmtRender(); const w=$('.rmtw'); if(w&&F.y){ w.scrollTop=F.y; F.y=0; } }
-function rmtVis(sem){ const F=rmtF, q=F.q.trim().toLowerCase();
+function rmtVis(sem){ const F=rmtF, acha=rmBusca(F.q);
   return rmtL.filter(({r,iv})=>(!F.cons||iv.cons===F.cons)&&(!F.dmc||iv.dmc===F.dmc)&&(!F.iv||iv.id===F.iv)&&(sem==='et'||!F.et||rmtEt(r)===F.et)&&(sem==='os'||!F.os||RMT_OS[F.os][1](r))
-      &&(!q||[r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.bairro,r.cli&&r.cli.nome,r.hidrometro,r.os_sigos,r.os_recomp,iv.cod,iv.local,'ramal '+r.num].join(' ').toLowerCase().includes(q)))
-    .sort((a,c)=>String(a.iv.cod).localeCompare(String(c.iv.cod),'pt-BR',{numeric:true})||a.r.num-c.r.num); }
+      &&acha([r.matricula,r.lig&&r.lig.end,r.lig&&r.lig.comp,r.lig&&r.lig.bairro,r.cli&&r.cli.nome,r.hidrometro,r.lig&&r.lig.hd,r.os_sigos,r.os_recomp,iv.cod,iv.ref,iv.local,iv.dmc,'ramal '+r.num]))
+    .sort(rmtCmp()); }
+// ordenação pelo cabeçalho (2026-12-28): vazio sempre no fim, nos dois sentidos; empate e abertura = código da rede + nº do ramal
+const rmtNat=(a,c)=>String(a).localeCompare(String(c),'pt-BR',{numeric:true,sensitivity:'base'});
+const RMT_ORD={rede:({iv})=>String(iv.local||'').replace(/[_\-\s]+/g,' ').trim(),num:({r})=>r.num,imovel:({r})=>r.lig&&r.lig.end?r.lig.end+' '+(r.lig.comp||''):null,
+  etapa:({r})=>Object.keys(RMT_ET).indexOf(rmtEt(r)),os1:({r})=>(r.os_sigos||'').trim(),os2:({r})=>(r.os_recomp||'').trim(),cad:({r})=>rmCad(r)?'Completo':'Falta '+r.cad_falta,
+  ...Object.fromEntries(RM_ET.map(([k])=>[k,({r})=>r.etapas[k]&&r.etapas[k].em?new Date(r.etapas[k].em).getTime():null])),asb:({r})=>rmAsN(r)||null};
+function rmtCmp(){ const kf=RMT_ORD[rmtF.ord], d=rmtF.dir, base=(a,c)=>rmtNat(a.iv.cod,c.iv.cod)||a.r.num-c.r.num; if(!kf) return base;
+  return (a,c)=>{ const x=kf(a), y=kf(c), vx=x==null||x==='', vy=y==null||y===''; if(vx||vy) return vx-vy||base(a,c);
+    return d*(typeof x==='number'&&typeof y==='number'?x-y:rmtNat(x,y))||base(a,c); }; }
 function rmtRender(){ const b=$('#rmtTb'); if(!b||!rmtL) return; const F=rmtF, V=rmtVis(), ed=pjPodeObras(), o=(v,l,c)=>`<option value="${v}"${v===c?' selected':''}>${pjEsc(l)}</option>`;
   // a contagem de cada opção respeita os outros filtros
   const A=rmtVis('et'), B=rmtVis('os'); $('#rmtEtF').innerHTML=o('','Todas as etapas',F.et)+Object.entries(RMT_ET).map(([k,v])=>o(k,v[0]+' ('+A.filter(x=>rmtEt(x.r)===k).length+')',F.et)).join('');
   $('#rmtOsF').innerHTML=o('','Todas as OS',F.os)+Object.entries(RMT_OS).map(([k,v])=>o(k,v[0]+' ('+B.filter(x=>v[1](x.r)).length+')',F.os)).join('');
   const osC=(r,k,n)=>`<td>${ed?`<input class="rmos" inputmode="numeric" maxlength="60" data-rmtos="${r.id}|${k}" value="${pjEsc(r[k]||'')}" aria-label="OS da ${n} do Ramal ${r.num}, matrícula ${r.matricula||''}">`:pjEsc(r[k]||'—')}<div data-rmtsg="${r.id}|${k}">${sgxS(r[k])}</div></td>`;
+  const th=(k,t,c)=>{ const on=F.ord===k; return `<th${c?` class="${c}"`:''}${on?` aria-sort="${F.dir>0?'ascending':'descending'}"`:''}><button type="button" data-rmtord="${k}" title="Ordenar por ${t}">${t}<i aria-hidden="true">${on?(F.dir>0?'▲':'▼'):'↕'}</i></button></th>`; };
   b.innerHTML=`<div class="rmtbar"><span class="pjhint" style="margin:0">${V.length} rama${V.length===1?'l':'is'}${V.length>F.n?' · mostrando '+F.n:''}</span><button type="button" class="btn ghost" id="rmtX">Exportar Excel</button></div>
-    ${V.length?`<div class="rmtw"><table class="rmtm"><thead><tr><th>Rede</th><th>Ramal</th><th>Imóvel</th><th>Etapa atual</th><th>OS substituição</th><th>OS recomposição</th><th>Cadastro</th>${RM_ET.map(e=>`<th class="c">${e[1]}</th>`).join('')}<th class="c">As built</th></tr></thead><tbody>${V.slice(0,F.n).map(({r,iv})=>{ const l=r.lig||{}, e=RMT_ET[rmtEt(r)];
+    ${V.length?`<div class="rmtw"><table class="rmtm"><thead><tr>${th('rede','Rede')}${th('num','Ramal')}${th('imovel','Imóvel')}${th('etapa','Etapa atual')}${th('os1','OS substituição')}${th('os2','OS recomposição')}${th('cad','Cadastro')}${RM_ET.map(e=>th(e[0],e[1],'c')).join('')}${th('asb','As built','c')}</tr></thead><tbody>${V.slice(0,F.n).map(({r,iv})=>{ const l=r.lig||{}, e=RMT_ET[rmtEt(r)];
       return `<tr><td>${pjEsc(iv.local)}<small>${pjEsc(iv.cod)}${iv.dmc?' · '+pjEsc(iv.dmc):''}</small></td><td class="c">${r.num}</td><td><button type="button" class="pjlk" style="padding:0" data-rmtab="${r.id}">${pjEsc(l.end||'Sem endereço')}${l.comp?' '+pjEsc(l.comp):''}</button><small>matr. ${pjEsc(String(r.matricula||'—'))} · HD ${pjEsc(r.hidrometro||l.hd||'—')}</small></td>
         <td class="rmtst"><i style="background:${e[1]}"></i>${e[0]}${r.ensaio&&r.ensaio.status==='reprovado'?'<small style="color:var(--bad)">reprovado no ensaio</small>':(rmEnsSt(r)?'<small>'+rmEnsSt(r).toLowerCase()+'</small>':'')}</td>
         ${osC(r,'os_sigos','substituição')}${osC(r,'os_recomp','recomposição')}
@@ -5253,6 +5271,8 @@ function rmtRender(){ const b=$('#rmtTb'); if(!b||!rmtL) return; const F=rmtF, V
         ${RM_ET.map(([k,n])=>{ const x=r.etapas[k], f=x&&(x.fotos||[]); return `<td class="c">${x?`${f[0]?`<a href="${SBASE+pjEsc(f[0])}" target="_blank" rel="noopener" title="Abrir a foto: ${n}">${pjDDMM(x.em)}</a>`:pjDDMM(x.em)}<small>${f.length} foto${f.length===1?'':'s'}</small>`:'—'}</td>`; }).join('')}
         <td class="c">${rmAsb(r)?'Completo':(rmAsN(r)?rmAsN(r)+' de 4':'—')}</td></tr>`; }).join('')}</tbody></table></div>${V.length>F.n?'<button type="button" class="btn ghost" id="rmtMais" style="margin:10px 0 0">Mostrar mais 100</button>':''}`:'<p class="sub">Nenhum ramal nesse filtro.</p>'}`;
   $('#rmtX').onclick=()=>rmtXlsx(V); const m=$('#rmtMais'); if(m) m.onclick=()=>{ const w=$('.rmtw'), y=w.scrollTop; F.n+=100; rmtRender(); $('.rmtw').scrollTop=y; };
+  b.querySelectorAll('[data-rmtord]').forEach(x=>x.onclick=()=>{ const k=x.dataset.rmtord, lx=$('.rmtw').scrollLeft; if(F.ord===k) F.dir=-F.dir; else { F.ord=k; F.dir=1; }
+    F.n=100; rmtRender(); $('.rmtw').scrollLeft=lx; const n=b.querySelector('[data-rmtord="'+k+'"]'); if(n) n.focus({preventScroll:true}); });
   b.querySelectorAll('[data-rmtab]').forEach(x=>x.onclick=()=>{ const it=rmtL.find(z=>z.r.id===+x.dataset.rmtab); F.y=$('.rmtw').scrollTop; pjRmOpen(it.iv.id,'lista',it.r.id); });
   b.querySelectorAll('[data-rmtos]').forEach(i=>i.onchange=()=>rmtOsSalva(i)); }
 // OS digitada na tabela: salva ao sair do campo e atualiza a situação do SIGOS só daquela célula (a linha não some do filtro enquanto se digita)
