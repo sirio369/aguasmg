@@ -6491,7 +6491,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Acesso (⚙️ por subtela, só admin):** lista explícita em `"21 - admin".bi_acesso`, com filtro por nome, função e situação e botões para a lista filtrada; histórico em `bi_acesso_log`. `bi_tela` é o catálogo e `bi_pode(uid, chave)` a regra (admin sempre; os demais, `dev_acesso` **e** marcado na lista). A trava está no banco: `app_bi_fin(p_tela, p_pecas)` só devolve as peças de dados que a subtela usa. Carga inicial: quem hoje abre a Gestão Financeira (`dev_acesso` **e** `fin_bi_pode`); as restritas nascem só para admin.
 - **RPCs:** `app_bi_menu`, `app_bi_acesso_listar(p_tela)`, `app_bi_acesso_set(p_telas[], p_pessoas[], p_ver)`, `app_bi_fin(p_tela, p_pecas[])`. As funções internas `fin_bi_dados`, `fin_bi_det_dados` e `fin_bi_aux_dados` são **cópias** de `app_fin_bi`, `_det` e `_aux` sem a checagem de acesso, geradas pela migração.
 - **Subtelas:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, Previsão de Pagamento, Econômico; restritas: Verificação de Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas, Adiantamentos.
-- **Gráfico histórico:** eixo Dia/Semana/Mês/Mês contrato/Trimestre/Ano, coluna ou linha, no período ou acumulado, comparação com orçado, MoM ou YoY em série ao lado e faixa de variação embaixo (nunca dois eixos). Clicar num período aprofunda; clicar em barra ou linha filtra a página e vira etiqueta removível.
+- **Gráfico histórico:** eixo Dia/Semana/Mês/Trimestre/Ano (na Financeira só Mês/Mês contrato/Ano desde a v690, §49), coluna ou linha, no período ou acumulado, comparação com orçado, MoM ou YoY em série ao lado e faixa de variação embaixo (nunca dois eixos). Clicar num período aprofunda; clicar em barra ou linha filtra a página e vira etiqueta removível.
 - **Comparação:** o período em andamento só é comparado até o mesmo dia do último dado (`finAte`), não até hoje. Sem período anterior completo aparece "sem base". Contas a pagar não tem histórico próprio: MoM e YoY desse indicador vêm da foto mensal (§40), só sem filtro de conta.
 - **Sobre os dados:** botão em cada subtela com origem, última carga (do banco), o que é cada linha, tratamento, como ler a comparação e cuidados.
 - **BI novo:** registrar `BIS.<bi>` em `bi.html` (`nome, telas, carrega, pronto, atual, origem, cargas, filtros`), as linhas em `bi_tela` e uma RPC `app_bi_<bi>` com `bi_pode`.
@@ -6579,3 +6579,14 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Análise do ponto do RH (`rh_analise`, §22) continua.** O RH não está em Em desenvolvimento e quem a usa sem `dev_acesso` ficaria sem ela. Quando o módulo BI for liberado, o card pode virar atalho para `bi.html?t=pes.hclt`.
 - **RPCs antigas** (`app_fin_bi`, `app_prod_bi`, `app_pes_bi`, `app_almox_bi`, `app_sst_bi`, `app_frota_bi`, `app_sup_bi`…) seguem no banco: as funções `*_dados` do módulo são copiadas delas. Não apague sem trocar a origem das cópias.
 - **Sem as migrações §41 a §47 aplicadas não há BI:** o card não aparece.
+
+## 49. Módulo BI — agrupar por, e conta nível 3 › nível 4 na Financeira (2026-12-28, sw v690)
+
+Ajustes pedidos pelo Sander depois de ver a Financeira com dados reais. Só `bi.html`, sem migração.
+
+- **Agrupar por (tabelas dos 7 BIs, em `tabela()`):** até dois níveis, com subtotal, número de linhas e % do total. `catLista` oferece sozinha as colunas de texto que se repetem; coluna de data vira mês. A escolha fica guardada no navegador (`bi_cat`) e o Excel sai na ordem dos grupos.
+- **O que entra no subtotal:** colunas de R$ e as contagens de `CAT_INT`. Preço unitário, média, prazo, acumulado, percentual e quantidade em unidades misturadas ficam em branco (`CAT_NAO`). Tabela que mistura unidades numa coluna aceita usa `semSoma:true`.
+- **Conta (Financeira):** o nível 4 nunca aparece sem o nível 3. As listas têm as duas colunas (`N3`, `N4`) e agrupar por nível 4 abre dentro do nível 3. Saíram a categoria (nível 1), o nível 2 e o responsável, dos filtros e dos blocos.
+- **Por conta (`finMatriz`):** junta as antigas matriz e barras por área. Cada linha traz a barra (mesma escala em todas) com traço do orçado e, na coluna de %, um medidor com a cor do farol. "Sem orçado" = conta com gasto e orçado zero. Clicar numa linha filtra a página inteira, menos a própria tabela (`finArv` usa `fora:'no'`).
+- **Histórico (Financeira, `finHist`):** só Mês, Mês contrato e Ano. Clicar num período filtra a página e o gráfico continua inteiro, com o período em destaque; clicar de novo limpa.
+- **Cuidado:** a mão de obra não entra nos subtotais das listas, porque só existe somada; a nota acima da lista mostra o valor.
