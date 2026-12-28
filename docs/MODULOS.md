@@ -1947,6 +1947,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   p_horario,p_local)` e **Cancelar** → `app_frota_lavagem_cancelar(p_id)`, que também serve para pedido ainda sem data) e o
   **histórico** das concluídas e canceladas (`app_frota_lavagem_historico()`, 300 últimas, agendadas sempre primeiro). As três RPCs
   são só da equipe de frotas (`funcao` frotas/admin ou `frota_admin`).
+  SQL: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge; troca o CHECK de status se ele não aceitar `cancelada`).
 - **Aprovar manutenções** (`frotasRenderManutencaoAprovar`, `frotasSub='manutencao_aprovar'`, tela
   própria do **Gestor** — **corrigido 2026-09, 3ª rodada**: o botão do hub e o link de notificação
   `frota_manutencao_aprovar` caíam os dois, por bug, na tela de Veículos, sem fila de aprovação
@@ -6457,4 +6458,3 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
-- 2026-12-27 (sw v680): **Frota › Lavagem**: tela "Lavagens" com agendadas e histórico, reagendar/cancelar, aviso de conclusão e lembretes (regras em §6.2 e §6.4). SQL pendente: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge).
