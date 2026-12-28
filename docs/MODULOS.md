@@ -79,9 +79,9 @@
 **Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
 Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa › Ramal de intervenções › Gestão de
 Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
-(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v663) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
 **Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
-todo o app (card, título, voltar, engrenagem); desde a **v663** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
+todo o app (card, título, voltar, engrenagem); desde a **v665** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
 rastreador, §4.3.10): o traçado manual saiu do app e a tela `pesquisa_rt` passou a usar o id `pesquisa`. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
 como nome técnico dos módulos.
 **Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
@@ -928,7 +928,7 @@ sem intervenção manual.
 
 #### 4.3.5 Tela Pesquisa (geofonista) e Produtividade (análise)
 
-> **v663 (2026-12-28): o traçado manual (`pq*`: iniciar/finalizar/confirmar trecho reto) foi removido do app.** A tela `pesquisa`
+> **v665 (2026-12-28): o traçado manual (`pq*`: iniciar/finalizar/confirmar trecho reto) foi removido do app.** A tela `pesquisa`
 > é agora a do rastreador (`prt*`, §4.3.10), com a mesma camada roxa e a mesma trava "sem programação ativa", e é por ela que se
 > abre a Minha produtividade (`#prtProd`). O que este item e a Fase 5 (§4.3.7) dizem sobre `pqInit`/`pqCarregarProg`/`pqIniciar` é
 > histórico. Os trechos já gravados não mudaram, e `app_pesquisa_trecho_registrar` **continua no banco**: é por ela que sobem os
@@ -1195,11 +1195,11 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Pesquisa (pelo rastreador) — tela `pesquisa` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; única pesquisa e aberta a todos em 2026-12-28, sw v663) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql` + `docs/migracao_pesquisa_rastreador_liberada.sql`
+#### 4.3.10 Pesquisa (pelo rastreador) — tela `pesquisa` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; única pesquisa e aberta a todos em 2026-12-28, sw v665) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql` + `docs/migracao_pesquisa_rastreador_liberada.sql`
 
 Card 🎧 **Pesquisa** na Home › Execução, sem gate (terceiro inclusive). Até a v662 era a "Pesquisa - Rastreador", em 🚧 Em
-desenvolvimento e com `dev_acesso`; na v663 substituiu o traçado manual. A trava das RPCs `app_pesquisa_rota_iniciar`/`_atual` sai
-com `docs/migracao_pesquisa_rastreador_liberada.sql` (**aplicar antes do merge**). **Cuidado:** sem o app AcquaHub Suporte
+desenvolvimento e com `dev_acesso`; na v665 substituiu o traçado manual. A trava das RPCs `app_pesquisa_rota_iniciar`/`_atual` saiu
+com `docs/migracao_pesquisa_rastreador_liberada.sql` (aplicada em produção em 27/12/2026). **Cuidado:** sem o app AcquaHub Suporte
 vinculado, ou sem internet no Iniciar/Finalizar, não há como registrar pesquisa (o traçado manual, que funcionava offline em
 qualquer celular, não existe mais); a ocorrência continua funcionando offline. Quem tem
 **celular rastreado com o app AcquaHub Suporte** vinculado (`"22 - rastreio".aparelho.perfil_id = auth.uid()` e
@@ -3080,6 +3080,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
+  - **Filtros encavalados (2026-12-28, sw v664):** a grade `.pjf6` (Intervenções e Engenharia · Configuração) tem 5 colunas no
+    computador (2 linhas) e 2 no celular; Mapa/Lista ocupa 2 colunas. O encavalamento vinha do `pavCss()`: ele injetava `.msdd-btn` com
+    `min-width:180px` para o app inteiro depois de abrir uma tela de pavimento ou o Relatório diário. As regras `.msdd` dele agora
+    valem só em `#pavprog`. **Cuidado:** CSS injetado por tela deve ser sempre escopado pelo id da tela.
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
@@ -5412,7 +5416,7 @@ visível só para quem tem o **módulo** liberado. **Acesso por tela** (`docs/mi
 - **📇 Meus colaboradores** solto em Suporte (`#homeMeusColab`) só aparece para o aprovador que **não** tem essa tela no RH.
 
 O hub (`rhInit`) mostra só os cards liberados: **📇 Meus colaboradores** (tela `meus_colab`, §12, com "‹ RH"; precisa ser aprovador),
-**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3) e, desde a v663, **🏢 Estrutura Organizacional** (`estrutura`, §25; `#rhBtnEstr`, gate `orgPode()`, fora da ⚙️ do RH).
+**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3) e, desde a v665, **🏢 Estrutura Organizacional** (`estrutura`, §25; `#rhBtnEstr`, gate `orgPode()`, fora da ⚙️ do RH).
 
 ### 22.1 Carga RH — tela `rh_carga` · `// ---------- CARGA RH`
 Base **única** de horas a partir do **"Relatório de Ponto do Funcionário" do DIMEP Kairos (PDF)**, um por consórcio.
@@ -6048,7 +6052,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 25. Estrutura Organizacional — tela `estrutura` (dentro do RH) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
-- 2026-12-28 (sw v663): o card saiu de 🚧 Em desenvolvimento e foi para o hub **RH** (`#rhBtnEstr`; voltar = "‹ RH"). **Quem vê os dados não mudou** (admin e `dev_acesso`, no front e no banco), mas agora também é preciso ter o módulo RH para chegar ao card.
+- 2026-12-28 (sw v665): o card saiu de 🚧 Em desenvolvimento e foi para o hub **RH** (`#rhBtnEstr`; voltar = "‹ RH"). **Quem vê os dados não mudou** (admin e `dev_acesso`, no front e no banco), mas agora também é preciso ter o módulo RH para chegar ao card.
 - 2026-12-08 (sw v571): títulos dos grupos (consórcio · área) viraram caixinha com o texto (`.orgrot`), espaço acima das colunas `ORG_ROT` 34→52.
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 

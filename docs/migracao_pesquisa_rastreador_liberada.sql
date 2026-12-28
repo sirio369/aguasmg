@@ -1,8 +1,8 @@
--- Pesquisa pelo rastreador liberada para todos (2026-12-28, sw v663)
+-- Pesquisa pelo rastreador liberada para todos (2026-12-28, sw v665)
 -- A tela "Pesquisa" (ex-"Pesquisa - Rastreador") virou a única pesquisa do app; o traçado manual saiu da tela.
 -- app_pesquisa_rota_iniciar e app_pesquisa_rota_atual só aceitavam admin/dev_acesso: tira essa trava das duas.
 -- Continuam exigindo login e, para iniciar, um aparelho com o AcquaHub Suporte vinculado à pessoa.
--- APLICAR ANTES DO MERGE: sem ela, quem não tem dev_acesso abre a Pesquisa e não consegue iniciar.
+-- Aplicada em produção em 27/12/2026 (antes do merge): sem ela, quem não tem dev_acesso abre a Pesquisa e não consegue iniciar.
 -- Edita a definição que está no banco (não recria a partir do repositório), então não desfaz ajuste feito direto lá.
 -- Os grants são mantidos. Idempotente. Não mexe em dado nenhum: trechos já gravados pelo traçado ficam como estão.
 do $mig$
