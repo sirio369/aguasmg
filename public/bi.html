@@ -57,6 +57,7 @@ button.hb:hover{background:var(--sf2)}.hb.off{opacity:.38}.hb u{position:relativ
 .gp{cursor:pointer}.gp td{background:var(--sf2);font-weight:600}.gp:hover td{background:var(--acbg)}.gp div{position:sticky;left:14px;width:max-content;max-width:min(70vw,560px);white-space:normal}.gp small{font-weight:400;font-size:12.5px;color:var(--mut);margin-left:4px}.gp.g1 td{background:var(--sf);font-weight:500}.gp.g1 td:first-child{padding-left:32px}.ct{max-width:176px}.ct.on{border-color:var(--ac);background:var(--acbg)}
 .mz td.bc{width:32%;min-width:170px}td.bc{width:26%;min-width:150px}.lk{border:0;background:none;padding:0;color:inherit;text-align:left;cursor:pointer;font-weight:inherit}.lk:hover,.lk[aria-pressed=true]{color:var(--ac);text-decoration:underline}tr.sel td{background:var(--acbg)}tr.sel u{background:var(--sf)}.bh .lg{flex-wrap:nowrap}.bh .lg.v{flex-wrap:wrap;width:250px}.bc u,.mt u{position:relative;display:flex;gap:2px;background:var(--sf2);border-radius:4px;text-decoration:none}.bc u{height:16px}.z2 .bc u{height:9px}.bc i,.mt i{display:block;height:100%}.bc i:last-of-type,.mt i{border-radius:0 4px 4px 0}.bc s{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);border-radius:2px}.mt u{height:5px;margin-top:3px;min-width:80px;overflow:hidden}.z1 td{font-weight:600}.no.z2 td:first-child{padding-left:34px}.no:hover u,.no.sel u{background:var(--sf)}th .lg{font-weight:400}
 .far{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.apn{width:94px;text-align:right;font-variant-numeric:tabular-nums}.apt input,.apt select,.apl input,.apl select{border:1px solid var(--ln);background:var(--sf2);border-radius:7px;padding:3px 7px;font-size:13px;min-height:30px}.apt input[data-man]{color:var(--ac);font-weight:600}.apl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--mut)}.fl.apf{padding:10px 14px}.fl.apf input{min-height:34px}.apt td,.apt th{padding-left:7px;padding-right:7px;font-size:13px}.apt td:first-child,.apt th:first-child{padding-left:14px}.apc{max-width:210px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.apt input[type=month]{width:170px}.neg{color:var(--bad)}td.fz{font-weight:600}tr.rec td:first-child{padding-left:28px;color:var(--mut)}tr.apx td{color:var(--mut)}.scroll.apt{height:auto!important;flex:0 1 auto!important;min-height:0!important;max-height:min(70vh,760px)!important}
 #tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--sf);padding:7px 10px;border-radius:8px;font-size:13px;display:none;max-width:280px;white-space:pre-line}
 dialog{border:1px solid var(--ln);border-radius:14px;background:var(--sf);color:var(--ink);max-width:640px;width:calc(100% - 28px);padding:18px 20px;max-height:86vh}dialog::backdrop{background:#0009}
 dialog h2{font-size:18px;margin-bottom:8px}dialog h3{font-size:14px;margin:14px 0 4px;color:var(--ac)}dialog ul,dialog ol{margin:4px 0;padding-left:20px}
@@ -341,6 +342,7 @@ const FAIXAS=['Vencido','Até 7 dias','8 a 30 dias','Mais de 30 dias','Sem venci
 const finKey={n3:x=>x.p?x.p.n3:SEM_ITEM,n4j:conta,e:x=>String(x.e),cred:credor,faixa:finFaixa,sit:x=>x.sit,tc:x=>x.tc||MO_TOT};
 const finSo={cred:['apg','eco'],faixa:['apg'],sit:['eco'],tc:['det']};   // filtros que só existem em parte das bases
 async function finCarrega(k,pecas){
+  if(k==='fin.aporte') return apCarrega();
   const falta=pecas.filter(p=>!fin.tem.has(p)); if(!fin.bruto&&!falta.some(p=>['orc','ext','apg','eco'].includes(p))) falta.push('base'); if(!falta.length) return;
   const {data,error}=await sb.rpc('app_bi_fin',{p_tela:k,p_pecas:falta}); if(error) throw error; const d=data||{};
   if(d.base) fin.bruto=Object.assign(fin.bruto||{},d.base);
@@ -535,17 +537,210 @@ detreal:{l:'Um lançamento do extrato ou uma parcela em aberto.',t:[FIN_COM.ext,
 reemb:{l:'Um reembolso (documento RAD) do SIENGE.',t:['O valor pago é procurado no extrato pelo documento e título.','A NF equivalente é uma nota do fornecedor, de conta transitória, com o mesmo valor. Havendo mais de uma, vale a de cadastro mais próximo.'],x:['Valor igual não prova que é a mesma compra: confira antes de concluir que houve pagamento em dobro.']},
 forac:{l:'Uma baixa do SIENGE que não saiu das contas monitoradas.',t:['Saem os reembolsos com NF equivalente e os abatimentos de adiantamento.','A conta no extrato é procurada pelo documento, título e parcela.'],x:[]},
 adt:{l:'Um adiantamento (documento ADT) do SIENGE.',t:['As NFs do mesmo fornecedor abatem os adiantamentos do mais antigo para o mais novo.','Saldo = adiantado − abatido por NF.'],x:['Quando há várias NFs do fornecedor no mesmo dia, a lista de NFs pode mudar de ordem, sem mudar o saldo.']}};
-const FIN_ORI={orc:'Orçamento Aprovado (.xlsx)',ext:'Extrato bancário e Apropriações manuais',apg:'Consulta de Parcelas do SIENGE',eco:'Consulta de Parcelas do SIENGE',det:'Orçamento Aprovado, abas de detalhe',aux:'Consulta de Parcelas do SIENGE e Extrato bancário',foto:'Foto mensal dos indicadores'};
+const FIN_ORI={orc:'Orçamento Aprovado (.xlsx)',ext:'Extrato bancário e Apropriações manuais',apg:'Consulta de Parcelas do SIENGE',eco:'Consulta de Parcelas do SIENGE',det:'Orçamento Aprovado, abas de detalhe',aux:'Consulta de Parcelas do SIENGE e Extrato bancário',aporte:'Consulta de Parcelas do SIENGE, Orçamento Aprovado e premissas digitadas nesta tela',foto:'Foto mensal dos indicadores'};
 Object.entries(FIN_SOBRE).forEach(([k,s])=>FT[k].sobre=s);
 BIS.fin={nome:'Gestão Financeira',telas:FT,carrega:finCarrega,padrao:{per:'todo',de:'',ate:'',e:'',n3:'',d4:''},hoje:()=>fin.r?fin.r.hoje:iso(new Date()),
   mudou(k){ if(k==='n3'&&S.f.d4&&fin.r&&![...fin.r.plano.values()].some(x=>x.d4===S.f.d4&&(!S.f.n3||x.n3===S.f.n3))) S.f.d4=''; },
   pronto:()=>!!fin.r, atual:()=>(fin.r.atualizado?'Extrato até '+dia(fin.r.atualizado):'Sem extrato carregado'),
   origem:p=>[...new Set(p.map(k=>FIN_ORI[k]))], cargas:()=>(fin.r.cargas||[]).map(c=>[FIN_CARGA[c.tipo]||c.tipo,c.em]),
-  filtros(){ const T=telaDef(), PER=T.per||FIN_PER, uq=(k,L)=>[...new Set(L.map(x=>x[k]).filter(Boolean))].sort(cmpTx).map(v=>[v,v]);
+  filtros(){ const T=telaDef(); if(T.semFiltro) return ''; const PER=T.per||FIN_PER, uq=(k,L)=>[...new Set(L.map(x=>x[k]).filter(Boolean))].sort(cmpTx).map(v=>[v,v]);
     if(!PER.some(p=>p[0]===S.f.per)) S.f.per='todo';
     let h=campo('per','Período',PER,false); if(S.f.per==='per') h+=campoD('de','De')+campoD('ate','Até');
     if(T.aux) return h+T.aux.sel.map(([k,n])=>`<label>${n}<select data-sx="${k}" class="${S.x[k]!=null?'on':''}"><option value="">Todos</option>${[...new Set(T.aux.base().filter(x=>!(k==='func'&&x.item==='Mão de Obra')).map(x=>auxV(x,k)))].sort(cmpTx).map(v=>`<option${S.x[k]===v?' selected':''}>${esc(v)}</option>`).join('')}</select></label>`).join('');
     const pl=[...fin.r.plano.values()]; return h+campo('e','Consórcio',Object.entries(FIN_EMP))+campo('n3','Conta (nível 3)',uq('n3',pl))+campo('d4','Conta (nível 4)',[...new Map(pl.filter(x=>x.d4&&(!S.f.n3||x.n3===S.f.n3)).map(x=>[x.d4,S.f.n3?x.d4:x.n3+' › '+x.d4]))].sort((a,b)=>cmpTx(a[1],b[1]))); }};
+// ---------- APORTE (Gestão Financeira, restrita) ----------
+// Dados: app_bi_aporte (premissas e ajustes salvos) e app_bi_aporte_base (parcelas em aberto + orçado). apCalc faz a conta uma vez só,
+// para a tela e para os valores guardados no Excel; as fórmulas do Excel (apXlsx) repetem a mesma regra. Mudou uma, mude a outra.
+const ap={ok:false,lista:[],n:0,cfg:null,versao:0,em:null,por:'',sujo:false,hoje:'',dados:new Map(),aba:'div',fb:{e:'',tipo:'',s:'',jan:'',mud:'',q:''},max:100,acao:'N',dt:'',ocup:''};
+const AP_E={11:{s:'CAI',za:'ZA1004',n:'Águas Integradas',c:'Consórcio Águas Integradas',o:'Copasa_1120250034 _Água_Águas Integradas'},12:{s:'CEH',za:'ZA0200',n:'Eficiência Hídrica',c:'Consórcio Eficiência Hídrica',o:'Copasa_1120250050 _Água_Eficiência Hídrica'}}, AP_ES=[11,12];
+const AP_MES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'], apM3=m=>AP_MES[+m.slice(5,7)-1].slice(0,3), apMA=m=>apM3(m)+'/'+m.slice(2,4);
+const AP_TIPO={PCT:'Previsão – Contrato (PCT)',PPC:'Previsão – Pedido de compra (PPC)'}, AP_TIT='Contas a pagar – Título lançado', AP_MO='Projeção – Mão de obra', AP_PARC=[[.4,10],[.6,30]];
+// feriados nacionais, de Belo Horizonte e bancários (carnaval)
+function apFeriados(mes){ const y=+mes.slice(0,4), a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,g=Math.floor((8*b+13)/25),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),q=h+l-7*m+114;
+  const pas=y+'-'+String(Math.floor(q/31)).padStart(2,'0')+'-'+String(q%31+1).padStart(2,'0');
+  return [[y+'-01-01','Confraternização Universal'],[mais(pas,-48),'Carnaval'],[mais(pas,-47),'Carnaval'],[mais(pas,-2),'Sexta-feira Santa'],[y+'-04-21','Tiradentes'],[y+'-05-01','Dia do Trabalho'],[mais(pas,60),'Corpus Christi'],[y+'-08-15','Assunção de Nossa Senhora (Belo Horizonte)'],[y+'-09-07','Independência'],[y+'-10-12','Nossa Senhora Aparecida'],[y+'-11-02','Finados'],[y+'-11-15','Proclamação da República'],[y+'-11-20','Consciência Negra'],[y+'-12-08','Imaculada Conceição (Belo Horizonte)'],[y+'-12-25','Natal']]
+    .filter(f=>f[0].slice(0,7)===mes.slice(0,7)).sort((x,z)=>cmpTx(x[0],z[0])).slice(0,4); }
+const apUtil=(d,F)=>{ const w=D(d).getUTCDay(); return w>0&&w<6&&!F.has(d); }, apProx=(d,F)=>{ while(!apUtil(d,F)) d=mais(d,1); return d; }, apAnt=(d,F)=>{ while(!apUtil(d,F)) d=mais(d,-1); return d; };
+// datas de partida: janelas do modelo (7, 10, 15, 21, 25 e fim do mês). Com o mês já andando, as 3 últimas caem nos dias úteis que restam
+function apDatas(mes,hoje){ const fim=fimMes(mes), fer=apFeriados(mes), F=new Set(fer.map(f=>f[0])), base=hoje<mes||hoje>fim?mes:hoje, p=mes.slice(0,8), venc=apProx(base,F);
+  let jan=[7,10,15,21,25].map(x=>p+String(x).padStart(2,'0')).concat(fim), us=[1,3,4];
+  if(jan.filter(j=>j>=base).length<4&&base>mes){ const U=[]; for(let d=base;d<fim;d=mais(d,1)) if(apUtil(d,F)) U.push(d);
+    const a=U[0]&&U[0]>p+'15'?U[0]:mais(fim,-2), b=U.slice(1).reverse().find(x=>x>a)||mais(fim,-1);
+    if(a<b&&b<fim){ jan=[p+'07',p+'15',mais(a,-1),a,b,fim]; us=[4,5,6]; } }
+  return {mes,data:hoje,venc:venc>fim?apAnt(fim,F):venc,feriados:fer,jan,ap:us}; }
+const apNovoCfg=(mes,hoje,ant,nAnt)=>({...apDatas(mes,hoje),reserva:ant?ant.reserva:0,part:ant?{...ant.part}:{11:.5,12:.5},saldo:{11:null,12:null},sol:{11:{},12:{}},lin:{},mo:ant?ant.mo.map(x=>x.slice()):[],moOrig:nAnt?nAnt+'º aporte':(ant||{}).moOrig||''});
+async function apCarrega(){
+  const rpc=async(f,p)=>{ const {data,error}=await sb.rpc(f,p); if(error) throw error; return data; };
+  await Promise.all([fin.bruto?null:rpc('app_bi_fin',{p_tela:'fin.aporte',p_pecas:['base']}).then(d=>{ fin.bruto=d.base; fin.r=FINB_P.prep(fin.bruto); fin.tem.add('base'); }), ap.ok?null:rpc('app_bi_aporte',{p_numero:ap.n||null}).then(apAbre)]);
+  const m=ap.cfg.mes; if(!ap.dados.has(m)) ap.dados.set(m,await rpc('app_bi_aporte_base',{p_mes:m})); }
+const apLimpa=mud=>{ ap.fb={e:'',tipo:'',s:'',jan:'',mud:mud||'',q:''}; ap.max=100; };
+function apAbre(d){ ap.hoje=d.hoje; ap.lista=d.lista||[]; ap.ok=true; ap.sujo=false; apLimpa();
+  if(d.ap){ ap.n=d.ap.n; ap.cfg=d.ap.cfg; ap.versao=d.ap.versao; ap.em=d.ap.em; ap.por=d.ap.por||'';
+    if(!ap.cfg.jan) ap.cfg={...apNovoCfg(ap.cfg.mes,ap.hoje),...ap.cfg}; }   // registro criado só com o mês e a mão de obra: o resto parte do padrão
+  else { ap.n=1; ap.versao=0; ap.em=null; ap.cfg=apNovoCfg(ap.hoje.slice(0,8)+'01',ap.hoje); ap.sujo=true; } }
+// ----- a conta -----
+function apCalc(cfg,d){
+  const ini=cfg.mes, fim=fimMes(ini), F=new Set(cfg.feriados.map(f=>f[0]).filter(Boolean)), de=cfg.jan.map((_,i)=>i?mais(cfg.jan[i-1],1):ini), A=cfg.ap, ordem=cfg.jan.every((j,i)=>j>=de[i])&&cfg.jan[5]===fim&&A[0]<A[1]&&A[1]<A[2];
+  const auto=v=>{ if(v<cfg.venc) return cfg.venc; const u=apProx(v,F); return u>fim?apAnt(fim,F):u; }, jan=p=>cfg.jan.findIndex((j,i)=>p>=de[i]&&p<=j);
+  const fecha=(x,s0)=>{ const a=cfg.lin[x.k]||{}; x.auto=auto(x.venc); x.pg=a.d||x.auto; x.calc=x.valor*x.pct; x.ap=a.v??x.calc; x.s0=s0(x); x.s=a.s||x.s0; x.va=x.s==='S'?x.ap:0; x.w=jan(x.pg); x.mud=!!(a.d||a.v!=null||a.s); return x; };
+  const L=d.base.map(b=>fecha({k:b[0],e:b[1],doc:b[2],num:b[3],tit:b[4],parc:b[5],orig:b[6],cod:b[7],cred:b[8],emi:b[9],venc:b[10],st:b[11]==='VENCIDA'?'Vencida':'A vencer',valor:+b[12],pct:+b[13],n4:b[14],n3j:b[15]||SEM_ITEM,n4j:b[16]||SEM_ITEM,resp:b[17],obs:b[18],tipo:AP_TIPO[b[2]]||AP_TIT},x=>x.n4?'S':'N'));
+  const C=new Map(d.contas_mo.map(c=>[c[0],c]));
+  cfg.mo.forEach(([e,n4,v])=>{ const c=C.get(n4); if(!v||!c) return; AP_PARC.forEach(([q,dd])=>{ const u=+fim.slice(8); L.push(fecha({k:'MO|'+e+'|'+n4+'|'+dd,e,doc:'PROJ',num:null,tit:null,parc:q*100+'%',orig:cfg.moOrig||'Digitada na tela',cod:null,cred:'Folha de pagamento + encargos (projeção)',emi:null,venc:ini.slice(0,8)+String(Math.min(dd,u)).padStart(2,'0'),st:'Projeção',valor:v,pct:q,n4,n3j:c[1],n4j:c[2],resp:null,obs:cfg.moOrig?'Repete a mão de obra do '+cfg.moOrig+'.':null,mo:1,tipo:AP_MO+(cfg.moOrig?' ('+cfg.moOrig+')':'')},
+    x=>cfg.data>ini&&apProx(x.venc,F)<cfg.data?'N':'S')); }); });   // parcela da folha anterior à data-base já foi paga
+  L.sort((a,b)=>a.e-b.e||cmpTx(a.auto,b.auto)||cmpTx(a.venc,b.venc)||cmpTx(a.n4j,b.n4j));
+  const R={}; AP_ES.forEach(e=>{ const G=new Map(), g=(n4,n3,n)=>G.get(n)||G.set(n,{n4:n4||9e15,n3j:n3,n4j:n,w:[0,0,0,0,0,0],o:[0,0]}).get(n), z=()=>[0,0,0,0,0,0], tit=z(), prev=z(), M=L.filter(x=>x.e===e);
+    M.forEach(x=>{ const c=g(x.n4,x.n3j,x.n4j); if(x.w<0) return; c.w[x.w]+=x.va; if(x.tipo===AP_TIT) tit[x.w]+=x.va; else if(x.tipo.startsWith('Previsão')) prev[x.w]+=x.va; });
+    d.orc.forEach(o=>{ if(o[0]===e&&(+o[4]||+o[5])){ const c=g(o[1],o[2]||SEM_ITEM,o[3]||SEM_ITEM); c.o[0]+=+o[4]; c.o[1]+=+o[5]; } });
+    const contas=[...G.values()].sort((a,b)=>a.n4-b.n4), desp=z().map((_,i)=>soma(contas,c=>c.w[i])), so=+cfg.saldo[e]||0, ate=i=>Math.max(0,soma(desp.slice(0,i-1),v=>v)-so), T=soma(desp,v=>v), tot=Math.max(0,T-so);
+    const nec=z(); if(ordem){ nec[A[0]-1]=ate(A[1]); nec[A[1]-1]=ate(A[2])-ate(A[1]); nec[A[2]-1]=tot-ate(A[2]); }
+    const sol=nec.map((v,i)=>cfg.sol[e][i]??v), sal=[]; desp.forEach((v,i)=>sal.push((i?sal[i-1]:so)-v+sol[i]));
+    const od=[0,1].map(i=>soma(contas,c=>c.o[i])), res=od.map(v=>v*cfg.reserva), on=[], os=[]; let s=sal[5]; od.forEach((v,i)=>{ on.push(Math.max(0,v+res[i]-s)); s=s-v+on[i]; os.push(s); });
+    R[e]={contas,desp,tit,prev,nec,sol,sal,saldo:so,T,nT:soma(nec,v=>v),sT:soma(sol,v=>v),od,on,os,res,fora:soma(M.filter(x=>x.w<0),x=>x.va)}; });
+  const div=AP_ES.map(e=>{ const v=A.map(i=>R[e].sol[i-1]); return {e,v,b:v.map(x=>x*cfg.part[e])}; });
+  return {L,R,div,de,ordem,ini,fim,semItem:L.filter(x=>!x.n4&&x.s==='N')}; }
+const apC=()=>apCalc(ap.cfg,ap.dados.get(ap.cfg.mes));
+// ----- tela -----
+const apN=v=>Math.abs(v)<.005?'–':(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}).replace('-','−'), apTd=(v,c='')=>`<td class="n ${c}${v<-.004?' neg':''}">${apN(v)}</td>`;
+const apTx=t=>`<td class="apc" title="${esc(t||'')}">${esc(t||'—')}</td>`;
+const apIn=(k,v,o='')=>`<input class="apn" data-ap="${esc(k)}" inputmode="decimal" autocomplete="off" value="${v==null?'':(+v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}" ${o}>`;
+const apDt=(k,v,o='')=>`<input type="date" data-ap="${esc(k)}" value="${v||''}" ${o}>`, apSel=(k,op,v,o='')=>`<select data-ap="${esc(k)}" ${o}>${op.map(([a,b])=>`<option value="${esc(a)}"${String(a)===String(v)?' selected':''}>${esc(b)}</option>`).join('')}</select>`;
+const apTb=(cab,corpo,cl='')=>`<div class="scroll apt"><table class="${cl}"><thead><tr>${cab.map((c,i)=>`<th class="${Array.isArray(c)?'n':''}">${esc(Array.isArray(c)?c[0]:c)}</th>`).join('')}</tr></thead><tbody>${corpo}</tbody></table></div>`;
+function apDiv(c){ const J=ap.cfg.ap.map((i,x)=>[(x+1)+'º aporte · '+dia(ap.cfg.jan[i-1])]), ln=(n,v,b)=>`<tr${b?' class="z1"':''}><td>${n}</td>${v.map(x=>apTd(x)).join('')}${apTd(soma(v,x=>x))}</tr>`, p=v=>nf(v*100,2)+'%';
+  const bloco=(t,ls)=>card(12,t,apTb(['Referência',...J,['Total '+apMA(c.ini)]],ls)), S=f=>[0,1,2].map(i=>soma(c.div,x=>f(x,i)));
+  return c.div.map(x=>bloco(AP_E[x.e].s+' – '+AP_E[x.e].n,ln(AP_E[x.e].s,x.v,1)+ln('BBL ('+p(ap.cfg.part[x.e])+')',x.b)+ln('CSS ('+p(1-ap.cfg.part[x.e])+')',x.v.map((v,i)=>v-x.b[i])))).join('')
+    +bloco('Total (CAI + CEH)',ln('Total (CAI + CEH)',S((x,i)=>x.v[i]),1)+ln('BBL Total',S((x,i)=>x.b[i]),1)+ln('CSS Total',S((x,i)=>x.v[i]-x.b[i]),1)); }
+function apRes(c,e){ const r=c.R[e], P=desl(c.ini,1), Q=desl(c.ini,2), cab=[...ap.cfg.jan.map(j=>[dia(j)]),['Total '+apMA(c.ini)],[apMA(P)],[apMA(Q)]], ln=(n,w,t,o,cl='')=>`<tr class="${cl}"><td>${n}</td>${w}${t}${o}</tr>`, w=v=>v.map(x=>apTd(x)).join(''), vz='<td></td><td></td>';
+  const topo=ln('Despesas',w(r.desp),apTd(r.T),w(r.od),'z1')+ln('Títulos lançados',w(r.tit),apTd(soma(r.tit,v=>v)),vz,'rec')+ln('Previsões (PCT/PPC)',w(r.prev),apTd(soma(r.prev,v=>v)),vz,'rec')+ln('Aporte necessário (máx. 3 no mês)',w(r.nec),apTd(r.nT),w(r.on))
+    +ln('Solicitação de Aporte',r.sol.map((v,i)=>`<td class="n">${apIn('sol.'+e+'.'+i,v,`aria-label="Solicitação de aporte em ${dia(ap.cfg.jan[i])}"${ap.cfg.sol[e][i]!=null?' data-man title="Digitado. Apague para voltar ao calculado."':' title="Calculado. Digite para mudar."'}`)}</td>`).join(''),apTd(r.sT),w(r.on),'z1')
+    +ln('Saldo',w(r.sal),apTd(r.sal[5]),w(r.os),'z1')+(ap.cfg.reserva?ln('Reserva sobre despesas',w([0,0,0,0,0,0]),'<td></td>',w(r.res)):'');
+  return card(12,'Resumo do aporte',apTb(['',...cab],topo,'fx'),`<label class="apl">Saldo inicial em ${dia(c.ini<ap.cfg.data&&ap.cfg.data<=c.fim?ap.cfg.data:c.ini)} ${apIn('saldo.'+e,ap.cfg.saldo[e],'placeholder="Informe"')}</label>`)
+    +card(12,'Despesas por conta',apTb([N3,N4,...cab],r.contas.map(x=>`<tr>${apTx(x.n3j)}${apTx(x.n4j)}${w(x.w)}${apTd(soma(x.w,v=>v),'fz')}${w(x.o)}</tr>`).join('')+`<tr class="tot"><td>Total</td><td></td>${w(r.desp)}${apTd(r.T)}${w(r.od)}</tr>`)); }
+const apFil=c=>{ const f=ap.fb, q=semAc(f.q).split(/\s+/).filter(Boolean); return c.L.filter(x=>(!f.e||x.e===+f.e)&&(!f.tipo||x.tipo===f.tipo)&&(!f.s||x.s===f.s)&&(!f.jan||x.w===+f.jan-1)&&(!f.mud||(f.mud==='mud'?x.mud:f.mud==='vencida'?x.st==='Vencida':!x.n4))&&(!q.length||(t=>q.every(p=>t.includes(p)))(semAc([x.cred,x.tit,x.num,x.doc,x.n3j,x.n4j,dia(x.venc),x.obs].join(' '))))); };
+function apBase(c){ const L=apFil(c), f=ap.fb, J=ap.cfg.jan.map((j,i)=>[i+1,dia(j)]), min=`min="${c.ini}" max="${c.fim}"`;
+  const fil=`<div class="fl apf"><label>Consórcio${apSel('fb.e',[['','Todos'],...AP_ES.map(e=>[e,AP_E[e].s])],f.e)}</label><label>Tipo de custo${apSel('fb.tipo',[['','Todos'],...[...new Set(c.L.map(x=>x.tipo))].sort(cmpTx).map(t=>[t,t])],f.tipo)}</label><label>Janela${apSel('fb.jan',[['','Todas'],...J,['0','Fora das janelas']],f.jan)}</label><label>Entra no aporte${apSel('fb.s',[['','Todos'],['S','Sim'],['N','Não']],f.s)}</label><label>Mostrar${apSel('fb.mud',[['','Todas as linhas'],['mud','Só alteradas à mão'],['vencida','Só vencidas'],['sem','Só sem apropriação']],f.mud)}</label><label>Buscar<input type="search" data-ap="fb.q" value="${esc(f.q)}" placeholder="Credor, título, conta ou vencimento"></label></div>`;
+  const lote=`<span class="apl">Nas ${nf(L.length)} linhas da lista: ${apSel('acao',[['N','Tirar do aporte'],['S','Incluir no aporte'],['d','Mudar o pagamento para'],['x','Desfazer alterações']],ap.acao,'aria-label="O que fazer com as linhas da lista"')}${ap.acao==='d'?apDt('dt',ap.dt||c.fim,min+' aria-label="Nova data de pagamento"'):''}<button class="b" data-apb="lote"${L.length?'':' disabled'}>Aplicar</button></span>`;
+  const tr=x=>`<tr class="${x.s==='N'?'apx':''}${x.mud?' sel':''}"><td>${AP_E[x.e].s}</td><td>${esc(x.tipo)}</td><td>${x.st}</td>${apTx(x.cred)}<td>${esc([x.doc,x.num].filter(Boolean).join(' '))}</td><td>${esc([x.tit,x.parc].filter(Boolean).join(' · '))}</td><td>${dia(x.venc)}</td><td>${apDt('lin.d.'+x.k,x.pg,min+' aria-label="Data de pagamento"')}</td>${apTd(x.valor)}<td class="n">${nf(x.pct*100,2)}%</td><td class="n">${apIn('lin.v.'+x.k,x.ap,'aria-label="Valor apropriado"')}</td><td>${apSel('lin.s.'+x.k,[['S','Sim'],['N','Não']],x.s,'aria-label="Entra no aporte"')}</td>${apTd(x.va,'fz')}${apTx(x.n3j)}${apTx(x.n4j)}${apTx(x.obs)}</tr>`;
+  return card(12,'Base '+apM3(c.ini),fil+(L.length?apTb(['Consórcio','Tipo de custo','Situação','Credor','Documento','Título','Vencimento','Pagamento provável',['Valor da parcela'],['% apropriação'],['Valor apropriado'],'Entra?',['Valor no aporte'],N3,N4,'Observação do título'],L.slice(0,ap.max).map(tr).join('')+`<tr class="tot"><td>Total</td><td colspan="9">${nf(L.length)} linhas</td>${apTd(soma(L,x=>x.ap))}<td></td>${apTd(soma(L,x=>x.va))}<td colspan="3"></td></tr>`):vazio)+(L.length>ap.max?`<div class="nt">${nf(ap.max)} de ${nf(L.length)} linhas. <button class="b" data-apb="mais">Mostrar mais</button></div>`:''),lote); }
+function apPrem(c){ const g=ap.cfg, li=(n,x)=>`<tr><td>${n}</td><td>${x}</td></tr>`, J=g.jan.map((j,i)=>[i+1,dia(j)]), d=ap.dados.get(g.mes), mo=new Map(g.mo.map(x=>[x[0]+'|'+x[1],x[2]])), T=e=>soma(g.mo.filter(x=>x[0]===e),x=>x[2]);
+  return card(6,'Datas',apTb(['Premissa','Valor'],li('Mês de referência',`<input type="month" data-ap="mes" value="${g.mes.slice(0,7)}">`)+li('Pagamento das parcelas vencidas',apDt('venc',g.venc,`min="${c.ini}" max="${c.fim}"`))+li('Reserva sobre despesas dos meses seguintes (%)',apIn('reserva',g.reserva*100))+g.ap.map((a,i)=>li((i+1)+'º aporte',apSel('ap.'+i,J,a))).join('')+[0,1,2,3].map(i=>li('Feriado '+(i+1)+(g.feriados[i]&&g.feriados[i][1]?' · '+esc(g.feriados[i][1]):''),apDt('fer.'+i,(g.feriados[i]||[])[0]))).join('')))
+    +card(6,'Janelas de pagamento',apTb(['Janela','De','Até'],g.jan.map((j,i)=>`<tr><td>${i+1}</td><td>${dia(c.de[i])}</td><td>${i<5?apDt('jan.'+i,j,`min="${c.ini}" max="${c.fim}"`):dia(j)}</td></tr>`).join(''))+`<div class="ph"><h3>Participação no aporte</h3></div>`+apTb(['Consórcio','BBL (%)','CSS'],AP_ES.map(e=>`<tr><td>${AP_E[e].s} – ${AP_E[e].n}</td><td>${apIn('part.'+e,g.part[e]*100)}</td><td>${nf((1-g.part[e])*100,2)}%</td></tr>`).join('')))
+    +card(12,'Mão de obra'+(g.moOrig?' (repete o '+esc(g.moOrig)+')':''),`<p class="nt">Pagamento: 40% no dia 10 e 60% no dia 30.</p>`+apTb([N3,N4,...AP_ES.map(e=>[AP_E[e].s])],d.contas_mo.map(x=>`<tr><td>${esc(x[1])}</td><td>${esc(x[2])}</td>${AP_ES.map(e=>`<td class="n">${apIn('mo.'+e+'.'+x[0],mo.get(e+'|'+x[0])??null,`aria-label="${AP_E[e].s}, ${esc(x[1])}"`)}</td>`).join('')}</tr>`).join('')+`<tr class="tot"><td>Total</td><td></td>${AP_ES.map(e=>apTd(T(e))).join('')}</tr>`)); }
+function apOrc(c){ const d=ap.dados.get(ap.cfg.mes), S=i=>soma(d.orc,o=>+o[i]); return card(12,apTitOrc(c.ini),apTb(['Consórcio',N3,N4,[apMA(desl(c.ini,1))],[apMA(desl(c.ini,2))]],d.orc.map(o=>`<tr><td>${AP_E[o[0]].s}</td><td>${esc(o[2]||SEM_ITEM)}</td><td>${esc(o[3]||SEM_ITEM)}</td>${apTd(+o[4])}${apTd(+o[5])}</tr>`).join('')+`<tr class="tot"><td>Total</td><td></td><td></td>${apTd(S(4))}${apTd(S(5))}</tr>`)); }
+const apTitOrc=m=>'Orçado '+apM3(desl(m,1))+'-'+apM3(desl(m,2));
+FT.aporte={pecas:['aporte'],semFiltro:1,html(){ const c=apC(), av=[], fora=soma(AP_ES,e=>c.R[e].fora), sem=AP_ES.filter(e=>ap.cfg.saldo[e]==null).map(e=>AP_E[e].s), op=ap.lista.map(x=>[x.n,x.n+'º aporte · '+apMA(x.n===ap.n?ap.cfg.mes:x.mes)]); if(!ap.lista.some(x=>x.n===ap.n)) op.unshift([ap.n,ap.n+'º aporte · '+apMA(ap.cfg.mes)+' (não salvo)']);
+  if(!c.ordem) av.push('Datas fora de ordem: as janelas precisam ser crescentes e os 3 aportes, em janelas diferentes. Corrija em Premissas.');
+  if(sem.length) av.push('Falta o saldo inicial de '+sem.join(' e ')+'. Sem ele, o aporte é calculado com saldo zero.');
+  if(c.semItem.length) av.push(nf(c.semItem.length)+' títulos sem apropriação estão fora do aporte: '+brl(soma(c.semItem,x=>x.ap))+'. <button class="lk" data-apb="sem"><u>Ver na base</u></button>');
+  if(Math.abs(fora)>.004) av.push(brl(fora)+' com pagamento fora das janelas não entram no aporte.');
+  const st=ap.ocup||(ap.sujo?'Alterações não salvas':ap.em?'Salvo em '+new Date(ap.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})+(ap.por?' por '+esc(ap.por):''):''), dis=ap.ocup?' disabled':'';
+  const abas=[['div','Divisão BBL x CSS'],['11','Resumo CAI'],['12','Resumo CEH'],['base','Base '+apM3(c.ini)],['prem','Premissas'],['orc',apTitOrc(c.ini)]];
+  return `<section class="card w12"><div class="ph">${apSel('n',op,ap.n,'aria-label="Aporte"'+dis)}<button class="b" data-apb="novo"${dis}>Novo aporte</button><span class="sp"></span><span class="at" role="status">${st}</span>${ap.sujo&&ap.versao?`<button class="b" data-apb="descarta"${dis}>Descartar</button>`:''}<button class="b" data-apb="salva"${ap.sujo&&!ap.ocup?'':' disabled'}>Salvar</button><button class="b i" data-apb="excel"${c.ordem&&!ap.ocup?'':' disabled'}>Exportar Excel</button></div><div class="pb">${av.map(a=>`<p class="av">${a}</p>`).join('')}<div><span class="seg" role="group">${abas.map(([k,l])=>`<button data-apb="aba" data-v="${k}" class="${ap.aba===k?'on':''}" aria-pressed="${ap.aba===k}">${l}</button>`).join('')}</span></div></div></section>`
+    +(ap.aba==='div'?apDiv(c):ap.aba==='base'?apBase(c):ap.aba==='prem'?apPrem(c):ap.aba==='orc'?apOrc(c):apRes(c,+ap.aba)); },
+  sobre:{l:'Uma parcela em aberto no SIENGE, repartida por conta do orçamento, ou uma parcela da mão de obra projetada.',t:['Entram as parcelas a pagar que vencem no mês de referência e todas as vencidas. PCT e PPC são previsões; os outros documentos são títulos lançados.','Valor da parcela = líquido (ou bruto, quando o líquido é zero) × percentual de apropriação.','A data de pagamento é o vencimento ou o próximo dia útil, sem sair do mês. Vencida usa a data das Premissas.','Mão de obra repete o aporte anterior: 40% no dia 10 e 60% no dia 30. Parcela anterior à data em que o aporte foi criado entra como "Não".','O 1º aporte cobre o que vence antes da janela do 2º; o 2º, antes da janela do 3º; o 3º, o resto do mês. O saldo inicial é descontado.','Os dois meses seguintes vêm do Orçamento Aprovado.','Pagamento de pessoal aparece sem nome.'],x:['A base é a última carga do SIENGE: um novo envio muda os números, e os ajustes manuais continuam nas parcelas que ainda existem. Para guardar o retrato, exporte o Excel.','Título sem apropriação entra na base como "Não", porque não tem conta.','Confira se a mão de obra projetada não repete folha já lançada no SIENGE.']}};
+// ----- edição -----
+const apLe=t=>{ t=String(t).trim().replace(/[R$\s%]/g,'').replace('−','-'); if(t==='') return null; if(t.includes(',')) t=t.replace(/\./g,'').replace(',','.'); else if(/^-?\d{1,3}(\.\d{3})+$/.test(t)) t=t.replace(/\./g,''); const v=Number(t); return isFinite(v)?v:NaN; };
+const apLin=(k,c,v)=>{ const a={...ap.cfg.lin[k]}; if(v==null) delete a[c]; else a[c]=v; Object.keys(a).length?ap.cfg.lin[k]=a:delete ap.cfg.lin[k]; };
+async function apMuda(t){ const k=t.dataset.ap, p=k.split('.'), g=ap.cfg, num=()=>{ const v=apLe(t.value); if(Number.isNaN(v)){ alert2('Valor inválido: '+t.value); return undefined; } return v; }, dt=()=>t.value||null;
+  if(k==='n'){ await apTroca(+t.value); return; }
+  if(p[0]==='fb'){ ap.fb[p[1]]=t.value; ap.max=100; apDes(); return; }
+  if(k==='acao'||k==='dt'){ ap[k]=t.value; apDes(); return; }
+  if(k==='mes'){ if(!/^\d{4}-\d\d$/.test(t.value)||t.value===g.mes.slice(0,7)){ apDes(); return; } Object.assign(g,apDatas(t.value+'-01',ap.hoje),{sol:{11:{},12:{}},saldo:{11:null,12:null}}); ap.sujo=true; await apEspera('Buscando a base do mês…',apCarrega); return; }
+  let v;
+  if(p[0]==='lin'){ const id=k.slice(6), x=apC().L.find(l=>l.k===id); if(!x) return;
+    if(p[1]==='d'){ v=dt(); if(v&&(v<g.mes||v>fimMes(g.mes))){ alert2('A data de pagamento precisa ficar dentro do mês de referência.'); apDes(); return; } apLin(id,'d',v===x.auto?null:v); }
+    else if(p[1]==='v'){ if((v=num())===undefined){ apDes(); return; } apLin(id,'v',v==null||Math.abs(v-x.calc)<.005?null:v); } else apLin(id,'s',t.value===x.s0?null:t.value); }
+  else if(['sol','saldo','part','reserva','mo'].includes(p[0])){ if((v=num())===undefined||((p[0]==='part'||p[0]==='reserva')&&(v<0||v>100))){ apDes(); return; }
+    if(p[0]==='sol'){ if(v==null) delete g.sol[p[1]][p[2]]; else g.sol[p[1]][p[2]]=v; } else if(p[0]==='saldo') g.saldo[p[1]]=v; else if(p[0]==='part') g.part[p[1]]=(v??50)/100; else if(p[0]==='reserva') g.reserva=(v||0)/100;
+    else { g.mo=g.mo.filter(x=>!(x[0]===+p[1]&&x[1]===+p[2])); if(v) g.mo.push([+p[1],+p[2],v]); } }
+  else if(k==='venc'){ if(dt()) g.venc=dt(); } else if(p[0]==='ap') g.ap[+p[1]]=+t.value; else if(p[0]==='jan'){ if(dt()) g.jan[+p[1]]=dt(); }
+  else if(p[0]==='fer'){ const f=[0,1,2,3].map(i=>g.feriados[i]||null); f[+p[1]]=dt()?[dt(),'']:null; g.feriados=f.filter(Boolean); }
+  ap.sujo=true; apDes(); }
+async function apEspera(msg,f){ ap.ocup=msg; if(ap.dados.has(ap.cfg.mes)) desenha(); else $('#view').innerHTML='<div class="card msg">'+msg+'</div>'; try{ await f(); }catch(e){ ap.ocup=''; if(!ap.dados.has(ap.cfg.mes)) garante(telaDef().pecas,true); else if(S.tela==='fin.aporte') desenha(); alert2('Não foi possível concluir: '+(e.message||e)); return; } ap.ocup=''; if(S.tela==='fin.aporte') desenha(); }
+const apPerde=()=>!ap.sujo||confirm('Há alterações não salvas neste aporte. Descartar?');
+async function apTroca(n){ if(!apPerde()){ desenha(); return; } await apEspera('Abrindo…',async()=>{ const {data,error}=await sb.rpc('app_bi_aporte',{p_numero:n}); if(error) throw error; apAbre(data); await apCarrega(); }); }
+async function apBotao(b){ const a=b.dataset.apb;
+  if(a==='aba'){ ap.aba=b.dataset.v; desenha(); } else if(a==='mais'){ ap.max+=400; desenha(); }
+  else if(a==='sem'){ ap.aba='base'; apLimpa('sem'); desenha(); }
+  else if(a==='lote'){ const c=apC(), L=apFil(c), d=ap.dt&&ap.dt>=c.ini&&ap.dt<=c.fim?ap.dt:c.fim; if(L.length>1&&b.dataset.ok!=='1'){ b.dataset.ok='1'; b.textContent='Confirmar: '+nf(L.length)+' linhas'; setTimeout(()=>{ if(b.isConnected){ b.dataset.ok=''; b.textContent='Aplicar'; } },4000); return; }
+    L.forEach(x=>{ if(ap.acao==='x') delete ap.cfg.lin[x.k]; else if(ap.acao==='d') apLin(x.k,'d',d===x.auto?null:d); else apLin(x.k,'s',ap.acao===x.s0?null:ap.acao); }); ap.sujo=true; desenha(); }
+  else if(a==='descarta') await apTroca(ap.n);
+  else if(a==='novo'){ if(!apPerde()) return; const n=Math.max(ap.n,...ap.lista.map(x=>x.n)); await apEspera('Preparando…',async()=>{ if(ap.sujo||ap.n!==n){ const {data,error}=await sb.rpc('app_bi_aporte',{p_numero:n}); if(error) throw error; if(data.ap) apAbre(data); }
+      ap.cfg=apNovoCfg(desl(ap.cfg.mes,1),ap.hoje,ap.cfg,ap.n); ap.n++; ap.versao=0; ap.em=null; ap.por=''; ap.sujo=true; ap.aba='div'; apLimpa(); await apCarrega(); }); }
+  else if(a==='salva') await apEspera('Salvando…',async()=>{ const {data,error}=await sb.rpc('app_bi_aporte_salvar',{p_numero:ap.n,p_cfg:ap.cfg,p_versao:ap.versao}); if(error) throw error; ap.versao=data; ap.sujo=false; ap.em=new Date().toISOString(); ap.por=''; ap.lista=[{n:ap.n,mes:ap.cfg.mes},...ap.lista.filter(x=>x.n!==ap.n)].sort((x,y)=>y.n-x.n); });
+  else if(a==='excel') await apEspera('Gerando o Excel…',async()=>{ const E=await apLib(), buf=await apXlsx(E,ap.n,ap.cfg,ap.dados.get(ap.cfg.mes)).xlsx.writeBuffer(), l=document.createElement('a'); l.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); l.download=`Detalhamento do ${ap.n}º Aporte_Referência ${ap.cfg.mes.slice(5,7)}-${ap.cfg.mes.slice(0,4)}.xlsx`; l.click(); setTimeout(()=>URL.revokeObjectURL(l.href),5000); }); }
+// digitar e já sair no Tab ou clicar em um botão: redesenha só depois, senão o foco ou o clique se perde. Data digitada no teclado só vale ao sair do campo
+let apDedo=false, apFila=false, apTecla=false, apData=null;
+const apDes=()=>{ if(apDedo){ apFila=true; return; } setTimeout(()=>{ if(S.tela==='fin.aporte') desenha(); }); };
+document.addEventListener('pointerdown',()=>{ apDedo=true; apTecla=false; },true);
+['pointerup','pointercancel'].forEach(t=>document.addEventListener(t,()=>setTimeout(()=>{ apDedo=false; if(apFila){ apFila=false; apDes(); } },30),true));
+document.addEventListener('keydown',e=>{ const t=e.target; if(!t.dataset||t.dataset.ap==null) return; apTecla=e.key!=='Enter'; if(e.key==='Enter'&&apData===t){ apData=null; apMuda(t); } });
+document.addEventListener('change',e=>{ const t=e.target; if(t.dataset.ap==null) return; if(t.type==='date'&&apTecla&&document.activeElement===t){ apData=t; return; } apMuda(t); });
+document.addEventListener('focusout',e=>{ if(apData===e.target){ apData=null; apMuda(e.target); } });
+document.addEventListener('focusin',e=>{ if(e.target.classList.contains('apn')) e.target.select(); });
+document.addEventListener('input',e=>{ const k=e.target.dataset.ap; if(k==null||/^(n$|fb\.|acao$|dt$)/.test(k)) return; const b=document.querySelector('[data-apb="salva"]'); if(b&&!ap.ocup) b.disabled=false; });
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-apb]'); if(b&&!b.disabled) apBotao(b); });
+addEventListener('beforeunload',e=>{ if(ap.sujo&&ap.lista.length) e.preventDefault(); });
+const apLib=()=>window.ExcelJS?Promise.resolve(window.ExcelJS):new Promise((ok,no)=>{ const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js'; s.onload=()=>window.ExcelJS?ok(window.ExcelJS):no(new Error('biblioteca do Excel não carregou')); s.onerror=()=>no(new Error('sem conexão com a biblioteca do Excel')); document.head.appendChild(s); });
+// ----- Excel no formato do 7º aporte validado: mesmas abas, posições, cores e fórmulas. Azul em amarelo = editável -----
+function apXlsx(E,n,cfg,d){
+  const c=apCalc(cfg,d), wb=new E.Workbook(), nB='Base '+apM3(c.ini), nO=apTitOrc(c.ini), M=apMA(c.ini), M1=apMA(desl(c.ini,1)), M2=apMA(desl(c.ini,2)), ext=AP_MES[+c.ini.slice(5,7)-1]; wb.creator='AcquaHub'; wb.calcProperties={fullCalcOnLoad:true};
+  const ser=x=>x?Math.round((D(x)-Date.UTC(1899,11,30,12))/864e5):null, f=(formula,result)=>({formula,result}), cl=i=>String.fromCharCode(64+i);
+  const lin={style:'thin',color:{argb:'FFBFBFBF'}}, BD={left:lin,right:lin,top:lin,bottom:lin}, V='#,##0.00;\\(#,##0.00\\);"-"', DT='mm-dd-yy', P='0.00%', fundo=a=>({type:'pattern',pattern:'solid',fgColor:{argb:a}});
+  // o = {b negrito, i itálico, s tamanho, c cor, bg fundo, f formato, h alinhamento, nb sem borda}
+  const put=(w,a,v,o={})=>{ const x=w.getCell(a); if(v!=null) x.value=v; x.font={name:'Arial',size:o.s||10,bold:!!o.b,italic:!!o.i,...(o.c?{color:{argb:o.c}}:{})}; if(o.bg) x.fill=fundo(o.bg); if(o.f) x.numFmt=o.f; if(!o.nb) x.border=BD; if(o.h) x.alignment={horizontal:o.h,...(o.cab?{vertical:'middle',wrapText:true}:{})}; return x; };
+  const T={b:1,s:14,c:'FF1F3864',nb:1}, H={b:1,c:'FFFFFFFF',bg:'FF1F3864',h:'center',cab:1}, ED={c:'FF0000FF',bg:'FFFFFF00'}, NT={s:9,i:1,c:'FF595959',nb:1}, VE='FF008000', CZ='FFF2F2F2', AZ='FFD9E1F2';
+  const aba=(nome,larg,z,o={})=>{ const w=wb.addWorksheet(nome,{views:[{showGridLines:false,zoomScale:z}],...o}); larg.forEach((l,i)=>{ w.getColumn(i+1).width=l; }); w.getRow(1).height=18; return w; };
+  const wD=aba('Divisão BBL x CSS',[2,26,20.4,20.5,20.5,16],70), W={11:aba('Resumo CAI',[2,46,48,15,15,15,15,15,15,15,12.7,12.9],70),12:aba('Resumo CEH',[2,46,48,15,15,15,15,15,15,15,12.7,12.9],70)}, wB=aba(nB,[14.2,7.5,30.4,12.8,22.7,14.1,17.5,10.4,11.7,11,46.4,12.5,15.3,13.7,12,19.4,15.6,18.9,14.5,77.6,55.3,16.4,39.4,28.1,14.1,18.7],70), wP=aba('Premissas',[2,48,16,16,60],100), wO=aba(nO,[14.2,7.5,69.8,56.1,15.1,15.1],100,{state:'hidden'});
+  // Premissas
+  put(wP,'B1','Premissas do aporte – '+ext+'/'+c.ini.slice(0,4),T); put(wP,'B2','Células com fundo amarelo / texto azul são editáveis. Texto preto = fórmula. Verde = vínculo com outra aba.',NT);
+  [['B4','Início do mês de referência',ser(c.ini),DT],['B5','Fim do mês de referência',ser(c.fim),DT],['B6','Data de pagamento assumida p/ parcelas VENCIDAS',ser(cfg.venc),DT],['B7','Reserva sobre despesas dos meses seguintes',cfg.reserva,P]].forEach(([a,t,v,x])=>{ put(wP,a,t,{b:1}); put(wP,a.replace('B','C'),v,{...ED,f:x}); });
+  put(wP,'E6',"Vencidas não pagas entram nesta data. Para tirar uma parcela, marque 'N' na coluna Considerar? da Base.",NT);
+  put(wP,'B9','Feriados (pagamento vai p/ o próximo dia útil)',{b:1}); [0,1,2,3].forEach(i=>{ const h=cfg.feriados[i]; put(wP,'C'+(10+i),h?ser(h[0]):null,{...ED,f:DT}); if(h&&h[1]) put(wP,'E'+(10+i),h[1],NT); });
+  cfg.ap.forEach((j,i)=>{ const r=14+i; put(wP,'B'+r,(i+1)+'º aporte – janela de crédito'+(i?'':' (máx. 3 aportes no mês)'),{b:1}); put(wP,'C'+r,ser(cfg.jan[j-1]),{...ED,f:DT}).dataValidation={type:'list',allowBlank:false,formulae:['$B$19:$B$24']}; put(wP,'D'+r,f(`MATCH(C${r},$B$19:$B$24,0)`,j),{s:8,c:'FF808080'}); });
+  put(wP,'B17','Janelas de pagamento (colunas do Resumo)',{b:1}); ['Janela','De','Até'].forEach((t,i)=>put(wP,cl(i+2)+18,t,H));
+  cfg.jan.forEach((j,i)=>{ const r=19+i; i<5?put(wP,'B'+r,ser(j),{...ED,f:DT}):put(wP,'B'+r,f('C5',ser(j)),{f:DT}); put(wP,'C'+r,f(i?`D${r-1}+1`:'C4',ser(c.de[i])),{f:DT}); put(wP,'D'+r,f('B'+r,ser(j)),{f:DT}); });
+  put(wP,'B27','Participação no aporte',{b:1}); ['Consórcio','BBL','CSS'].forEach((t,i)=>put(wP,cl(i+2)+28,t,H));
+  AP_ES.forEach((e,i)=>{ const r=29+i; put(wP,'B'+r,`${AP_E[e].s} – ${AP_E[e].n} (${AP_E[e].za})`); put(wP,'C'+r,cfg.part[e],{...ED,f:P}); put(wP,'D'+r,f('1-C'+r,1-cfg.part[e]),{f:P}); });
+  const cg=t=>{ const v=(d.cargas||{})[t]; return v?dia(new Date(new Date(v)-108e5).toISOString()):'—'; };
+  put(wP,'B33','Fonte dos dados',{b:1,nb:1}); put(wP,'B34',`Parcelas: Consulta de Parcelas do SIENGE carregada no AcquaHub em ${cg('parcelas')}. Orçado: Orçamento Aprovado, carga de ${cg('orcamento')}.`,NT);
+  if(cfg.moOrig) put(wP,'B35',`Mão de obra: repete o ${cfg.moOrig}, com 40% no dia 10 e 60% no dia 30.`,NT);
+  // Base
+  const u=c.L.length+4, cB=['Consórcio','ZA','Tipo de custo (origem)','Situação','Origem no SIENGE','Documento','Nº documento','Título','Parcela','Cód. credor','Credor','Data emissão','Data vencimento','Data pgto provável','Janela','Valor da parcela (R$)','% apropriação','Valor apropriado (R$)','Cód. item orçamento','Item do orçamento – Nível 3','Item do orçamento – Nível 4','Responsável','Obra (apropriação)','Observação do título','Considerar? (S/N)','Valor no aporte (R$)'], nu=v=>v!=null&&/^\d{1,15}$/.test(v)?+v:v;
+  put(wB,'A1',`Base de custos – ${ext}/${c.ini.slice(0,4)}`,T); wB.getRow(4).height=32; cB.forEach((t,i)=>put(wB,cl(i+1)+4,t,H)); const FR='Premissas!$C$10:$C$13';
+  c.L.forEach((x,i)=>{ const r=i+5, a=cfg.lin[x.k]||{}, WD=`WORKDAY(M${r}-1,1,${FR})`;
+    [AP_E[x.e].s,AP_E[x.e].za,x.tipo,x.st,x.orig,x.doc,x.num,nu(x.tit),x.parc,nu(x.cod),x.cred].forEach((v,j)=>put(wB,cl(j+1)+r,v)); put(wB,'L'+r,ser(x.emi),{f:DT}); put(wB,'M'+r,ser(x.venc),{f:DT});
+    put(wB,'N'+r,a.d?ser(x.pg):f(`IF(M${r}<Premissas!$C$6,Premissas!$C$6,IF(${WD}>Premissas!$C$5,WORKDAY(Premissas!$C$5+1,-1,${FR}),${WD}))`,ser(x.pg)),{f:DT,...(a.d?{c:'FF0000FF'}:{})});
+    put(wB,'O'+r,f(`IFERROR(INDEX(Premissas!$B$19:$B$24,MATCH(N${r},Premissas!$C$19:$C$24,1)),"fora")`,x.w<0?'fora':ser(cfg.jan[x.w])),{f:DT}); put(wB,'P'+r,x.valor,{f:V}); put(wB,'Q'+r,x.pct,{f:P}); put(wB,'R'+r,a.v!=null?a.v:f(`P${r}*Q${r}`,x.ap),{f:V,...(a.v!=null?{c:'FF0000FF'}:{})});
+    [x.n4,x.n3j,x.n4j,x.resp,AP_E[x.e].o,x.obs].forEach((v,j)=>put(wB,cl(j+19)+r,v)); put(wB,'Y'+r,x.s,{...ED,h:'center'}).dataValidation={type:'list',allowBlank:false,formulae:['"S,N"']}; put(wB,'Z'+r,f(`IF(Y${r}="S",R${r},0)`,x.va),{f:V}); });
+  wB.autoFilter=`A4:Z${u}`;
+  // Orçado
+  const uo=d.orc.length+4; put(wO,'A1',`Orçado de ${M1} e ${M2}`,T); ['Consórcio','ZA','Item do orçamento – Nível 3','Item do orçamento – Nível 4',M1+' (R$)',M2+' (R$)'].forEach((t,i)=>put(wO,cl(i+1)+4,t,H));
+  d.orc.forEach((o,i)=>{ [AP_E[o[0]].s,AP_E[o[0]].za,o[2]||SEM_ITEM,o[3]||SEM_ITEM].forEach((v,j)=>put(wO,cl(j+1)+(i+5),v)); [4,5].forEach(j=>put(wO,cl(j+1)+(i+5),+o[j],{f:V,c:'FF0000FF'})); }); wO.autoFilter=`A4:F${uo}`;
+  // Resumos
+  const q=t=>"'"+t+"'!", bc=x=>`${q(nB)}$${x}$5:$${x}$${u}`, oc=x=>`${q(nO)}$${x}$5:$${x}$${uo}`, K=[4,5,6,7,8,9].map(cl);
+  AP_ES.forEach(e=>{ const w=W[e], r=c.R[e], s=AP_E[e].s, z=17+r.contas.length, tx=(a,t,o)=>put(w,a,t,o), per=(k)=>`${bc('N')},">="&${k}$5,${bc('N')},"<="&${k}$6`;
+    tx('B1',`Detalhamento de Custos – ${ext} de ${c.ini.slice(0,4)} · ${AP_E[e].c} (${AP_E[e].za})`,T); tx('B3','Saldo inicial projetado em '+dia(cfg.data>c.ini&&cfg.data<=c.fim?cfg.data:c.ini),{b:1,bg:AZ}); tx('C3',r.saldo,{b:1,bg:AZ,f:V});
+    tx('C5','Pagamentos de',{...NT,nb:0,h:'right'}); tx('C6','até',{...NT,nb:0,h:'right'}); tx('C7','Nº janela',{s:8,c:'FF808080',nb:1,h:'right'});
+    tx('B8','Resumo do aporte',H); tx('C8','Saldo inicial',H); tx('B17','Item do Orçamento – Nível 3',H); tx('C17','Item do Orçamento – Nível 4',H);
+    [['J8','Total '+M],['J17','Total '+M],['K8',M1],['L8',M2]].forEach(([a,t])=>tx(a,t,H)); tx('K17',ser(desl(c.ini,1)),{...H,f:'mmm-yy'}); tx('L17',ser(desl(c.ini,2)),{...H,f:'mmm-yy'});
+    [['Despesas',1],['   • Títulos lançados'],['   • Previsões (PCT/PPC)'],['Aporte necessário (máx. 3 no mês)'],['Solicitação de Aporte',1],['Saldo',1],['Reserva sobre despesas']].forEach(([t,b],i)=>{ tx('B'+(9+i),t,{b}); 'CDEFGHIJKL'.split('').forEach(k=>tx(k+(9+i),null,{...(k==='J'&&i<6?{bg:CZ}:{})})); });
+    K.forEach((k,i)=>{ const pr=k==='D'?'C':cl(i+3), S='SUMPRODUCT(($D$7:$I$7<Premissas!$D$', A=x=>`MAX(0,${S}${x})*$D$9:$I$9)-$C$3)`;
+      tx(k+5,f('Premissas!C'+(19+i),ser(c.de[i])),{c:VE,f:DT}); tx(k+6,f('Premissas!D'+(19+i),ser(cfg.jan[i])),{c:VE,f:DT}); tx(k+7,i+1,{s:8,c:'FF808080',nb:1,h:'center'}); [8,17].forEach(l=>tx(k+l,f('Premissas!B'+(19+i),ser(cfg.jan[i])),{...H,f:DT}));
+      tx(k+9,f(`SUM(${k}18:${k}${z})`,r.desp[i]),{b:1,f:V}); [['Contas a pagar*',r.tit],['Previsão*',r.prev]].forEach(([t,v],j)=>tx(k+(10+j),f(`SUMIFS(${bc('Z')},${bc('A')},"${s}",${per(k)},${bc('C')},"${t}")`,v[i]),{f:V}));
+      tx(k+12,f(`IF(${k}$7=Premissas!$D$14,${A(15)},IF(${k}$7=Premissas!$D$15,${A(16)}-${A(15)},IF(${k}$7=Premissas!$D$16,MAX(0,SUM($D$9:$I$9)-$C$3)-${A(16)},0)))`,r.nec[i]),{f:V});
+      tx(k+13,cfg.sol[e][i]!=null?cfg.sol[e][i]:f(k+12,r.sol[i]),{...ED,f:V}); tx(k+14,f(`${pr}14-${k}9+${k}13`,r.sal[i]),{b:1,f:V}); });
+    [[9,r.T,1],[10,soma(r.tit,v=>v)],[11,soma(r.prev,v=>v)],[12,r.nT],[13,r.sT,1]].forEach(([l,v,b])=>tx('J'+l,f(`SUM(D${l}:I${l})`,v),{b,bg:CZ,f:V})); tx('C14',f('C3',r.saldo),{b:1,f:V}); tx('J14',f('I14',r.sal[5]),{b:1,bg:CZ,f:V});
+    ['K','L'].forEach((k,i)=>{ const a=i?'K':'J'; tx(k+9,f(`SUM(${k}18:${k}${z})`,r.od[i]),{b:1,f:V}); tx(k+12,f(`MAX(0,${k}9+${k}15-${a}14)`,r.on[i]),{f:V}); tx(k+13,f(k+12,r.on[i]),{...ED,f:V}); tx(k+14,f(`${a}14-${k}9+${k}13`,r.os[i]),{b:1,f:V}); tx(k+15,f(`${k}9*Premissas!$C$7`,r.res[i]),{f:V}); });
+    r.contas.forEach((x,j)=>{ const l=18+j; tx('B'+l,x.n3j); tx('C'+l,x.n4j); K.forEach((k,i)=>tx(k+l,f(`SUMIFS(${bc('Z')},${bc('A')},"${s}",${bc('U')},$C${l},${per(k)})`,x.w[i]),{f:V})); tx('J'+l,f(`SUM(D${l}:I${l})`,soma(x.w,v=>v)),{bg:CZ,f:V}); ['K','L'].forEach((k,i)=>tx(k+l,f(`SUMIFS(${oc(i?'F':'E')},${oc('A')},"${s}",${oc('D')},$C${l})`,x.o[i]),{c:VE,f:V})); });
+    tx('B'+(z+1),'Total',{b:1,bg:AZ}); tx('C'+(z+1),null,{b:1,bg:AZ}); [...K.map((k,i)=>[k,r.desp[i]]),['J',r.T],['K',r.od[0]],['L',r.od[1]]].forEach(([k,v])=>tx(k+(z+1),f(`SUM(${k}18:${k}${z})`,v),{b:1,bg:AZ,f:V})); w.autoFilter=`B17:L${z}`; });
+  // Divisão
+  put(wD,'B1','Divisão do aporte entre consorciadas',T); const cz=['C','D','E'];
+  [4,9,14].forEach(l=>{ put(wD,'B'+l,'Referência',H); cz.forEach((k,i)=>put(wD,k+l,f(`"${i+1}º aporte · "&TEXT(Premissas!C${14+i},"dd/mm/aaaa")`,`${i+1}º aporte · ${dia(cfg.jan[cfg.ap[i]-1])}`),H)); put(wD,'F'+l,'Total '+M,H); });
+  const tot=(l,v,o)=>put(wD,'F'+l,f(`SUM(C${l}:E${l})`,soma(v,x=>x)),{f:V,...o}), pc=v=>Math.round(v*100)+'%';
+  c.div.forEach((x,j)=>{ const l=5+j*5, s=AP_E[x.e].s, R=q('Resumo '+s), p=29+j; put(wD,'B'+l,s,{b:1}); cz.forEach((k,i)=>{ put(wD,k+l,f(`SUMPRODUCT((${R}$D$7:$I$7=Premissas!$D$${14+i})*${R}$D$13:$I$13)`,x.v[i]),{b:1,c:VE,f:V}); put(wD,k+(l+1),f(`${k}${l}*Premissas!$C$${p}`,x.b[i]),{f:V}); put(wD,k+(l+2),f(`${k}${l}-${k}${l+1}`,x.v[i]-x.b[i]),{f:V}); });
+    tot(l,x.v,{b:1,c:VE}); put(wD,'B'+(l+1),f(`"BBL ("&TEXT(Premissas!C${p},"0%")&")"`,`BBL (${pc(cfg.part[x.e])})`)); put(wD,'B'+(l+2),f(`"CSS ("&TEXT(Premissas!D${p},"0%")&")"`,`CSS (${pc(1-cfg.part[x.e])})`)); tot(l+1,x.b); tot(l+2,x.v.map((v,i)=>v-x.b[i])); });
+  [['Total (CAI + CEH)',x=>x.v],['BBL Total',x=>x.b],['CSS Total',x=>x.v.map((v,i)=>v-x.b[i])]].forEach(([t,g],j)=>{ const l=15+j, v=[0,1,2].map(i=>soma(c.div,x=>g(x)[i])); put(wD,'B'+l,t,{b:1}); cz.forEach((k,i)=>put(wD,k+l,f(`${k}${5+j}+${k}${10+j}`,v[i]),{b:1,f:V})); tot(l,v,{b:1}); });
+  return wb; }
 // ---------- GESTÃO DA PRODUÇÃO ----------
 // Dados: app_bi_prod(subtela, peças). Modelo e medidas copiados da tela antiga (MODULOS §39), que foi conferida com o Power BI.
 const PRD_ITEM=[['REDE','Redes (m)'],['RAMAL','Ramais'],['DMC_VRP','DMCs/VRPs'],['HIDRO','Hidrômetros'],['CADASTRO','Cadastro comercial'],['PERFORMANCE','Performance (Parcela 2)']];
@@ -1677,9 +1872,9 @@ async function garante(p,cheia){
   try{ await BIS[biDe(k)].carrega(k,p); if(n===vez&&k===S.tela) desenha(); }
   catch(e){ if(n!==vez) return; $('#view').innerHTML='<div class="card msg bad">Não foi possível carregar: '+esc(e.message||e)+' <button class="b" id="denovo">Tentar de novo</button></div>'; $('#denovo').onclick=()=>garante(telaDef().pecas,true); } }
 function desenha(){
-  const B=BIS[biDe(S.tela)], T=telaDef(), y=scrollY, foco=document.activeElement, fk=foco&&foco.dataset?['f','sx','seg','x','no','ord','gp','cat','ctudo'].map(a=>foco.dataset[a]!=null?`[data-${a}="${CSS.escape(foco.dataset[a])}"]`+(a==='seg'?`[data-v="${CSS.escape(foco.dataset.v)}"]`:a==='x'?`[data-id="${CSS.escape(foco.dataset.id)}"]`:a==='ord'?`[data-c="${foco.dataset.c}"]`:a==='gp'?`[data-gi="${foco.dataset.gi}"]`:a==='cat'?`[data-n="${foco.dataset.n}"]`:''):'').find(Boolean):'';
+  const B=BIS[biDe(S.tela)], T=telaDef(), y=scrollY, foco=document.activeElement, fk=foco&&foco.dataset?['f','sx','seg','x','no','ord','gp','cat','ctudo','ap','apb'].map(a=>foco.dataset[a]!=null?`[data-${a}="${CSS.escape(foco.dataset[a])}"]`+(a==='seg'?`[data-v="${CSS.escape(foco.dataset.v)}"]`:a==='x'?`[data-id="${CSS.escape(foco.dataset.id)}"]`:a==='ord'?`[data-c="${foco.dataset.c}"]`:a==='gp'?`[data-gi="${foco.dataset.gi}"]`:a==='cat'?`[data-n="${foco.dataset.n}"]`:a==='apb'&&foco.dataset.v?`[data-v="${foco.dataset.v}"]`:''):'').find(Boolean):'';
   const rol=[...document.querySelectorAll('.scroll')].map(e=>[e.scrollTop,e.scrollLeft]);
-  $('#atual').textContent=B.atual(); $('#fil').innerHTML=B.filtros()+(temFiltro()?'<button class="b" id="limpa">Limpar filtros</button>':'');
+  $('#atual').textContent=B.atual(); $('#fil').innerHTML=B.filtros()+(!T.semFiltro&&temFiltro()?'<button class="b" id="limpa">Limpar filtros</button>':'');
   const ch=[...(S.jan?[['jan',(T.soGraf?'Gráfico: ':'Período: ')+S.jan.l]]:[]),...(T.aux?[]:Object.entries(S.x).map(([k,v])=>[k,((B.rot||{})[k]||ROT[k]||k)+': '+(B.rotulo?B.rotulo(k,v):v)])),...(S.no?[['no','Conta: '+S.no.join(' › ')]]:[])];
   HIST=null; for(const k in XL) delete XL[k];
   $('#view').innerHTML=`<div class="chips">${ch.map(([k,l])=>`<button data-fecha="${k}" aria-label="Remover filtro ${esc(l)}">${esc(l)} ✕</button>`).join('')}</div>`+T.html();
