@@ -77,6 +77,7 @@ begin
     -- folha lançada (paga ou não), para avisar que a projeção de mão de obra pode repetir
     'fol', coalesce((select jsonb_agg(distinct jsonb_build_array(p.cod_empresa, p.data_status)) from "20 - financeiro".parcelas() p
         where p.documento = 'FOL' and p.cod_empresa in (11, 12) and p.data_status between v_ini - interval '1 month' and v_fim), '[]'::jsonb),
+    'plano', coalesce((select jsonb_agg(jsonb_build_array(n4, n3j, n4j, resp) order by n4) from pl), '[]'::jsonb),   -- para apropriar na tela título sem conta
     'contas_mo', coalesce((select jsonb_agg(jsonb_build_array(n4, n3j, n4j) order by n4) from pl where mo), '[]'::jsonb)) into r;
   return r;
 end $$;
