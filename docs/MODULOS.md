@@ -32,7 +32,7 @@
 8. **Geometria PostGIS = SRID 31983** (UTM, metros). Para o mapa/lat-lon, `ST_Transform(...,4326)`.
    Distância em metros direto com `ST_Distance` (não converta para `geography`).
 9. **Aprovação/notificação: um único mecanismo para o app inteiro.** `perfil.aprovador_uuid` /
-   `aprovador2_uuid` (configurados no ⚙️ Usuários — home ou Suprimentos, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
+   `aprovador2_uuid` (configurados em Administração › Colaboradores, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
    (fallback: todo `aprovador`/`admin` ativo) — que define **quem é avisado E quem pode aprovar** (fila/aprovar/rejeitar
    checam `"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`, §5.0) + `"9 - suprimentos".sup_notificar(...)` **disparado por
    trigger** `AFTER INSERT/UPDATE` na tabela de negócio — nunca inline na RPC. Regra de ouro:
@@ -77,12 +77,12 @@
 ### Navegação — `// navegação` (~L751)
 
 **Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
-Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa - Traçado › Ramal de intervenções › Gestão de
+Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa › Ramal de intervenções › Gestão de
 Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
-(› Meus colaboradores) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
 **Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
-todo o app (card, título, voltar, engrenagem); a Pesquisa (`pesquisa`) como **Pesquisa - Traçado** e a Pesquisa com rastreador
-(`pesquisa_rt`) como **Pesquisa - Rastreador**. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
+todo o app (card, título, voltar, engrenagem); desde a **v665** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
+rastreador, §4.3.10): o traçado manual saiu do app e a tela `pesquisa_rt` passou a usar o id `pesquisa`. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
 como nome técnico dos módulos.
 **Administração** (Administração só admin; **Vitrine** com gate `dev_acesso` — o bloco aparece para admin ou `dev_acesso`) ·
 Fiscalização. O **QSMS campo** saiu da home: fica no hub QSMS, categoria **Formulários** (`#qsCampo`); o card QSMS aparece para
@@ -928,6 +928,12 @@ sem intervenção manual.
 
 #### 4.3.5 Tela Pesquisa (geofonista) e Produtividade (análise)
 
+> **v665 (2026-12-28): o traçado manual (`pq*`: iniciar/finalizar/confirmar trecho reto) foi removido do app.** A tela `pesquisa`
+> é agora a do rastreador (`prt*`, §4.3.10), com a mesma camada roxa e a mesma trava "sem programação ativa", e é por ela que se
+> abre a Minha produtividade (`#prtProd`). O que este item e a Fase 5 (§4.3.7) dizem sobre `pqInit`/`pqCarregarProg`/`pqIniciar` é
+> histórico. Os trechos já gravados não mudaram, e `app_pesquisa_trecho_registrar` **continua no banco**: é por ela que sobem os
+> trechos ainda parados na fila offline dos aparelhos. Restaram no front só os helpers `pqNavegar`/`pqHav`/`pqFmtDur`.
+
 - **Pesquisa** (`pqInit`/`pqCarregarProg`) — camada roxa da programação do próprio usuário
   (`app_pp_minhas`, enquadra o mapa nela na 1ª carga); popup "🧭 Navegar até aqui" (Google Maps); botão
   📍 recentraliza na posição GPS. **Sumiço instantâneo do executado (Fase 2, 2026-09-14):** ao confirmar
@@ -1189,20 +1195,22 @@ Acompanhamento.
   (`pp_trecho_consorcio` é interna, sem execute p/ authenticated). SQL em
   `docs/migracao_pesquisa_relatorio_diario.sql`.
 
-#### 4.3.10 Pesquisa com rastreador — tela `pesquisa_rt` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; 🚧 Em desenvolvimento) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql`
+#### 4.3.10 Pesquisa (pelo rastreador) — tela `pesquisa` (2026-12-07, sw v561; pulso de 2 s + filtro em 2026-12-15, sw v631; única pesquisa e aberta a todos em 2026-12-28, sw v665) — `docs/migracao_pesquisa_trajeto_rastreador.sql` + `docs/migracao_pesquisa_rota_2s_filtro.sql` + `docs/migracao_pesquisa_rastreador_liberada.sql`
 
-Módulo **separado** da Pesquisa de trechos retos (que segue igual): card 🎧 **Pesquisa com rastreador** na Home ›
-🚧 Em desenvolvimento, gate `dev_acesso` no card (`homeGate`), na tela (`prtInit`) e nas RPCs `app_pesquisa_rota_iniciar`/
-`_atual` (admin ou `perfil.dev_acesso` — **tirar a trava ao liberar**). Destino: substituir o traçado manual. Quem tem
+Card 🎧 **Pesquisa** na Home › Execução, sem gate (terceiro inclusive). Até a v662 era a "Pesquisa - Rastreador", em 🚧 Em
+desenvolvimento e com `dev_acesso`; na v665 substituiu o traçado manual. A trava das RPCs `app_pesquisa_rota_iniciar`/`_atual` saiu
+com `docs/migracao_pesquisa_rastreador_liberada.sql` (aplicada em produção em 27/12/2026). **Cuidado:** sem o app AcquaHub Suporte
+vinculado, ou sem internet no Iniciar/Finalizar, não há como registrar pesquisa (o traçado manual, que funcionava offline em
+qualquer celular, não existe mais); a ocorrência continua funcionando offline. Quem tem
 **celular rastreado com o app AcquaHub Suporte** vinculado (`"22 - rastreio".aparelho.perfil_id = auth.uid()` e
 `app_versao` preenchido) toca em **▶ Iniciar trajeto**, pesquisa e toca em **⏹ Finalizar trajeto**.
 
-- **Tela `pesquisa_rt`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
+- **Tela `pesquisa`** (funções `prt*`): faixa do rastreador (aparelho, versão do app, visto há; avisa app < 1.3 = pulso
   no tempo do aparelho, e rastreador calado > 15 min; sem rastreador vinculado = aviso e Iniciar bloqueado), programação
   roxa (`app_pp_minhas`, mesma trava "sem programação ativa" da Fase 5), mapa com o trajeto aberto em laranja (pontos,
   atualizado a cada 10 s com a tela aberta, `prtTick`; enquadra na 1ª vez) e os trechos gerados hoje em verde.
-  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocVolta`/`ocPesquisaId` — volta para quem
-  abriu e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
+  **Ocorrência liberada durante o trajeto**: reaproveita a tela `ocorrencia` (`ocPesquisaId` — volta para a
+  Pesquisa e grava `pesquisa_id` = id do trajeto). Iniciar e finalizar precisam de internet (o rastreador continua marcando
   sem ela). O trajeto mora no servidor: sair da tela ou fechar o app não para nada.
 - **Tabelas** (schema `8`, app-only, RLS sem policy, revogadas dos `gis_*` — é o rastro da pessoa):
   `pesquisa_rota` (1 por trajeto; `status` em_andamento/finalizada, `inicio_ts`/`fim_ts`, `encerrada` usuario/automatico
@@ -1320,7 +1328,7 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
 
 ### 5.0 Aprovação = Aprovador 1/2 do solicitante (2026-10)
 - **Insumos, Ferramentas, EPI e Troca de EPI** seguem a engrenagem **Aprovador 1/2** do perfil
-  (`perfil.aprovador_uuid`/`aprovador2_uuid`, ⚙️ Usuários §5.6): a **fila** só mostra — e
+  (`perfil.aprovador_uuid`/`aprovador2_uuid`, Administração › Colaboradores, §5.6): a **fila** só mostra — e
   **aprovar/rejeitar** só aceitam — pedidos de quem tem o usuário logado como Aprovador 1 ou 2.
   Regra única no banco: **`"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`**
   (= `aprovador = any(sup_aprovadores_de(solicitante))`, então herda o **fallback**: solicitante sem
@@ -1545,25 +1553,14 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   `app_sup_controle_posse(p_uuid)`. Migração `docs/migracao_sup_controle_posse.sql` (também atualiza
   `app_sup_area_listar/_set`, `app_me` e `sup_e_almox`).
 
-### 5.6 Configurações (admin) — `// tela: Configurações` (~L3824)
-- **Duas entradas, uma tela** (`supAbrirConfig(from)`, `from` = `'home'` | `'epi'`; roda dentro do
-  `<main id="suprimentos">` reusando `#supView`):
-  - ⚙️ **na home** (`#homeCfg`, ao lado do `<h1>`, `hidden` até `homeGate()` liberar p/ `ME.is_admin`) →
-    seção **👤 Usuários**. Clique seta `supCfgPending=true; supCfgFrom='home'` e `irPara('suprimentos')`;
-    `supInit()` vê o flag e abre a config em vez da home de Suprimentos. Voltar → `home`.
-  - ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) →
-    seção **🦺 Cargos e cesta de EPI**. Voltar → `supArea('epi')`.
-- **Usuários:** acesso (`sup_admin_set_funcao`), cargo (`sup_admin_set_cargo`), **2 aprovadores
-  diretos** (`sup_admin_set_aprovadores(uuid,uuid,uuid)`), **consórcio** (`sup_admin_set_consorcio`).
-  Filtros no topo (`#cfgUFiltros`, estado `cfgUF={fu,cu,co,ap}`, `supCfgFiltrosRender`): **acesso**,
-  **cargo**, **consórcio** e **1º aprovador** — filtragem client-side em `supCfgUsers` (os handlers de
-  edição continuam achando o usuário por id em `cfgUsers`, então salvar sob filtro funciona). Cada um
-  dos 4 tem uma opção **"— Não preenchido —"** (sentinela `'__VAZIO__'`, `cfgMatch(val,filtro)` trata
-  `null`/`''`) pra achar quem está com o campo em branco (ex.: sem cargo, sem consórcio). O select de
-  **1º Aprovador** só lista quem **hoje** está de fato como `aprovador_uuid` de alguém (calculado a
-  cada render de `cfgUsers`) — não a lista inteira de usuários.
-- **Cargos e cesta de EPI:** cestas por cargo (`sup_cesta_*`, `sup_cargos_*`).
-- Equipes (`sup_admin_equipe_*`, `sup_admin_membro_*`) seguem como **código morto** (ver §4 abaixo).
+### 5.6 Cargos e cesta de EPI (admin) — `// --- tela: Cargos e cesta de EPI`
+- ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) → `supAbrirConfig()`
+  desenha `supCestaEm(#supView)`: cestas por cargo (`sup_cesta_*`, `sup_cargos_*`). Voltar → `supArea('epi')`. A mesma
+  `supCestaEm` serve o QSMS › EPI › Cesta de EPI.
+- **Removidos em 2026-12-27 (sw v667):** a ⚙️ da home (`#homeCfg`, era só um atalho para Administração › Colaboradores), a tela
+  "Usuários" que ela abria antes e o código morto de equipes/membros. Acesso, cargo, aprovadores 1 e 2 e consórcio são
+  editados só em **Administração › Colaboradores** (§29). As RPCs `sup_admin_usuarios`,
+  `sup_admin_set_*`, `sup_admin_equipe_*` e `sup_admin_membro_*` seguem no banco, sem uso no app.
 - Notificações de aprovação vão só aos aprovadores diretos (`sup_aprovadores_de`) — e, desde 2026-10,
   **só eles aprovam** (fila + aprovar/rejeitar, §5.0).
 
@@ -1611,7 +1608,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   - **🖊️ Gestor** (`ME.pode_aprovar||is_admin`): **Aprovar manutenções** (tela própria). *(O **Relatório**
     saiu daqui em 2026-09-15 → foi pra Equipe administrativa, pra ser controlado pela engrenagem.)*
   - **🏢 Equipe administrativa** (`is_admin || frota_admin` — **só admin + engrenagem**, 2026-09-16):
-    Veículos · Condutores · Lavagens a agendar · Manutenções a agendar · **Relatório** (histórico/custos de
+    Veículos · Condutores · Lavagens · Manutenções a agendar · **Relatório** (histórico/custos de
     acompanhamento, §6.2 — movido de Gestor em 2026-09-15 pra que quem for liberado na engrenagem veja).
     **O cargo `funcao='frotas'` NÃO é usado (não existe ninguém com ele) e foi tirado dos gates** `adm`
     (`frotaBlocks`) e `full` (`frotasRenderHome`), a pedido do usuário — o acesso à categoria inteira,
@@ -1790,7 +1787,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
     (`app_frota_lavagem_solicitar(p_veiculo_id)`, sem formulário) — **escondido se já existir uma
     solicitação em aberto** (`solicitada` ou `agendada`), pra evitar solicitação duplicada por
     engano. Frotas agenda (data/horário/local, ver §6.2) e notifica; o item `agendada` na lista
-    ganha um botão **"Registrar execução"** (`condRenderLavagemRealizar` →
+    ganha um botão **"Já levei — confirmar lavagem"** (`condRenderLavagemRealizar` →
     `app_frota_lavagem_realizar(p_id,p_valor,p_foto)`, valor/foto opcionais) que fecha o ciclo e
     volta pra `condSub='lavagem'` (antes voltava pra "Minha CNH", que também mostrava essa lista
     embutida — **removida de lá na 5ª rodada**, CNH agora só mostra dados de CNH). Tabela
@@ -1942,10 +1939,14 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   timeline com status (`ok`/`com_pendencia`), km e avarias, ao lado de vínculos/empréstimos/
   manutenções do mesmo período — dá pra reconstruir "quem estava com o carro, em que km, com que
   problema reportado" num intervalo de datas.
-- **Lavagens a agendar** (`frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
+- **Lavagens** (ex-"Lavagens a agendar", `frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
   `status='solicitada'`) → **Agendar** (`frotasRenderLavagemAgendar` → `app_frota_lavagem_agendar(
   p_id,p_data,p_horario,p_local)`, data e local obrigatórios) — dispara notificação pro colaborador
   (`link='frota_minhas_lavagens'`) com data/horário/local pra ele ir até o ponto de lavagem.
+  Desde 2026-12-27 (sw v680) a mesma tela mostra as **agendadas** (com **Reagendar** → `app_frota_lavagem_reagendar(p_id,p_data,
+  p_horario,p_local)` e **Cancelar** → `app_frota_lavagem_cancelar(p_id)`, que também serve para pedido ainda sem data) e o
+  **histórico** das concluídas e canceladas (`app_frota_lavagem_historico()`, 300 últimas, agendadas sempre primeiro). As três RPCs
+  são só da equipe de frotas (`funcao` frotas/admin ou `frota_admin`).
 - **Aprovar manutenções** (`frotasRenderManutencaoAprovar`, `frotasSub='manutencao_aprovar'`, tela
   própria do **Gestor** — **corrigido 2026-09, 3ª rodada**: o botão do hub e o link de notificação
   `frota_manutencao_aprovar` caíam os dois, por bug, na tela de Veículos, sem fila de aprovação
@@ -2059,7 +2060,12 @@ Frotas **não tem** tabela de aprovadores/setor própria — usa exatamente o me
   **`reprovado`** (com motivo), **`agendado`** (novo — com a data) e **`concluido`** (novo).
 - `"10 - Frotas".trg_frota_lavagem()` (`frota_lavagem`, INSERT/UPDATE): INSERT →
   grupo `frotas`/admin ("lavagem solicitada", `link='frota_lavagem_agendar'`); UPDATE→`agendada` →
-  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`).
+  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`); UPDATE→`realizada` → equipe de
+  frotas; UPDATE→`cancelada` ou mudança de data/horário/local de uma agendada → pessoal ao colaborador.
+- `"10 - Frotas".lavagem_lembretes_run()` (job `frota-lavagem-lembretes`, dias úteis 08h): lembra quem tem lavagem agendada, da
+  véspera até confirmar (na sexta, também as de sábado a segunda), e a equipe de frotas enquanto houver pedido sem data.
+  ⚠️ **Só lembra quem ainda está vinculado ao veículo**: sem vínculo a pessoa não consegue abrir a tela de Lavagem para confirmar,
+  e o lembrete nunca pararia; essas a equipe de frotas cancela.
 - **Removidos:** `trg_frota_ocorrencia` (tabela apagada), `trg_frota_treinamento_condutor` (tabela
   apagada, §6.3) e, **nesta rodada (2026-09, 3ª)**, `trg_frota_emprestimo` (junto com a função que ele
   chamava) — a tabela `frota_emprestimo` continua existindo (1 linha histórica), só não recebe mais
@@ -3072,6 +3078,10 @@ Acompanhamento diário de obra das intervenções (macromedidores, VRPs, redes V
     (clicar filtra a tabela; clicar de novo volta a Todas) e uma tabela só (intervenção, situação, pendência, liberada em, medição,
     metragem), ordenada pela coluna Intervenção (nome natural — AL 13 antes de AL 15, F02 antes de F10 —, depois ID; sw v608). O cabeçalho de cada coluna de metragem (Projeto, Puxamento, As built, Final) mostra o total da lista filtrada. Clicar no título de qualquer coluna ordena (1º clique = maior→menor/mais recente; 2º inverte; vazio sempre no fim; `pjRsMedOrd`, sw v612); o Excel segue a mesma ordem. A tela `projeto_resumo` é larga no computador (até 1800 px, como Mobilização social/Cronograma; sw v610). "Por medição" só aparece quando já há medição. O período vale para a data da
     liberação; as não liberadas aparecem sempre. CSV com a coluna Situação, do filtro atual (`medicao_projetos.csv`).
+  - **Filtros encavalados (2026-12-28, sw v664):** a grade `.pjf6` (Intervenções e Engenharia · Configuração) tem 5 colunas no
+    computador (2 linhas) e 2 no celular; Mapa/Lista ocupa 2 colunas. O encavalamento vinha do `pavCss()`: ele injetava `.msdd-btn` com
+    `min-width:180px` para o app inteiro depois de abrir uma tela de pavimento ou o Relatório diário. As regras `.msdd` dele agora
+    valem só em `#pavprog`. **Cuidado:** CSS injetado por tela deve ser sempre escopado pelo id da tela.
   - **Filtros de múltipla escolha acima do mapa (2026-12-11, sw v605):** `.msdd-panel` das telas do Projetos com `z-index:1100`
     (as camadas do Leaflet vão de 400 a 1000; com 60 as listas de Medição e Pendências abriam atrás do mapa). Só CSS.
   - **Liberação de trânsito cortada por rua no PDF consolidado (2026-12-11, sw v618):** o PDF da TransCon traz 1 página por rua ×
@@ -5404,7 +5414,7 @@ visível só para quem tem o **módulo** liberado. **Acesso por tela** (`docs/mi
 - **📇 Meus colaboradores** solto em Suporte (`#homeMeusColab`) só aparece para o aprovador que **não** tem essa tela no RH.
 
 O hub (`rhInit`) mostra só os cards liberados: **📇 Meus colaboradores** (tela `meus_colab`, §12, com "‹ RH"; precisa ser aprovador),
-**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3).
+**📥 Carga RH** (`rh_carga`), **✅ Validação gestor** (`rh_val`, §22.2) e **📊 Análise do ponto** (`rh_analise`, §22.3) e, desde a v665, **🏢 Estrutura Organizacional** (`estrutura`, §25; `#rhBtnEstr`, gate `orgPode()`, fora da ⚙️ do RH).
 
 ### 22.1 Carga RH — tela `rh_carga` · `// ---------- CARGA RH`
 Base **única** de horas a partir do **"Relatório de Ponto do Funcionário" do DIMEP Kairos (PDF)**, um por consórcio.
@@ -6038,12 +6048,13 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Item ligado à pessoa sem sub-CC próprio passa a cair em Equipamentos/Material do centro de custo dela (`apropItemPessoa`), também no Excel; antes herdava
   o "Mão de Obra" da pessoa. Só muda a classificação: os totais são os mesmos.
 
-## 25. Estrutura Organizacional — tela `estrutura` (🚧 em desenvolvimento) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
+## 25. Estrutura Organizacional — tela `estrutura` (dentro do RH) · `docs/migracao_estrutura_organizacional.sql` (2026-11-26)
 
+- 2026-12-28 (sw v665): o card saiu de 🚧 Em desenvolvimento e foi para o hub **RH** (`#rhBtnEstr`; voltar = "‹ RH"). **Quem vê os dados não mudou** (admin e `dev_acesso`, no front e no banco), mas agora também é preciso ter o módulo RH para chegar ao card.
 - 2026-12-08 (sw v571): títulos dos grupos (consórcio · área) viraram caixinha com o texto (`.orgrot`), espaço acima das colunas `ORG_ROT` 34→52.
 **Visual (30/11/2026):** mesmo organograma do Orçamento (cartões ligados, distribuição `tidy`, arrastar, zoom e Ajustar), **só consulta**. O cartão mostra apenas nome, cargo e área, sem salário, vínculo, vigência ou consórcio. Tocar num cartão recolhe ou abre a equipe; a busca centraliza o resultado. Para não ficar largo demais, 3 ou mais pessoas do mesmo chefe sem equipe abaixo ficam empilhadas em colunas (até 8 por coluna). Substitui a lista recolhível descrita abaixo.
 
-- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (card no bloco 🚧 Em desenvolvimento e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
+- **Objetivo:** todo colaborador consultar a estrutura e saber onde está. **Por enquanto** só admin e `dev_acesso` (`orgPode()` no card do RH e `estrutura_pode` no banco). Para liberar a todos: trocar a condição de `estrutura_pode` por `p.ativo` e o gate `orgPode()` no front.
 - **Fonte:** `public.perfil`; superior = **Aprovador 1**. Entram os ativos; terceiro e a conta de teste ficam fora. `app_estrutura()` devolve só nome, cargo, área, consórcio e superior.
 - **Ciclo de aprovadores** (em 26/11/2026: Heron e Sander são aprovador 1 um do outro): o front escolhe o topo (cargo com "Diretor"; senão a maior equipe direta).
 - **Tela:** "Onde estou" (caminho do topo até a pessoa, a quem responde, quantos respondem a ela), árvore recolhível e busca que abre o caminho até o nome.
@@ -6097,7 +6108,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
-- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros (situação, consórcio, modalidade, tipo de acesso, cargo e 1º aprovador — os cinco últimos com "Sem …" para achar o campo em branco; as listas só trazem o que alguém usa hoje, sw v667), formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
 - Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
@@ -6213,6 +6224,19 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 - **Mapa da tela de ramais (v576):** além da rede nova (azul) e dos trechos antigos substituídos (vermelho tracejado), mostra em lilás fosco as **demais redes existentes do cadastro técnico até 80 m** (`app_proj_ramal_ligacoes.existente`, com trecho, Ø, material e distância à rede nova no tooltip), para julgar a relação — ex.: rede da outra calçada logo fora dos 5 m.
 
+### Fase 8 — lista automática na carga diária e ficha em 3 fases (`docs/migracao_proj_ramais_8.sql`, app v660)
+
+- **Carga diária:** `app_ligacoes_pos_sync` (fim do `9_sync_ligacoes.py`) passa a chamar `proj_ramais_sync_todas()`: recalcula a relação de todas as redes e sincroniza as que têm a troca ligada. Devolve `ramais: {entraram, sairam, redes_alteradas}`. **Trava:** se sairiam mais de 20 ramais e mais de 10% do total (arquivo com `NU_TRECHO_` vazio, por exemplo), nada muda e volta `ramais.erro`; a parte dos HD segue normal.
+- Ramal **desativado** não é mais apagado pela sincronização enquanto a troca estiver ligada (a decisão e o motivo ficam).
+- **Duas visões (pedido de 22/12/2026), mesma base (`app_proj_ramais_exec`):**
+  - **Campo** (`ramal_exec`, `rx*`): alternador **Lista | Mapa**, sem cartões; lista de 60 em 60, do mais perto para o mais longe. Tocar no imóvel abre só aquele ramal (`rm.exec`), com o trabalho do encanador: 1 Cadastro do imóvel → 2 Execução (5 etapas com foto; libera com o cadastro completo) → 3 As built (abre junto com a execução desde a v666). **Sem OS SIGOS e sem histórico.** Situações em `RX_SIT`; concluído = 5 etapas + as built com as 4 medidas.
+  - **Gestão** (`projeto_ramais`, `rmt*`): alternador **Ramais | Redes**. Ramais = tabela com 1 linha por ramal ativo: etapa atual (`rmtEt`), OS da substituição e da recomposição **editáveis na linha** (Obras; `app_proj_ramal_dados`, avisa OS repetida), selo do SIGOS, data e foto de cada etapa, as built e Exportar Excel. Filtros: consórcio, DMC, rede, etapa e situação das OS (`RMT_OS`), com contagem que respeita os outros filtros. O endereço abre a ficha (dados do campo só leitura + OS + desativar + histórico). Redes = a lista por rede de antes; os desativados só aparecem dentro da rede.
+- A etapa "Pavimento" passou a se chamar **Recomposição**.
+- **Ficha do campo no padrão da OS de VRP (v666, 28/12/2026, só front):** `ramal_exec` e a ficha (`rxFicha`) reaproveitam os componentes `.vm*` da execução de VRP (§15) no tema normal do app: cabeçalho `.vmhd` (situação, endereço, cliente, matrícula, bairro, rede, Navegar), barra `.vmstep` tocável, fotos em quadros `.vmphoto`, `.vmopt` e `.vmnav` (‹ Etapa anterior / Próximo ›). **Uma etapa por tela** (`rm.passo`: 1 Cadastro, 2 Execução, 3 As built); ao abrir, vai para a que falta. Só `.rxw`/`.rx*` ajusta letra e área de toque (mín. 44 px). Cada foto e campo **salva na hora**; a navegação só troca de tela. O **as built (A1/A2/A3/P1) abre junto com a Execução** (`rmLib`: cadastro completo ou etapa já registrada), sem esperar o reaterro; sem o cadastro, Próximo avisa o que falta. A trava é só da tela: no banco, `app_proj_ramal_dados` só confere permissão e ramal ativo. **As 4 medidas são obrigatórias** para o ramal sair de "Falta o as built" (`rmAsb`; antes bastava uma), no campo e na gestão (coluna "n de 4"). Na Execução só a próxima etapa é botão, e a pergunta do ensaio fica entre o reaterro e a recomposição. Sem nº do HD informado, a ficha mostra o do cadastro da COPASA e pergunta "O nº no medidor é este?" (Sim grava, "Não, digitar" abre o campo). Saíram da ficha do campo: aviso sob o nome do cliente, coordenadas/Copiar (seguem na ficha da gestão), a lista "Falta …" e "Salva sozinho…". Cuidado: foto e etapa exigem internet (não passam pela fila offline).
+- **Ficha do campo em passos (v662, `rxFicha`; aparência e as built mudaram na v666, acima):** um passo de cada vez, de cima para baixo: 1 Cadastro do imóvel → 2 Execução → 3 As built. Na execução, só a próxima etapa tem botão. **Ordem obrigatória** (app e banco, `migracao_proj_ramais_9.sql`): escavação → assentamento → ligação → reaterro → ensaio de compactação → recomposição. A recomposição só libera com o ensaio dispensado (resposta "não") ou aprovado pela Qualidade; desfazer é da última para a primeira. Vale só para os ramais: a árvore das redes segue sem trava de ensaio. A ficha da gestão (`pjRmFicha`) ficou só com leitura + OS.
+
+- **Cuidado (22/12/2026, `docs/migracao_proj_pipeline_resumo_rapido.sql`):** `app_proj_pipeline_resumo` levava ~7 s porque o `proj_calc` era recalculado a cada uso da coluna; com `as materialized` leva ~0,9 s. Função STABLE cara usada em várias colunas = sempre CTE `as materialized`. Se ela estoura os 8 s, `iv.pipe` fica nulo e o app mostra "Execução fechada".
+
 ### Cabeçalho da intervenção (app v520, só front)
 
 - `projeto_det` abre com um cartão único (`pjHdHtml`): tipo/status, nome, folha e ID, ruas; **mapa** (`pjHdMapa`) com traçado I/F ou ponto, contorno do DMC e "Você"; **🧭 Navegar** (redes: leva ao início; "Ir até o fim (F)" é o segundo botão); % com "Falta: …" (3 primeiras); OS SIGOS com selo, extensão, diâmetro, material, DMC, consórcio, responsável, primeiro/último avanço e pendências por ator. Campo vazio não aparece (OS e diâmetro avisam "Não informado").
@@ -6269,7 +6293,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
   - **Tempo entre pulsos por aparelho (v555, `docs/migracao_rastreio_aparelhos_historico.sql`):** `"22 - rastreio".aparelho.intervalo_s` (15–3600; aparelho novo nasce com 60 s só para começar a enviar; os que existiam herdaram o valor único da v554). Definido na tabela do `piloto_ger` (`app_rastreio_intervalo_salvar(p_aparelho, p_intervalo_s)`, gate `rastreio_pode()`, grava evento `intervalo_alterado` {de, para} com o autor). O `rastreio-ingest` devolve `{ok, gravadas, intervalo_s}` do próprio aparelho (via `rastreio_app_sync`) quando vem o header `x-rastreio-app`; o app aplica no envio seguinte. A configuração única da v554 (`"22 - rastreio".config`, `rastreio_config()`, `app_rastreio_config()`, `app_rastreio_config_salvar(int)`) ficou no banco só para o app em cache v554 e sai com `docs/migracao_rastreio_config_drop.sql` **depois** que a v555 estiver no ar.
   - **Retrato do celular e eventos (app 1.2, versionCode 3, v555):** a cada pulso o app tira um retrato (`Estado.java`) do que o usuário pode mexer e atrapalha o rastreio — `localizacao`, `gps`/`loc_rede`, `modo_aviao`, `dados_moveis` (`TelephonyManager.isDataEnabled`, senão `Settings.Global mobile_data`; ausente se o Android não deixar ler), `wifi`, `rede` (wifi/movel/nenhuma) + `internet` (rede validada), `posicao_ok` (GPS com posição nova), `economia_energia`, `sem_otimizacao_bateria`, `restrito_segundo_plano`, `perm_localizacao`/`perm_segundo_plano`, `bateria`/`carregando`, `chip`, `operadora`, `fila`, `modelo`, `android`, `app_versao`, `ligado_ha_min` — e compara com o anterior: cada mudança vira **evento** (`localizacao_desligada/ligada`, `modo_aviao_ligado/desligado`, `dados_moveis_desligados/ligados`, `wifi_*`, `sem_internet`/`internet_voltou`, `gps_sem_sinal`/`gps_sinal_voltou`, `economia_energia_*`, `permissao_localizacao_*`, `permissao_segundo_plano_*`, `otimizacao_bateria_*`, `app_restringido`/`app_liberado`, `carregador_*`, `chip_*`, `bateria_baixa` ao cruzar 15%). Receptores (modo avião, localização, economia de energia, carregador, Wi-Fi, rede, `ContentObserver` de dados móveis) conferem o retrato 3 s depois da mudança e já tentam enviar. Ciclo de vida: `celular_ligado` (boot, com `parado_min` e `desligado_normalmente`), `desligando` (`ACTION_SHUTDOWN`, gravado na hora), `app_iniciado` (instalação), `app_atualizado`, `app_reaberto` (o Android reabriu o serviço), `app_ficou_parado` (fora do boot, mais de 3 pulsos/5 min sem pulso), `servico_parado`. Eventos vão numa 2ª tabela da fila offline (`ev`, fila.db v2) e sobem junto com as posições (`{device_id, location[], eventos[], estado}`); sem posição, o retrato sobe mesmo assim.
   - **No banco:** `aparelho.estado` (último retrato), `estado_em`, `modelo`, `app_versao` (do retrato ou do header — o app 1.1 também aparece com a versão) e a tabela **`"22 - rastreio".evento`** (`aparelho` sem FK — fica depois de apagar o aparelho —, `ts`, `origem` celular/acquahub, `tipo`, `detalhe` jsonb, `perfil_id` = pessoa vinculada no momento, `autor`; único `(aparelho, ts, tipo)`; **não entra na retenção de 48 h**). `rastreio_app_sync(p_aparelho, p_estado, p_eventos, p_versao)` (só service_role, chamada pelo `rastreio-ingest`; evento com data ilegível ganha a hora do servidor) grava retrato e eventos e devolve o `intervalo_s`. `app_rastreio_vincular`/`_desvincular` gravam `vinculado`/`desvinculado`/`aparelho_apagado`; `app_rastreio_mapa` devolve `intervalo_s`, `estado`, `estado_em`, `modelo`, `app_versao`; `app_rastreio_historico(p_aparelho, p_de, p_ate)` monta o histórico (sem aparelho = lista de aparelhos).
-  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa com rastreador (§4.3.10, tela `pesquisa_rt`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
+  - **Pesquisa de vazamento (app 1.3, versionCode 4, sw v561):** com trajeto aberto na Pesquisa (§4.3.10, tela `pesquisa`) o `rastreio_app_sync` devolve 10 s (2 s para app 1.6+ desde a sw v631); o app 1.3 aceita de 10 a 3600 s (o 1.2 aceitava a partir de 15) e, quando o tempo muda, **reagenda o próximo pulso na hora** (antes esperava o pulso já agendado no tempo antigo). Eventos `pesquisa_iniciada`/`pesquisa_finalizada` (origem `acquahub`) aparecem no Histórico.
   - **Religa sozinho (app 1.5, versionCode 6, sw v575, 2026-12-09):** no piloto 3 de 4 celulares ficaram parados com exit-info `LOW_MEMORY`. O logcat do NQS97 mostrou a causa: com `RUN_ANY_IN_BACKGROUND=ignore` o Android **nega o primeiro plano** ("Service.startForeground() not allowed due to bg restriction"), o serviço roda como processo em cache (adj 975), o lmkd o mata primeiro mesmo com memória sobrando, e o Android marca o processo como "bad" e o deixa *stopped* — reiniciar não resolve (app *stopped* não recebe o boot). A liberação dada pelo cabo logo antes de um `adb reboot` pode se perder (o appops grava em disco com atraso): depois de `appops set` rode `cmd appops write-settings`. A 1.5 traz o **Vigia** (`Vigia.java`, JobScheduler a cada 15 min, persistido) que religa o serviço se o processo morreu sem restrição (evento `app_religado_pelo_vigia`). **Sem ícone e sem nada para o usuário tocar** (decisão de 09/12). O app restrito/*stopped* continua só pelo cabo. Limpeza dos celulares (só WhatsApp + AcquaHub em segundo plano) em `COPASA\Rastreio\limpeza_<serial>_2026-12-09.txt` (fora do repo).
   - **Pulso de 2 s (app 1.6, versionCode 7, sw v630, 2026-12-15):** o Gerenciar ganhou a opção **a cada 2 s** (`RT_INTS`); banco aceita 2–3600 s (`aparelho_intervalo_s_check` e `app_rastreio_intervalo_salvar`), e o `rastreio_app_sync` com trajeto de pesquisa aberto devolve `least(10, pulso do aparelho)` (pesquisa não deixa o 2 s mais lento). O app 1.6 aceita 2–3600 s, pede GPS a cada `max(1 s, pulso/2)` (antes mín. 5 s), troca a posição pela mais nova depois de `min(10 s, pulso)` e, com pulso abaixo de 10 s, **grava toda posição na fila mas envia em lotes a cada 10 s** (`ENVIO_MIN_MS`) — evita 1 chamada à Edge Function a cada 2 s. App ≤ 1.5 ignora valores < 10 s (segue no tempo anterior; o Gerenciar avisa "vale depois de atualizar o app para a 1.6"). Cuidado: 2 s = ~23 mil posições em 13 h por celular no `traj` do `app_rastreio_mapa`; use só em quem precisa.
   - **`rastreio_ingest` ignora posição repetida** (mesmo aparelho + mesma `ts`), porque a fila reenvia o lote quando a resposta se perde.
@@ -6433,4 +6457,4 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
-- 2026-12-22 (sw v659): **Frota › Lavagem**: a equipe de frotas vê, em "Lavagens", o que há a agendar, as agendadas aguardando levar e o histórico; é avisada quando a pessoa confirma que levou; lembretes em dias úteis às 08h (quem agendou, da véspera até confirmar; frotas, enquanto houver pedido sem data). SQL pendente: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge).
+- 2026-12-27 (sw v680): **Frota › Lavagem**: tela "Lavagens" com agendadas e histórico, reagendar/cancelar, aviso de conclusão e lembretes (regras em §6.2 e §6.4). SQL pendente: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge).
