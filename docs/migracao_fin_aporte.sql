@@ -44,7 +44,7 @@ begin
            coalesce(nullif(p.liquido, 0), p.bruto) valor, case when p.item is null then 1 when p.bruto <> 0 then p.prorateado / p.bruto end pct
       from "20 - financeiro".parcelas() p
      where p.situacao = 'A Pagar' and p.cod_empresa in (11, 12)
-       and (p.data_status between v_ini and v_fim or (p.status = 'VENCIDA' and p.data_status <= v_fim))
+       and p.data_status <= v_fim   -- o que vence antes do mês sai do saldo previsto; vencida entra no aporte
   ), b as (
     select c.*, l.d ->> 'Cód. credor' cod_credor, pl.n3j, pl.n4j, pl.n4, pl.resp,
            -- pagamento de pessoal: sem nome nem observação, como no resto do BI
@@ -66,6 +66,13 @@ begin
                coalesce(sum(valor) filter (where data >= v_ini + interval '2 months'), 0) b
           from "20 - financeiro".orcamento('orcamento')
          where data >= v_ini + interval '1 month' and data < v_ini + interval '3 months' group by 1, 2) o left join pl on pl.n4 = o.n4), '[]'::jsonb),
+    -- saldo do banco (conta + aplicação, sem contas de passagem), data do extrato e o que já entrou no mês anterior, fora resgates
+    'saldo', coalesce((select jsonb_agg(jsonb_build_array(x.e, x.saldo, x.ate, x.rec) order by x.e) from (
+        select left(l.d ->> 'Empresa', 2)::int e, sum(coalesce((l.d ->> 'Entradas')::numeric, 0) - coalesce((l.d ->> 'Saidas')::numeric, 0)) saldo, max((l.d ->> 'Data')::date) ate,
+               coalesce(sum((l.d ->> 'Entradas')::numeric) filter (where (l.d ->> 'Data')::date >= v_ini - interval '1 month' and (l.d ->> 'Data')::date < v_ini
+                 and l.d ->> 'Conta' !~* 'aplic' and coalesce(l.d ->> 'Historico', '') !~* 'aplica|resgat'), 0) rec
+          from "20 - financeiro".linhas('extrato') l
+         where left(l.d ->> 'Empresa', 2) in ('11', '12') and l.d ->> 'Conta' !~* '^(rea |transitoria|c-transito|mutuo|muuo)' group by 1) x), '[]'::jsonb),
     'contas_mo', coalesce((select jsonb_agg(jsonb_build_array(n4, n3j, n4j) order by n4) from pl where mo), '[]'::jsonb)) into r;
   return r;
 end $$;

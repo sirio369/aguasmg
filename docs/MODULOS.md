@@ -6629,10 +6629,10 @@ Mesmo formato da Financeira (§49): onde a tabela e um bloco de barras mostravam
 
 Subtela `fin.aporte` (nasce `so_admin`; liberar no ⚙️). Monta o aporte mensal dos dois consórcios e exporta o Excel com fórmulas, no formato da planilha validada.
 
-- **Banco**: tabela `"20 - financeiro".aporte` (RLS ligada, sem grants; premissas e ajustes em `cfg` jsonb). RPCs `app_bi_aporte` (abre), `app_bi_aporte_base` (parcelas em aberto do mês + vencidas, orçado dos 2 meses seguintes, contas de Mão de Obra) e `app_bi_aporte_salvar` (trava por `versao`; 0 = aporte novo). As três conferem `bi_pode(uid,'fin.aporte')`.
+- **Banco**: tabela `"20 - financeiro".aporte` (RLS ligada, sem grants; premissas e ajustes em `cfg` jsonb). RPCs `app_bi_aporte` (abre), `app_bi_aporte_base` (parcelas em aberto até o fim do mês, saldo do banco, orçado dos 2 meses seguintes, contas de Mão de Obra) e `app_bi_aporte_salvar` (trava por `versao`; 0 = aporte novo). As três conferem `bi_pode(uid,'fin.aporte')`.
 - **Conta**: `apCalc` (pura) serve a tela e os valores guardados no Excel; `apXlsx` escreve as fórmulas com a mesma regra. **Mudou uma, mude a outra** e recalcule o arquivo no Excel para comparar.
 - **Janelas contíguas**: cada janela começa no dia seguinte ao fim da anterior. Na planilha antiga a 2ª começava no mesmo dia em que a 1ª terminava e contava o dia duas vezes.
 - **Ajustes manuais** (`cfg.lin`) são guardados pela chave `título|parcela|item|documento`; uma nova carga do SIENGE muda a base e mantém o ajuste das parcelas que continuam em aberto. Só o que difere do automático é gravado.
-- **Mão de obra** repete o aporte anterior (`cfg.mo`), 40% no dia 10 e 60% no dia 30; parcela anterior à data em que o aporte foi criado entra como "Não". Os valores ficam só no banco, nunca no repositório.
+- **Mão de obra** repete o aporte anterior (`cfg.mo`), 40% no dia 10 e 60% no dia 30; só entra a parcela posterior à data do extrato. Os valores ficam só no banco, nunca no repositório.
 - **Sem apropriação** entra na base como "Não", com aviso. Pagamento de pessoal chega sem nome e sem observação.
-- Saldo inicial é digitado: o extrato carregado não serve de saldo de abertura.
+- **Saldo previsto** no 1º dia do mês = saldo do banco no extrato (conta + aplicação) + aportes ainda fora do extrato − contas a pagar e mão de obra que vencem antes do mês. Vencida não sai do saldo: entra no aporte, na data das Premissas. Os aportes fora do extrato partem do aporte anterior (`cfg.ant`) menos o que já entrou, porque o extrato pode chegar só com as saídas. As linhas podem ser digitadas.
