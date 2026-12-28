@@ -78,8 +78,8 @@
 
 **Tela inicial (2026-12-16, sw v632; ordem e nomes da v634):** sem título no topo (só a ⚙️ admin). Blocos: **Execução** na ordem
 Cadastro técnico › Loggers › Mapeamento de pressão › Projetos › VRPs › Pesquisa › Ramal de intervenções › Gestão de
-Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › QSMS › Almoxarifado › Frota › RH
-(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › Biblioteca · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
+Pavimento › Entrevistadores › Segurança do Trabalho · **Suporte** na ordem Gestão Interna › Almoxarifado › Frota › RH
+(› Meus colaboradores; a **Estrutura Organizacional** fica dentro do RH desde a v665) › QSMS › Biblioteca (ordem da v681) · **Em desenvolvimento** (inclui **Ensaio de reaterro**, gate `ME.qualidade` mantido) ·
 **Rótulos (v634):** o Auxiliar de Programação (`auxiliar_programacao`, `aux_acesso`, `ap*`) é exibido como **Gestão Interna** em
 todo o app (card, título, voltar, engrenagem); desde a **v665** há uma pesquisa só, **Pesquisa** (`pesquisa`, pelo
 rastreador, §4.3.10): o traçado manual saiu do app e a tela `pesquisa_rt` passou a usar o id `pesquisa`. Ids de tela, colunas e RPCs não mudaram; a doc segue usando os nomes antigos
@@ -1608,7 +1608,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   - **🖊️ Gestor** (`ME.pode_aprovar||is_admin`): **Aprovar manutenções** (tela própria). *(O **Relatório**
     saiu daqui em 2026-09-15 → foi pra Equipe administrativa, pra ser controlado pela engrenagem.)*
   - **🏢 Equipe administrativa** (`is_admin || frota_admin` — **só admin + engrenagem**, 2026-09-16):
-    Veículos · Condutores · Lavagens a agendar · Manutenções a agendar · **Relatório** (histórico/custos de
+    Veículos · Condutores · Lavagens · Manutenções a agendar · **Relatório** (histórico/custos de
     acompanhamento, §6.2 — movido de Gestor em 2026-09-15 pra que quem for liberado na engrenagem veja).
     **O cargo `funcao='frotas'` NÃO é usado (não existe ninguém com ele) e foi tirado dos gates** `adm`
     (`frotaBlocks`) e `full` (`frotasRenderHome`), a pedido do usuário — o acesso à categoria inteira,
@@ -1787,7 +1787,7 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
     (`app_frota_lavagem_solicitar(p_veiculo_id)`, sem formulário) — **escondido se já existir uma
     solicitação em aberto** (`solicitada` ou `agendada`), pra evitar solicitação duplicada por
     engano. Frotas agenda (data/horário/local, ver §6.2) e notifica; o item `agendada` na lista
-    ganha um botão **"Registrar execução"** (`condRenderLavagemRealizar` →
+    ganha um botão **"Já levei — confirmar lavagem"** (`condRenderLavagemRealizar` →
     `app_frota_lavagem_realizar(p_id,p_valor,p_foto)`, valor/foto opcionais) que fecha o ciclo e
     volta pra `condSub='lavagem'` (antes voltava pra "Minha CNH", que também mostrava essa lista
     embutida — **removida de lá na 5ª rodada**, CNH agora só mostra dados de CNH). Tabela
@@ -1939,10 +1939,15 @@ usa o próprio "‹ Voltar" contextual (ver §6.0).
   timeline com status (`ok`/`com_pendencia`), km e avarias, ao lado de vínculos/empréstimos/
   manutenções do mesmo período — dá pra reconstruir "quem estava com o carro, em que km, com que
   problema reportado" num intervalo de datas.
-- **Lavagens a agendar** (`frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
+- **Lavagens** (ex-"Lavagens a agendar", `frotasRenderLavagemFila` → `app_frota_lavagem_fila_agendar()`, lista
   `status='solicitada'`) → **Agendar** (`frotasRenderLavagemAgendar` → `app_frota_lavagem_agendar(
   p_id,p_data,p_horario,p_local)`, data e local obrigatórios) — dispara notificação pro colaborador
   (`link='frota_minhas_lavagens'`) com data/horário/local pra ele ir até o ponto de lavagem.
+  Desde 2026-12-27 (sw v680) a mesma tela mostra as **agendadas** (com **Reagendar** → `app_frota_lavagem_reagendar(p_id,p_data,
+  p_horario,p_local)` e **Cancelar** → `app_frota_lavagem_cancelar(p_id)`, que também serve para pedido ainda sem data) e o
+  **histórico** das concluídas e canceladas (`app_frota_lavagem_historico()`, 300 últimas, agendadas sempre primeiro). As três RPCs
+  são só da equipe de frotas (`funcao` frotas/admin ou `frota_admin`).
+  SQL: `docs/migracao_frota_lavagem_agenda.sql` (aplicar antes do merge; troca o CHECK de status se ele não aceitar `cancelada`).
 - **Aprovar manutenções** (`frotasRenderManutencaoAprovar`, `frotasSub='manutencao_aprovar'`, tela
   própria do **Gestor** — **corrigido 2026-09, 3ª rodada**: o botão do hub e o link de notificação
   `frota_manutencao_aprovar` caíam os dois, por bug, na tela de Veículos, sem fila de aprovação
@@ -2056,7 +2061,12 @@ Frotas **não tem** tabela de aprovadores/setor própria — usa exatamente o me
   **`reprovado`** (com motivo), **`agendado`** (novo — com a data) e **`concluido`** (novo).
 - `"10 - Frotas".trg_frota_lavagem()` (`frota_lavagem`, INSERT/UPDATE): INSERT →
   grupo `frotas`/admin ("lavagem solicitada", `link='frota_lavagem_agendar'`); UPDATE→`agendada` →
-  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`).
+  pessoal ao colaborador que solicitou, com data/horário/local (`link='frota_minhas_lavagens'`); UPDATE→`realizada` → equipe de
+  frotas; UPDATE→`cancelada` ou mudança de data/horário/local de uma agendada → pessoal ao colaborador.
+- `"10 - Frotas".lavagem_lembretes_run()` (job `frota-lavagem-lembretes`, dias úteis 08h): lembra quem tem lavagem agendada, da
+  véspera até confirmar (na sexta, também as de sábado a segunda), e a equipe de frotas enquanto houver pedido sem data.
+  ⚠️ **Só lembra quem ainda está vinculado ao veículo**: sem vínculo a pessoa não consegue abrir a tela de Lavagem para confirmar,
+  e o lembrete nunca pararia; essas a equipe de frotas cancela.
 - **Removidos:** `trg_frota_ocorrencia` (tabela apagada), `trg_frota_treinamento_condutor` (tabela
   apagada, §6.3) e, **nesta rodada (2026-09, 3ª)**, `trg_frota_emprestimo` (junto com a função que ele
   chamava) — a tabela `frota_emprestimo` continua existindo (1 linha histórica), só não recebe mais
@@ -4418,6 +4428,7 @@ Módulo **genérico** de avisos (2026-10-28: deixou de ser feito só para o avis
   `lembrete_pendencia`, `atualizado_em`; `publico`/`lembrete` antigos removidos), `app_aviso_visto` (quem viu/confirmou) e `app_aviso_envio`
   (lembretes enviados) — RLS sem policy, só RPC. **`app_aviso_salvar(p_id, p_dados jsonb)`**: campo novo entra no jsonb, sem mudar
   assinatura. Internos sem grant: `aviso_no_publico`, `aviso_pendente`, `aviso_lembretes_tick`, `aviso_eh_admin`, `aviso_tem_veiculo`.
+- 2026-12-27: **Avisos** não chegam mais a terceiros (`perfil.modalidade = TERCEIRO`; admin continua vendo): condição em `aviso_no_publico` (pop-up, prévia, relatório e lembretes), e eles saem também da lista "Pessoas" do formulário (`app_aviso_opcoes`). Só SQL: `docs/migracao_aviso_sem_terceiros.sql` (pendente; sem mudança no app).
 - **Cuidados:** filtro de pessoas também é E com os outros (marcar Betim + uma pessoa de Contagem = ninguém); a prévia mostra isso.
   O aviso do checklist (id 1) foi migrado como "com carro vinculado + 08/10/12/14/16h seg–sex, só quem não fez o checklist".
 
@@ -6079,7 +6090,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
-- **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v684; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
+- **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v685; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
 - **Estoque:** `sup_bi_estoque` (posição mais recente por obra). O campo **Posições de Estoque Atual voltou** à carga de Suprimentos.
@@ -6458,7 +6469,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **O que entra:** `bi_foto_financeiro` (a pagar sem PCT/PPC, por prazo e conta; previsões à parte), `bi_foto_suprimentos` (em aberto por estágio e urgência, fila do comprador, itens e valor sem pedido), `bi_foto_almoxarifado` (pedidos em aberto, falta, baixa pendente, EPI, posse, equipamentos), `bi_foto_qsms` (ASO, audiometria, treinamentos), `bi_foto_frotas` (veículos por situação). Mesmas regras das telas atuais.
 - **Cuidados:** `dimensao = ''` é o total e cada dimensão repete esse total aberto, então nunca some dimensões diferentes. Com foto no mês, indicador ausente vale zero; sem linha em `bi_foto_exec` com `tirada_em`, é "sem base". Falha em um BI mantém a última foto boa dele e grava `erro`. A foto do Financeiro vale pela **última carga** (`base_em`), não pelo dia em que foi tirada. Mudou a regra de uma tela? Mude também a `bi_foto_*` correspondente.
 
-## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v668) · `docs/migracao_bi_modulo.sql`
+## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v682) · `docs/migracao_bi_modulo.sql`
 
 2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` continuam até a nova ser conferida com dados reais.
 
@@ -6476,7 +6487,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - Tirar alguém na ⚙️ **não** bloqueia a tela antiga `fin_bi`, que segue a regra dela até ser removida.
   - Mão de obra só como total, igual à tela antiga.
 
-## 42. Módulo BI — Gestão da Produção na página nova (2026-12-28, sw v669) · `docs/migracao_bi_modulo_prod.sql`
+## 42. Módulo BI — Gestão da Produção na página nova (2026-12-28, sw v683) · `docs/migracao_bi_modulo_prod.sql`
 
 3ª etapa. Entram em `bi.html` as 11 subtelas da Produção: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário e Base de O.S.; restritas a admin: Visão Geral, Plano Semanal e Mensal, Performance (IRVP) e Conferências e premissas. As regras de cálculo são as do §39, sem mudança.
 
@@ -6490,7 +6501,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - Mudou `app_prod_bi` ou `app_prod_perf`? Rode `migracao_bi_modulo_prod.sql` de novo para refazer as cópias.
   - O.S. executada sem data entra no acumulado, mas não em nenhum período do gráfico.
 
-## 43. Módulo BI — Gestão de Pessoas com a Análise do ponto (2026-12-28, sw v670) · `docs/migracao_bi_modulo_pes.sql`
+## 43. Módulo BI — Gestão de Pessoas com a Análise do ponto (2026-12-28, sw v684) · `docs/migracao_bi_modulo_pes.sql`
 
 4ª etapa. Entram em `bi.html` 7 subtelas: Visão Geral, Pessoas, Rotatividade, Ponto, **Horas e CLT**, **Inconsistências do ponto** e Qualidade dos Dados. As duas em negrito são as abas da Análise do ponto do RH (§22). As regras de cálculo são as das telas atuais, sem mudança.
 
@@ -6502,7 +6513,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Página:** `redes()` no lugar de recarregar a cada filtro; `BIS.x.busca()` diz se o filtro exige dado novo; `barras(…,{em})` aceita texto por barra; cada barra pode ter a sua chave de filtro (`k`).
 - **Cuidados:** mudou `HC_PAG`, `hch*`, `hcp*` ou `rhan*` no `index.html`? Mude também em `bi.html` enquanto as duas telas existirem. Mudou uma das quatro RPCs? Rode a migração de novo.
 
-## 44. Módulo BI — Estoque e Almoxarifado (2026-12-28, sw v684) · `docs/migracao_bi_modulo_almox.sql`
+## 44. Módulo BI — Estoque e Almoxarifado (2026-12-28, sw v685) · `docs/migracao_bi_modulo_almox.sql`
 
 5ª etapa. Junta num BI só o **BI Almoxarifado** (§28) e a área **Estoque** da Gestão de Suprimentos. 9 subtelas: Visão Geral, Consumo, EPI, Equipamentos e Ferramentas, Pendências, Estoque, Concentração e Obras, Itens em estoque e Qualidade do estoque. As regras de cálculo são as das telas atuais.
 
@@ -6515,7 +6526,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
   - Mudou `ALM_PAG`, `SPE_PAG` ou uma das duas RPCs? Mude também em `bi.html` e rode a migração de novo.
   - `al.de[subtela]` guarda as listas de cada subtela em separado. Não junte: a Visão Geral vem sem nomes.
 
-## 45. Módulo BI — Gestão QSMS (2026-12-28, sw v685) · `docs/migracao_bi_modulo_qsms.sql`
+## 45. Módulo BI — Gestão QSMS (2026-12-28, sw v686) · `docs/migracao_bi_modulo_qsms.sql`
 
 6ª etapa. Substitui o BI QSMS (`sst_bi`, §20): Inspeções, APR, DDS, CIPA e Reaterro e pavimento; só admin: Visão Geral, Acidentes, Próprios × terceiros, Saúde ocupacional e Treinamentos. Mesmas views (`bi_sst_*`) e mesmas medidas.
 
