@@ -5667,6 +5667,8 @@ inconsistência (sem intervalo 136, HE > 2h 94, falta 55, atraso 55, batida ímp
 
 ## 23. BI de Suprimentos + carga direta dos relatórios do SIENGE — `docs/migracao_sup_bi.sql` (2026-11-19, **PR-A: só banco**)
 
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 Decisão da usuária (19/11/2026): o Power BI deixa de existir; todo BI vira tela do AcquaHub e os relatórios externos são carregados direto no app.
 Este é o 1º BI migrado depois do QSMS. O PR-A traz só o banco (função/tabelas/views novas, nada do app atual muda); a tela de carga (PR-B) e as páginas do BI (PR-C) vêm depois.
 
@@ -6079,6 +6081,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 28. BI Almoxarifado — tela `almox_bi` · `docs/migracao_almox_bi.sql` (2026-11-30, sw v488)
 
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - **Entrada:** só pelo módulo BI (o atalho "BI Almoxarifado" saiu do módulo Almoxarifado em 2026-12-28, sw v684; quem usava por lá entra pelo card BI da Home, §44). **6 páginas:** Visão Geral, Consumo, EPI, Equipamentos e ferramentas, Pendências, Estoque (SIENGE).
 - **Fonte:** o que o app já grava (pedidos de material/ferramenta e de EPI, entregas, termos de equipamento, saldo por colaborador `sup_saldo`).
   Posse = mesma regra de `app_sup_controle_posse`. Baixa pendente = item entregue com `baixa_sienge = false`.
@@ -6106,6 +6110,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 30. Gestão de Pessoas › Horas (ponto) — `docs/migracao_pessoas_horas.sql` (2026-11-30, sw v493)
 
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - Quinta aba do BI Gestão de Pessoas, com os dados do ponto que já está no app (não usa arquivo). Mesmas regras da Análise do ponto: ajuste **validado** vale sobre o Kairos, **sem terceiros**, dia parcial fora do percentual. Só recalcula o dia quando há ajuste validado (como a análise em produção; o `migracao_rh_analise_validados.sql` do repositório está desatualizado nesse ponto e leva aviso para não ser rodado).
 - Indicadores: pessoas com ponto, horas trabalhadas, horas extras, dias com mais de 2 h extras (CLT art. 59), **jornada sem marcação** (falta do Kairos ÷ jornada prevista), dias contados como falta, atrasos e DSR descontado; por área, gestor, mês e pessoa, com Excel.
 - Filtros próprios (empresa, área, cargo, gestor, mês) pelo cadastro do app. Sem CPF, PIS, matrícula, marcações ou justificativa. Acesso igual ao do BI Gestão de Pessoas.
@@ -6114,6 +6120,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - Banco de horas e adicional noturno **não** entram: em 30/11/2026 vinham zerados na base.
 
 ## 31. Gestão Financeira — telas do núcleo (2026-11-30, sw v494)
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 - **Telas** (`fin_bi`, entrada na tela BI): Visão Geral, Fluxo de Caixa, Contas a Pagar e Orçado × Realizado (detalhe do orçado e do realizado na própria página). Filtros: empresa, responsável (coluna **Coordenação** do Plano de Contas), área N3, conta N4 e período. Matrizes e listas com Excel.
 - **Motor** (`docs/migracao_fin_bi_motor.sql`): o Power Query do Custos 3.0 em SQL. **Consultas** (`docs/migracao_fin_bi_telas.sql`): `app_fin_bi`, `app_fin_bi_det`, acesso. Aplicar nesta ordem: `migracao_fin_carga` (já aplicado) → motor → telas.
@@ -6339,6 +6347,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ## 37. Gestão Financeira — Previsão de Pagamento, Econômico e Contas a Pagar como no Custos 3.0 (2026-12-07, sw v562) · `docs/migracao_fin_bi_paginas.sql`
 
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - **Abas na ordem do Power BI:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, **Previsão de Pagamento**, **Econômico**.
 - **Contas a Pagar:** sem previsões (Documento PCT/PPC), como o filtro da página no BI; o 2º cartão voltou a ser "Contas a pagar (pagto/vencto)" (no BI dá o mesmo valor do 1º). Tabela de vencimentos com as colunas do BI. Contas pagas não mudam (vêm do extrato).
 - **Previsão de Pagamento:** a pagar total (com previsões), vencido (Status da parcela = VENCIDA), próximos 7 e 30 dias (Data Status de hoje até hoje + 7/30), barras por mês vencido × a vencer, matriz área › conta, vencimentos com status.
@@ -6350,6 +6360,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 
 ## 38. Gestão de Pessoas (Ponto, matriz, modalidade) e Frota (Detalhe do item) como no Power BI (2026-12-07, sw v565) · `docs/migracao_pes_ponto_bi.sql`
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
+
 - **Pessoas › Ponto** (aba nova, página Ponto do Headcount v4): adesão ao ponto, faltas injustificadas, hora extra, atestados; gráficos por mês (adesão × faltas em % dos dias escalados; HE dia útil × feriado/descanso) e "Quem concentra faltas e hora extra?" (ordem: faltas). Regras da `Base_Ponto` (`bi_ponto/gerar_indicadores.py`) sobre o ponto do app: dia útil = horário fora de Descanso Semanal/Feriado/Folga/Compensado; dia válido = não parcial (dia da emissão em diante) e até a demissão (`perfil.demissao`); falta = dia escalado com falta lançada pelo Kairos; atestado = justificativa com "Atestado". Início pelo parâmetro novo `pes.ponto_inicio` (01/10/2026, como o filtro do BI). `app_pes_horas` só ganhou campos (`esc, trab, fv, atv, heu, hen, atv_min, ponto_ini, ponto_ate`); a aba Horas (ponto) não muda.
 - **Diferenças de fonte, não de regra:** o app aplica o ajuste validado pela RH e guarda o relatório do Kairos emitido por último; o Power BI lê o relatório de 17/11. Conferência 01–16/11 (produção, só leitura, 07/12): Águas Integradas **igual em tudo** (505 escalados, 412 trabalhados, 86 faltas, 8 atestados, HE útil 31.684 min, não útil 6.527, atrasos 5.878). Eficiência Hídrica: relatório reemitido em 30/11 mudou a HE; com a versão de 18/11 (histórico) atestados 4 e HE não útil 3.729 iguais, demais próximos (escalados 350 × 355, HE útil 34.188 × 32.989). O app só tem ponto desde 01/11 (outubro só no BI). Pessoas e área vêm do cadastro do app, não da Base_Contratados por nome.
 - **Visão Geral › matriz Categoria › Área › Cargo** (clique abre os níveis): orçado e realizado do mês atual, aderência, gap, pico orçado, aderência ao pico, gap até o pico; linha "(sem categoria)" para contratado em área fora do orçamento (o BI mostra em branco). Conferida com o DAX (cópia do Headcount v4, hoje 07/12): **72 linhas de área e cargo iguais** (Direto 144/71, Indireto 36/31, pico 180).
@@ -6358,6 +6370,8 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 - **Frota › Qualidade:** "Itens por de-para" passou a contar como a medida atual do BI (TREATAS Fonte + Descrição na planilha → descrição do item; antes contava pelo item do orçamento). Medidas alteradas em 25/11 revisadas: Diferença em branco no futuro, pendência sem desmobilizados, gasto do mês de referência e 10 maiores já estavam no app; as de custo orçado e avaria saíram do BI e não existiam no app.
 - Testes: `%TEMP%\supbi\t_ponto.mjs` (SQL), `t_mx.mjs`/`t_mx2.mjs` (matriz × DAX), `t_pon_ui.mjs`, `t_frt_det.mjs`.
 ## 39. Gestão da Produção — as 7 páginas visíveis do Power BI "Dashboard Producao" (2026-12-08, sw v567) · `docs/migracao_prod_bi.sql`
+
+> **Tela retirada em 2026-12-28 (sw v689):** as páginas de BI descritas aqui foram para `public/bi.html` (§41 a §48). Cargas, banco e regras seguem valendo.
 
 Tela `prod_bi` (Auxiliar › Planejamento › BI › Gestão da Produção), cargas em `prod_carga` (Carga dos BIs › Produção) e acesso em `prod_acesso` (admin). Páginas, na ordem do Power BI: Produção × Meta, Detalhe por Atividade, Orçado × Realizado, Faturamento, Faturamento Diário, Realizado Diário dos Serviços, Base de O.S.
 
@@ -6460,9 +6474,9 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 
 ## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v668) · `docs/migracao_bi_modulo.sql`
 
-2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` continuam até a nova ser conferida com dados reais.
+2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` saíram na última etapa (§48).
 
-- **Entrada:** card **BI** da Home. Só quem tem `dev_acesso` entra: cai no hub `gi`, com o card **Novo BI** (visível se tiver alguma subtela). **Decisão do Sander (2026-12-28): enquanto o módulo estiver em Em desenvolvimento, ninguém fora desse grupo entra, mesmo que hoje veja algum BI por outro caminho.** A regra vale no app (`homeBiGate`) e no banco (`bi_pode` exige `dev_acesso`); a lista da ⚙️ já fica preparada para quando o módulo sair de lá. Sem a migração aplicada, nada aparece. O rodapé do menu volta ao app por `index.html?ir=bi_carga|cadastros` (só esses dois valores são aceitos).
+- **Entrada:** card **BI** da Home. Só quem tem `dev_acesso` entra: cai no hub `gi`, com o card **BI** (visível se tiver alguma subtela). **Decisão do Sander (2026-12-28): enquanto o módulo estiver em Em desenvolvimento, ninguém fora desse grupo entra, mesmo que hoje veja algum BI por outro caminho.** A regra vale no app (`homeBiGate`) e no banco (`bi_pode` exige `dev_acesso`); a lista da ⚙️ já fica preparada para quando o módulo sair de lá. Sem a migração aplicada, nada aparece. O rodapé do menu volta ao app por `index.html?ir=bi_carga|cadastros` (só esses dois valores são aceitos).
 - **Acesso (⚙️ por subtela, só admin):** lista explícita em `"21 - admin".bi_acesso`, com filtro por nome, função e situação e botões para a lista filtrada; histórico em `bi_acesso_log`. `bi_tela` é o catálogo e `bi_pode(uid, chave)` a regra (admin sempre; os demais, `dev_acesso` **e** marcado na lista). A trava está no banco: `app_bi_fin(p_tela, p_pecas)` só devolve as peças de dados que a subtela usa. Carga inicial: quem hoje abre a Gestão Financeira (`dev_acesso` **e** `fin_bi_pode`); as restritas nascem só para admin.
 - **RPCs:** `app_bi_menu`, `app_bi_acesso_listar(p_tela)`, `app_bi_acesso_set(p_telas[], p_pessoas[], p_ver)`, `app_bi_fin(p_tela, p_pecas[])`. As funções internas `fin_bi_dados`, `fin_bi_det_dados` e `fin_bi_aux_dados` são **cópias** de `app_fin_bi`, `_det` e `_aux` sem a checagem de acesso, geradas pela migração.
 - **Subtelas:** Visão Geral, Orçado × Realizado, Fluxo de Caixa, Contas a Pagar, Previsão de Pagamento, Econômico; restritas: Verificação de Apropriações, Detalhe Orçado, Detalhe Realizado, Reembolsos, Fora das Contas, Adiantamentos.
@@ -6471,9 +6485,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Sobre os dados:** botão em cada subtela com origem, última carga (do banco), o que é cada linha, tratamento, como ler a comparação e cuidados.
 - **BI novo:** registrar `BIS.<bi>` em `bi.html` (`nome, telas, carrega, pronto, atual, origem, cargas, filtros`), as linhas em `bi_tela` e uma RPC `app_bi_<bi>` com `bi_pode`.
 - **Cuidados:**
-  - As regras de cálculo (`FINB_P` e `finbAuxCalc`) foram copiadas do `index.html`: enquanto as duas telas existirem, mudou uma, mude a outra.
   - Mudou `app_fin_bi`, `_det` ou `_aux`? Rode `migracao_bi_modulo.sql` de novo para refazer as cópias (ela para se a função vier diferente do esperado).
-  - Tirar alguém na ⚙️ **não** bloqueia a tela antiga `fin_bi`, que segue a regra dela até ser removida.
   - Mão de obra só como total, igual à tela antiga.
 
 ## 42. Módulo BI — Gestão da Produção na página nova (2026-12-28, sw v669) · `docs/migracao_bi_modulo_prod.sql`
@@ -6486,7 +6498,6 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Página (`BIS.prod`):** ganhou o que serve aos próximos BIs: `padrao` (valor inicial dos filtros), `hoje`, `mudou(filtro)`, `rotulo(chave, valor)`; por subtela, `eixo`, `acum` e `soGraf` (abrir um período muda só o gráfico).
 - **Diferenças para a tela antiga, de propósito:** não há mais a linha **Total** no Orçado × Realizado por mês (somava metros, ramais e hidrômetros); o total aparece em R$ nos indicadores.
 - **Cuidados:**
-  - As funções `prd*` de cálculo foram copiadas do `index.html`: enquanto as duas telas existirem, mudou uma, mude a outra.
   - Mudou `app_prod_bi` ou `app_prod_perf`? Rode `migracao_bi_modulo_prod.sql` de novo para refazer as cópias.
   - O.S. executada sem data entra no acumulado, mas não em nenhum período do gráfico.
 
@@ -6500,7 +6511,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Horas e CLT:** o ponto é buscado mês a mês; o servidor já olha 13 dias para trás, então o DSR e as sequências não quebram na virada do mês.
 - **Inconsistências:** o botão da tela abre `index.html?ir=rh_val` (Validação gestor), que mantém o acesso próprio.
 - **Página:** `redes()` no lugar de recarregar a cada filtro; `BIS.x.busca()` diz se o filtro exige dado novo; `barras(…,{em})` aceita texto por barra; cada barra pode ter a sua chave de filtro (`k`).
-- **Cuidados:** mudou `HC_PAG`, `hch*`, `hcp*` ou `rhan*` no `index.html`? Mude também em `bi.html` enquanto as duas telas existirem. Mudou uma das quatro RPCs? Rode a migração de novo.
+- **Cuidados:** mudou `rhan*` (Análise do ponto do RH) no `index.html`? Mude também em `bi.html`. Mudou uma das quatro RPCs? Rode a migração de novo.
 
 ## 44. Módulo BI — Estoque e Almoxarifado (2026-12-28, sw v684) · `docs/migracao_bi_modulo_almox.sql`
 
@@ -6525,7 +6536,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **"Nenhum registro ainda"** (tabela vazia, `vazias`) é diferente de zero.
 - **O que é novo:** MoM e YoY, treinamentos e ASO pela data de vencimento, homem-hora de DDS e % verificado da APR no tempo, clique em qualquer barra filtra a página.
 - **Relatório de um registro:** o "Abrir" de Inspeções e Checklists vai para `index.html?ir=sst_insp|sst_check&id=<uuid>`, que segue o acesso do QSMS e volta para o BI (`volta='bi'`).
-- **Cuidados:** mudou `sbAcid`, `sbInsp`, `sbDds`, `sbCipa`, `sbSaude`, `sbTrein`, `sbVinc`, `SEG_TIPOS`, `SEG_RISCOS` ou `QSMS_VERIF` no `index.html`? Mude também em `bi.html`.
+- **Cuidados:** mudou `SEG_TIPOS`, `SEG_RISCOS` ou `QSMS_VERIF` no `index.html`? Mude também em `bi.html`.
 
 ## 46. Módulo BI — Gestão de Frotas (2026-12-28, sw v686) · `docs/migracao_bi_modulo_frota.sql`
 
@@ -6536,7 +6547,6 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Mês de referência** (`fRef`): o do filtro ou o último do período clicado no gráfico; sem escolha, hoje. Mês futuro mostra só o orçado.
 - **Combustível:** a comparação para no último abastecimento carregado, para não comparar um mês com carga pela metade com o anterior inteiro. A data que cai fora do mês do relatório vai para o dia 1 do mês do relatório.
 - **O que é novo:** Ativos, diferença e aderência ao longo do tempo, combustível no Resumo com MoM, gasto por veículo, ativos por setor, pendências por tipo. O antigo detalhe do item virou o clique no item (filtra a página toda) e a lista fica em Frota.
-- **Cuidados:** mudou `frtPrep`, `frtAtivosEm` ou `frtOrcMes` no `index.html`? Mude também em `bi.html`.
 
 ## 47. Módulo BI — Gestão de Suprimentos (2026-12-28, sw v687) · `docs/migracao_bi_modulo_sup.sql`
 
@@ -6548,3 +6558,13 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **Cotação sem data:** a data só existe quando a cotação virou pedido. As outras contam nos indicadores, ficam fora do gráfico e aparecem em "Sem data".
 - **Sem histórico da fila:** cada relatório novo substitui o anterior inteiro. A fila ao longo do tempo depende da foto mensal (§40).
 - **O que é novo:** histórico de solicitações, pedidos, entregas, faturamento, cotações, medianas e estimativa, com MoM e YoY; previsão de recebimento; fonte única por comprador; medianas por comprador e grupo.
+
+## 48. Módulo BI — retirada das telas antigas (2026-12-28, sw v689)
+
+Última etapa. Saíram do `index.html` as telas `fin_bi`, `prod_bi`, `pessoas_bi`, `almox_bi`, `sst_bi`, `frota_bi` e `sup_bi`, com todo o código que só elas usavam (cerca de 260 KB). Sem migração.
+
+- **Hub `gi`:** três cards: **BI** (abre `bi.html`), **Carga dos BIs** e **Cadastros**.
+- **`*_acesso`** (Suprimentos, Frotas, Pessoas, Produção, Financeira) ficaram só para quem sobe arquivos, abertas em Administração › Acessos. Quem vê o quê é a ⚙️ de cada subtela no `bi.html` (§41). As colunas `*_bi_acesso` do perfil não liberam mais tela nenhuma; serviram de carga inicial.
+- **Análise do ponto do RH (`rh_analise`, §22) continua.** O RH não está em Em desenvolvimento e quem a usa sem `dev_acesso` ficaria sem ela. Quando o módulo BI for liberado, o card pode virar atalho para `bi.html?t=pes.hclt`.
+- **RPCs antigas** (`app_fin_bi`, `app_prod_bi`, `app_pes_bi`, `app_almox_bi`, `app_sst_bi`, `app_frota_bi`, `app_sup_bi`…) seguem no banco: as funções `*_dados` do módulo são copiadas delas. Não apague sem trocar a origem das cópias.
+- **Sem as migrações §41 a §47 aplicadas não há BI:** o card não aparece.
