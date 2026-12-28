@@ -6458,3 +6458,12 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - SQL novo só de leitura (`app_fin_pendencias`). Aplicar antes do merge.
 - Conferido com os arquivos reais (18/12): 1 saída do Extrato sem credor cadastrado (R$ 237,50, tarifa bancária), 54 parcelas / 51 títulos sem item (R$ 1.531.953,36, sendo R$ 1.242.457 a vencer), 0 contas fora do Plano. Cadastrado o credor, a linha some e o Extrato fica com item.
 
+## 40. Módulo BI — foto mensal dos indicadores (2026-12-28, só banco) · `docs/migracao_bi_foto_mensal.sql`
+
+1ª etapa da reconstrução do módulo BI (página nova com menu lateral, comparação com mês e ano anteriores). Sem mudança de tela.
+
+- **Por quê:** contas a pagar, pedidos em aberto, itens em falta, EPI vencido, situação de ASO/treinamento e situação dos veículos só existem "agora"; relatório novo apaga o anterior. Sem foto não há comparação entre meses. O que já tem data própria (pagamentos, entregas, admissões, ponto, OS) **não** entra: a série sai do próprio dado.
+- **Tabelas** (schema `21 - admin`, RLS sem política, sem grant): `bi_foto` (mês × BI × indicador × consórcio × dimensão × chave → valor) e `bi_foto_exec` (quando foi tirada, data do relatório de origem em `base_em`, erro).
+- **Rotina:** job `bi_foto_mensal`, todo dia às 23:50 de Brasília, chama `bi_foto_tirar()`, que refaz **só o mês corrente**. A foto do último dia do mês fica como fechamento.
+- **O que entra:** `bi_foto_financeiro` (a pagar sem PCT/PPC, por prazo e conta; previsões à parte), `bi_foto_suprimentos` (em aberto por estágio e urgência, fila do comprador, itens e valor sem pedido), `bi_foto_almoxarifado` (pedidos em aberto, falta, baixa pendente, EPI, posse, equipamentos), `bi_foto_qsms` (ASO, audiometria, treinamentos), `bi_foto_frotas` (veículos por situação). Mesmas regras das telas atuais.
+- **Cuidados:** `dimensao = ''` é o total e cada dimensão repete esse total aberto, então nunca some dimensões diferentes. Com foto no mês, indicador ausente vale zero; sem linha em `bi_foto_exec` com `tirada_em`, é "sem base". Falha em um BI mantém a última foto boa dele e grava `erro`. A foto do Financeiro vale pela **última carga** (`base_em`), não pelo dia em que foi tirada. Mudou a regra de uma tela? Mude também a `bi_foto_*` correspondente.
