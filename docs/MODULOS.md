@@ -6604,10 +6604,12 @@ Mesmo formato da Financeira (§49): onde a tabela e um bloco de barras mostravam
 
 | Opção | O que faz |
 |---|---|
-| `bar:{em,s,ref,max,f}` | coluna de barra depois da coluna `em`; `s` = `[nome, coluna ou função da linha, cor]`; `ref` = traço (orçado, meta); `max` limita a escala; `f` formata a dica |
+| `bar:{em,s,ref,max,f}` | barra na última coluna; `em` = última coluna que dá nome à linha na dica; `s` = `[nome, coluna ou função da linha, cor]`; `ref` = traço (orçado, meta); `max` limita a escala; `f` formata a dica |
 | `med:{coluna:[cor,cheio]}` | medidor fino embaixo do número; sem `cheio`, a escala é o maior valor da coluna |
 | `clica:{k,i,id}` | a célula da coluna `i` vira botão e filtra a página pelo filtro `k` |
 | `cat0:[…]` | agrupamento de abertura, enquanto a pessoa não escolher outro |
 | `sub(linhas)` | subtotal calculado (percentual, nota fiscal distinta) no lugar da soma das colunas |
 
 **Cuidados:** função em `bar.s`/`bar.ref` recebe a linha já sem cor (`cru`) e, no grupo, a linha de subtotal, onde coluna não somável é nula. A barra some quando o valor é nulo. Não coloque linha de subtotal dentro de `linhas`: ao agrupar ela conta em dobro; use `sub`.
+
+**Posição do gráfico (2026-12-28, sw v692):** a barra comparativa é sempre a última coluna, depois de todas as colunas da tabela, em `tabela()` e em `finMatriz()`. No computador ela fica presa à direita (`td.bc`/`th.bh` sticky): em tabela larga, as colunas rolam por baixo e o gráfico continua à vista. Abaixo de 1.241 px não fica presa.
