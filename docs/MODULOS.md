@@ -32,7 +32,7 @@
 8. **Geometria PostGIS = SRID 31983** (UTM, metros). Para o mapa/lat-lon, `ST_Transform(...,4326)`.
    Distância em metros direto com `ST_Distance` (não converta para `geography`).
 9. **Aprovação/notificação: um único mecanismo para o app inteiro.** `perfil.aprovador_uuid` /
-   `aprovador2_uuid` (configurados no ⚙️ Usuários — home ou Suprimentos, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
+   `aprovador2_uuid` (configurados em Administração › Colaboradores, §5.6) + `"9 - suprimentos".sup_aprovadores_de(uid)`
    (fallback: todo `aprovador`/`admin` ativo) — que define **quem é avisado E quem pode aprovar** (fila/aprovar/rejeitar
    checam `"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`, §5.0) + `"9 - suprimentos".sup_notificar(...)` **disparado por
    trigger** `AFTER INSERT/UPDATE` na tabela de negócio — nunca inline na RPC. Regra de ouro:
@@ -1328,7 +1328,7 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
 
 ### 5.0 Aprovação = Aprovador 1/2 do solicitante (2026-10)
 - **Insumos, Ferramentas, EPI e Troca de EPI** seguem a engrenagem **Aprovador 1/2** do perfil
-  (`perfil.aprovador_uuid`/`aprovador2_uuid`, ⚙️ Usuários §5.6): a **fila** só mostra — e
+  (`perfil.aprovador_uuid`/`aprovador2_uuid`, Administração › Colaboradores, §5.6): a **fila** só mostra — e
   **aprovar/rejeitar** só aceitam — pedidos de quem tem o usuário logado como Aprovador 1 ou 2.
   Regra única no banco: **`"9 - suprimentos".sup_e_aprovador_de(aprovador, solicitante)`**
   (= `aprovador = any(sup_aprovadores_de(solicitante))`, então herda o **fallback**: solicitante sem
@@ -1553,25 +1553,14 @@ concedida passa em `sup_e_almox` em todas as telas de almoxarife (a visibilidade
   `app_sup_controle_posse(p_uuid)`. Migração `docs/migracao_sup_controle_posse.sql` (também atualiza
   `app_sup_area_listar/_set`, `app_me` e `sup_e_almox`).
 
-### 5.6 Configurações (admin) — `// tela: Configurações` (~L3824)
-- **Duas entradas, uma tela** (`supAbrirConfig(from)`, `from` = `'home'` | `'epi'`; roda dentro do
-  `<main id="suprimentos">` reusando `#supView`):
-  - ⚙️ **na home** (`#homeCfg`, ao lado do `<h1>`, `hidden` até `homeGate()` liberar p/ `ME.is_admin`) →
-    seção **👤 Usuários**. Clique seta `supCfgPending=true; supCfgFrom='home'` e `irPara('suprimentos')`;
-    `supInit()` vê o flag e abre a config em vez da home de Suprimentos. Voltar → `home`.
-  - ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) →
-    seção **🦺 Cargos e cesta de EPI**. Voltar → `supArea('epi')`.
-- **Usuários:** acesso (`sup_admin_set_funcao`), cargo (`sup_admin_set_cargo`), **2 aprovadores
-  diretos** (`sup_admin_set_aprovadores(uuid,uuid,uuid)`), **consórcio** (`sup_admin_set_consorcio`).
-  Filtros no topo (`#cfgUFiltros`, estado `cfgUF={fu,cu,co,ap}`, `supCfgFiltrosRender`): **acesso**,
-  **cargo**, **consórcio** e **1º aprovador** — filtragem client-side em `supCfgUsers` (os handlers de
-  edição continuam achando o usuário por id em `cfgUsers`, então salvar sob filtro funciona). Cada um
-  dos 4 tem uma opção **"— Não preenchido —"** (sentinela `'__VAZIO__'`, `cfgMatch(val,filtro)` trata
-  `null`/`''`) pra achar quem está com o campo em branco (ex.: sem cargo, sem consórcio). O select de
-  **1º Aprovador** só lista quem **hoje** está de fato como `aprovador_uuid` de alguém (calculado a
-  cada render de `cfgUsers`) — não a lista inteira de usuários.
-- **Cargos e cesta de EPI:** cestas por cargo (`sup_cesta_*`, `sup_cargos_*`).
-- Equipes (`sup_admin_equipe_*`, `sup_admin_membro_*`) seguem como **código morto** (ver §4 abaixo).
+### 5.6 Cargos e cesta de EPI (admin) — `// --- tela: Cargos e cesta de EPI`
+- ⚙️ **dentro de EPI / Uniforme** (`#supCfg` da barra, revelado em `supArea('epi')` p/ `ME.is_admin`) → `supAbrirConfig()`
+  desenha `supCestaEm(#supView)`: cestas por cargo (`sup_cesta_*`, `sup_cargos_*`). Voltar → `supArea('epi')`. A mesma
+  `supCestaEm` serve o QSMS › EPI › Cesta de EPI.
+- **Removidos em 2026-12-27 (sw v667):** a ⚙️ da home (`#homeCfg`, era só um atalho para Administração › Colaboradores), a tela
+  "Usuários" que ela abria antes e o código morto de equipes/membros. Acesso, cargo, aprovadores 1 e 2 e consórcio são
+  editados só em **Administração › Colaboradores** (§29). As RPCs `sup_admin_usuarios`,
+  `sup_admin_set_*`, `sup_admin_equipe_*` e `sup_admin_membro_*` seguem no banco, sem uso no app.
 - Notificações de aprovação vão só aos aprovadores diretos (`sup_aprovadores_de`) — e, desde 2026-10,
   **só eles aprovam** (fila + aprovar/rejeitar, §5.0).
 
@@ -6110,7 +6099,7 @@ Banco: `docs/migracao_orcamento_parametros.sql` (aplicado 23/11 como `orc_22_par
 
 ### Módulo Administração (só admin) — telas `admin` e `admin_colab`
 - Reúne Colaboradores, Usuários e cargos, Avisos, Telemetria, acesso a Em desenvolvimento e à Fiscalização (Avisos e Telemetria saíram do bloco Em desenvolvimento).
-- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros, formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
+- **Colaboradores** (`docs/migracao_admin_colaboradores.sql`): lista com filtros (situação, consórcio, modalidade, tipo de acesso, cargo e 1º aprovador — os cinco últimos com "Sem …" para achar o campo em branco; as listas só trazem o que alguém usa hoje, sw v667), formulário com os mesmos campos da planilha de usuários, Excel com as mesmas 20 colunas. Só admin **ativo** lê ou grava; vai ao banco só o que mudou; com modalidade TERCEIRO aparecem as marcas de Cadastro técnico e Almoxarifado do terceiro (sw v567, ver "Marcas do terceiro na tela Colaboradores"); `"21 - admin".colab_log` guarda quem, quando, antes e depois.
 - Travas no SQL: CPF único entre ativos, aprovador ativo e diferente da própria pessoa, ninguém muda o próprio acesso nem se desativa, o último admin não é rebaixado, Fiscal liga `fisc_acesso`; quem deixa de ser Fiscal perde o acesso, salvo se o admin marcar o campo **Fiscalização**. O CPF também é conferido ao reativar. O Excel sai sempre com o cadastro inteiro.
 - **Login** (Edge Function `admin-usuarios`, `verify_jwt=true`): criar conta com senha inicial digitada pelo admin, redefinir senha, trocar e-mail, desativar (bloqueia o login) e reativar. A chave de serviço só é usada depois de confirmar que quem chamou é admin. Se o cadastro for recusado, a conta recém-criada é apagada. Senha não é registrada.
 - **Para entrar no ar:** aplicar as 2 migrações **e** publicar a Edge Function (`supabase functions deploy admin-usuarios`). Sem a função, editar o cadastro funciona, mas criar, senha, e-mail e desativar falham.
@@ -6469,7 +6458,7 @@ Testes: `%TEMP%\supbi\t_prod_sql.mjs` (migração no PGlite, 31 verificações),
 - **O que entra:** `bi_foto_financeiro` (a pagar sem PCT/PPC, por prazo e conta; previsões à parte), `bi_foto_suprimentos` (em aberto por estágio e urgência, fila do comprador, itens e valor sem pedido), `bi_foto_almoxarifado` (pedidos em aberto, falta, baixa pendente, EPI, posse, equipamentos), `bi_foto_qsms` (ASO, audiometria, treinamentos), `bi_foto_frotas` (veículos por situação). Mesmas regras das telas atuais.
 - **Cuidados:** `dimensao = ''` é o total e cada dimensão repete esse total aberto, então nunca some dimensões diferentes. Com foto no mês, indicador ausente vale zero; sem linha em `bi_foto_exec` com `tirada_em`, é "sem base". Falha em um BI mantém a última foto boa dele e grava `erro`. A foto do Financeiro vale pela **última carga** (`base_em`), não pelo dia em que foi tirada. Mudou a regra de uma tela? Mude também a `bi_foto_*` correspondente.
 
-## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v667) · `docs/migracao_bi_modulo.sql`
+## 41. Módulo BI — página nova com menu lateral, piloto Gestão Financeira (2026-12-28, sw v668) · `docs/migracao_bi_modulo.sql`
 
 2ª etapa da reconstrução do módulo BI. Página separada `public/bi.html` (como `perdas.html`): menu lateral por BI e subtela, filtros no topo, indicadores, gráfico histórico, quebras e lista, nessa ordem. As telas antigas do `index.html` continuam até a nova ser conferida com dados reais.
 
